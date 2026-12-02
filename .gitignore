@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+dist/
+tools/
+.env
+*.log
+*.zip
+public/videos/*.mp4
+tsconfig.tsbuildinfo

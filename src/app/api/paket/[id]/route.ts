@@ -1,0 +1,168 @@
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
+import { requireAdminOrVerifiedPublik } from "@/lib/auth";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { stripDangerousKeys } from "@/lib/validation";
+
+export const GET = withParamApiHandler<{ id: string }>(
+  async (req, { params }) => {
+    const session = await requireAdminOrVerifiedPublik(req);
+    const item = await withTx(
+      {
+        role: session.role,
+        userId: session.userId,
+        pemohonId: session.pemohonId,
+      },
+      async (client) => {
+        const res = await client.query(
+          `SELECT pk.*, o.dalam_kewenangan, sd.nama AS sumber_dana_nama, jk.nama AS jenis_kontrak_nama
+           FROM paket_pekerjaan pk
+           JOIN objek o ON o.id = pk.objek_id
+           JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id
+           JOIN master_jenis_kontrak jk ON jk.id = pk.jenis_kontrak_id
+           WHERE pk.id = $1 AND pk.deleted_at IS NULL`,
+          [params.id]
+        );
+        if (res.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
+        return res.rows[0];
+      }
+    );
+    return ok(item);
+  }
+);
+
+const patchSchema = z.object({
+  nama: z.string().trim().min(2).optional(),
+  nilai_kontrak: z.coerce.number().min(0).optional(),
+  progres_fisik: z.coerce.number().min(0).max(100).optional(),
+  progres_keuangan: z.coerce.number().min(0).max(100).optional(),
+  fisik_bulan: z.record(z.coerce.number().min(0).max(100)).optional(),
+  keuangan_bulan: z.record(z.coerce.number().min(0).max(100)).optional(),
+  status: z.string().optional(),
+  skpd: z.string().optional(),
+  petugas_id: z.string().uuid().optional(),
+});
+
+export const PATCH = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdminOrVerifiedPublik(req);
+    const body = patchSchema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body);
+    const isAdmin = session.role === "ADMIN_DINAS";
+
+    const res = await withTx(
+      {
+        role: session.role,
+        userId: session.userId,
+        pemohonId: session.pemohonId,
+      },
+      async (client) => {
+        const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
+          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+          [params.id]
+        );
+        if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
+
+        const nextStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";
+        await client.query(
+          `UPDATE paket_pekerjaan
+           SET nama = COALESCE($1, nama),
+               nilai_kontrak = COALESCE($2, nilai_kontrak),
+               progres_fisik = COALESCE($3, progres_fisik),
+               progres_keuangan = COALESCE($4, progres_keuangan),
+               fisik_bulan = COALESCE($5::jsonb, fisik_bulan),
+               keuangan_bulan = COALESCE($6::jsonb, keuangan_bulan),
+               status = COALESCE($7, status),
+               skpd = COALESCE($8, skpd),
+               status_verifikasi = $9,
+               alasan_tolak = NULL,
+               diverifikasi_oleh_petugas_id = CASE WHEN $10 THEN COALESCE($11, diverifikasi_oleh_petugas_id) ELSE diverifikasi_oleh_petugas_id END,
+               diverifikasi_at = CASE WHEN $10 THEN COALESCE(diverifikasi_at, NOW()) ELSE diverifikasi_at END,
+               updated_at = NOW(),
+               updated_by = $12,
+               version = version + 1
+           WHERE id = $13`,
+          [
+            body.nama ?? null,
+            body.nilai_kontrak ?? null,
+            body.progres_fisik ?? null,
+            body.progres_keuangan ?? null,
+            body.fisik_bulan ? JSON.stringify(stripDangerousKeys(body.fisik_bulan)) : null,
+            body.keuangan_bulan ? JSON.stringify(stripDangerousKeys(body.keuangan_bulan)) : null,
+            body.status ?? null,
+            body.skpd ?? null,
+            nextStatus,
+            isAdmin,
+            petugasId,
+            session.userId,
+            params.id,
+          ]
+        );
+
+        await client.query(
+          `UPDATE objek
+           SET status_verifikasi = $1, alasan_tolak = NULL, updated_at = NOW(), updated_by = $2
+           WHERE id = $3`,
+          [nextStatus, session.userId, cur.rows[0].objek_id]
+        );
+
+        await writeAuditLog(client, {
+          aktorTipe: isAdmin ? "ADMIN_DINAS" : "PUBLIK",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPDATE_PAKET_PEKERJAAN",
+          entitas: "paket_pekerjaan",
+          entitasId: params.id,
+          nilaiBaru: { ...body, status_verifikasi: nextStatus },
+          ip,
+        });
+        return { id: params.id, status_verifikasi: nextStatus };
+      }
+    );
+    return ok(res);
+  }
+);
+
+export const DELETE = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdminOrVerifiedPublik(req);
+    const petugasId = getPetugasIdFromReq(req);
+    const isAdmin = session.role === "ADMIN_DINAS";
+
+    const res = await withTx(
+      {
+        role: session.role,
+        userId: session.userId,
+        pemohonId: session.pemohonId,
+      },
+      async (client) => {
+        const cur = await client.query<{ id: string; status_verifikasi: string }>(
+          "SELECT id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+          [params.id]
+        );
+        if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
+        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ForbiddenError("Paket yang sudah terverifikasi hanya dapat dihapus oleh Admin Dinas");
+        }
+
+        await client.query(
+          "UPDATE paket_pekerjaan SET deleted_at = NOW(), updated_by = $1 WHERE id = $2",
+          [session.userId, params.id]
+        );
+        await writeAuditLog(client, {
+          aktorTipe: isAdmin ? "ADMIN_DINAS" : "PUBLIK",
+          userId: session.userId,
+          petugasId,
+          aksi: "SOFT_DELETE_PAKET_PEKERJAAN",
+          entitas: "paket_pekerjaan",
+          entitasId: params.id,
+          ip,
+        });
+        return { deleted: true };
+      }
+    );
+    return ok(res);
+  }
+);

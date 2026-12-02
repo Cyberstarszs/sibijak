@@ -1,0 +1,159 @@
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
+import { requireAuth } from "@/lib/auth";
+import { decryptSensitive } from "@/lib/crypto";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
+import { ok, parseJson, withApiHandler } from "@/lib/http";
+
+function maskNpwp(raw: string | null): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/[^0-9]/g, "");
+  if (digits.length < 6) return "***";
+  return `${digits.slice(0, 4)}****${digits.slice(-4)}`;
+}
+
+export const GET = withApiHandler(async (req) => {
+  const session = await requireAuth(req);
+  if (session.role !== "PUBLIK" || !session.pemohonId) {
+    throw new ForbiddenError("Hanya akun pelaku usaha yang diizinkan");
+  }
+
+  const data = await withTx(
+    { role: "PUBLIK", userId: session.userId, pemohonId: session.pemohonId },
+    async (client) => {
+      const res = await client.query<{
+        id: string;
+        nama: string;
+        nama_pemilik: string | null;
+        nib: string | null;
+        npwp_encrypted: string | null;
+        alamat: string | null;
+        kontak: string | null;
+        kualifikasi_usaha: string | null;
+        klasifikasi_usaha: string | null;
+        asosiasi: string | null;
+        status_verifikasi: string;
+        alasan_tolak: string | null;
+      }>(
+        `SELECT id, nama, nama_pemilik, nib, npwp_encrypted, alamat, kontak,
+                kualifikasi_usaha, klasifikasi_usaha, asosiasi, status_verifikasi, alasan_tolak
+         FROM pemohon WHERE id = $1 AND deleted_at IS NULL`,
+        [session.pemohonId]
+      );
+      if (res.rowCount === 0) throw new NotFoundError("Profil pelaku usaha tidak ditemukan");
+      const r = res.rows[0];
+      let npwpMasked: string | null = null;
+      if (r.npwp_encrypted) {
+        try {
+          npwpMasked = maskNpwp(decryptSensitive(r.npwp_encrypted));
+        } catch {
+          npwpMasked = "***";
+        }
+      }
+      return {
+        id: r.id,
+        email: session.email,
+        nama: r.nama,
+        nama_pemilik: r.nama_pemilik,
+        nib: r.nib,
+        npwp_masked: npwpMasked,
+        alamat: r.alamat,
+        kontak: r.kontak,
+        kualifikasi_usaha: r.kualifikasi_usaha,
+        klasifikasi_usaha: r.klasifikasi_usaha,
+        asosiasi: r.asosiasi,
+        status_verifikasi: r.status_verifikasi,
+        alasan_tolak: r.alasan_tolak,
+      };
+    }
+  );
+
+  return ok(data);
+});
+
+const patchSchema = z.object({
+  nama: z.string().trim().min(2).optional(),
+  nama_pemilik: z.string().trim().min(2).optional(),
+  alamat: z.string().trim().min(3).optional(),
+  kontak: z.string().trim().min(6).optional(),
+  kualifikasi_usaha: z.enum(["KECIL", "MENENGAH", "BESAR"]).optional(),
+  klasifikasi_usaha: z.string().trim().min(2).optional(),
+  asosiasi: z.string().trim().min(2).optional(),
+  current_password: z.string().min(1).optional(),
+  new_password: z.string().min(8, "Kata sandi baru minimal 8 karakter").optional(),
+});
+
+export const PATCH = withApiHandler(async (req, { ip }) => {
+  const session = await requireAuth(req);
+  if (session.role !== "PUBLIK" || !session.pemohonId) {
+    throw new ForbiddenError("Hanya akun pelaku usaha yang diizinkan");
+  }
+  const body = patchSchema.parse(await parseJson(req));
+
+  const res = await withTx(
+    { role: "PUBLIK", userId: session.userId, pemohonId: session.pemohonId },
+    async (client) => {
+      if (body.new_password) {
+        if (!body.current_password) {
+          throw new UnauthorizedError("Kata sandi saat ini wajib diisi");
+        }
+        const uRes = await client.query<{ password_hash: string }>(
+          "SELECT password_hash FROM users WHERE id = $1 AND deleted_at IS NULL",
+          [session.userId]
+        );
+        if (uRes.rowCount === 0) throw new UnauthorizedError("Akun tidak ditemukan");
+        const okPass = await bcrypt.compare(body.current_password, uRes.rows[0].password_hash);
+        if (!okPass) throw new UnauthorizedError("Kata sandi saat ini salah");
+        const nextHash = await bcrypt.hash(body.new_password, 10);
+        await client.query(
+          `UPDATE users
+           SET password_hash = $1, session_version = session_version + 1, updated_at = NOW(), updated_by = $2
+           WHERE id = $2`,
+          [nextHash, session.userId]
+        );
+      }
+
+      await client.query(
+        `UPDATE pemohon
+         SET nama = COALESCE($1, nama),
+             nama_pemilik = COALESCE($2, nama_pemilik),
+             alamat = COALESCE($3, alamat),
+             kontak = COALESCE($4, kontak),
+             kualifikasi_usaha = COALESCE($5, kualifikasi_usaha),
+             klasifikasi_usaha = COALESCE($6, klasifikasi_usaha),
+             asosiasi = COALESCE($7, asosiasi),
+             updated_at = NOW(),
+             updated_by = $8,
+             version = version + 1
+         WHERE id = $9 AND deleted_at IS NULL`,
+        [
+          body.nama ?? null,
+          body.nama_pemilik ?? null,
+          body.alamat ?? null,
+          body.kontak ?? null,
+          body.kualifikasi_usaha ?? null,
+          body.klasifikasi_usaha ?? null,
+          body.asosiasi ?? null,
+          session.userId,
+          session.pemohonId,
+        ]
+      );
+
+      await writeAuditLog(client, {
+        aktorTipe: "PUBLIK",
+        userId: session.userId,
+        aksi: "UPDATE_PROFIL_REKANAN",
+        entitas: "pemohon",
+        entitasId: session.pemohonId,
+        nilaiBaru: { updated: true, passwordChanged: Boolean(body.new_password) },
+        ip,
+      });
+
+      return { id: session.pemohonId, updated: true, passwordChanged: Boolean(body.new_password) };
+    }
+  );
+
+  return ok(res);
+});

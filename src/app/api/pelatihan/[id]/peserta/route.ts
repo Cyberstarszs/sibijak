@@ -1,0 +1,126 @@
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
+import { requireAdmin } from "@/lib/auth";
+import { ConflictError, NotFoundError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { uuidSchema } from "@/lib/validation";
+import { addPelatihanPeserta } from "@/services/sijaki.service";
+
+const schema = z.object({
+  nama: z.string().trim().min(2),
+  jenis_kelamin: z.enum(["L", "P"]),
+  nik: z.string().trim().min(16).max(20),
+  petugas_id: z.string().uuid().optional(),
+});
+
+export const POST = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const pelatihanId = uuidSchema.parse(params.id);
+    const body = schema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body) ?? "";
+
+    const res = await addPelatihanPeserta({
+      adminUserId: session.userId,
+      petugasId,
+      pelatihanId,
+      nama: body.nama,
+      jenisKelamin: body.jenis_kelamin,
+      nik: body.nik,
+      ip,
+    });
+    return ok(res, 201);
+  }
+);
+
+const patchPesertaSchema = z.object({
+  peserta_id: uuidSchema,
+  nama: z.string().trim().min(2).optional(),
+  jenis_kelamin: z.enum(["L", "P"]).optional(),
+  petugas_id: z.string().uuid().optional(),
+});
+
+export const PATCH = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const pelatihanId = uuidSchema.parse(params.id);
+    const body = patchPesertaSchema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const lap = await client.query<{ status_verifikasi: string | null }>(
+          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL",
+          [pelatihanId]
+        );
+        if (lap.rows[0]?.status_verifikasi === "TERVERIFIKASI") {
+          throw new ConflictError("Peserta pada laporan TERVERIFIKASI tidak dapat diubah");
+        }
+        const upd = await client.query(
+          `UPDATE pelatihan_peserta
+           SET nama = COALESCE($1, nama),
+               jenis_kelamin = COALESCE($2, jenis_kelamin)
+           WHERE id = $3 AND pelatihan_id = $4 AND deleted_at IS NULL
+           RETURNING id`,
+          [body.nama ?? null, body.jenis_kelamin ?? null, body.peserta_id, pelatihanId]
+        );
+        if (upd.rowCount === 0) throw new NotFoundError("Peserta pelatihan tidak ditemukan");
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPDATE_PESERTA_PELATIHAN",
+          entitas: "pelatihan_peserta",
+          entitasId: body.peserta_id,
+          nilaiBaru: { nama: body.nama, jenis_kelamin: body.jenis_kelamin },
+          ip,
+        });
+        return { id: body.peserta_id };
+      }
+    );
+    return ok(res);
+  }
+);
+
+export const DELETE = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const pelatihanId = uuidSchema.parse(params.id);
+    const url = new URL(req.url);
+    const pesertaId = uuidSchema.parse(url.searchParams.get("peserta_id"));
+    const petugasId = getPetugasIdFromReq(req);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const lap = await client.query<{ status_verifikasi: string | null }>(
+          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL",
+          [pelatihanId]
+        );
+        if (lap.rows[0]?.status_verifikasi === "TERVERIFIKASI") {
+          throw new ConflictError("Peserta pada laporan TERVERIFIKASI tidak dapat dihapus");
+        }
+        const del = await client.query(
+          `UPDATE pelatihan_peserta SET deleted_at = NOW()
+           WHERE id = $1 AND pelatihan_id = $2 AND deleted_at IS NULL
+           RETURNING id`,
+          [pesertaId, pelatihanId]
+        );
+        if (del.rowCount === 0) throw new NotFoundError("Peserta pelatihan tidak ditemukan");
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "DELETE_PESERTA_PELATIHAN",
+          entitas: "pelatihan_peserta",
+          entitasId: pesertaId,
+          ip,
+        });
+        return { deleted: true };
+      }
+    );
+    return ok(res);
+  }
+);

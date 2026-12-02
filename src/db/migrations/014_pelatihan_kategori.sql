@@ -1,0 +1,3 @@
+ALTER TABLE pelatihan
+  ADD COLUMN IF NOT EXISTS kategori_peserta TEXT NOT NULL DEFAULT 'UMUM'
+  CHECK (kategori_peserta IN ('UMUM', 'TENAGA_AHLI', 'TENAGA_TERAMPIL'));

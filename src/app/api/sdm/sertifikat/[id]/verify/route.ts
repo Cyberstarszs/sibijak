@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
+import { requireAdmin } from "@/lib/auth";
+import { NotFoundError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { rejectReasonSchema } from "@/lib/validation";
+
+const verifySchema = z.object({
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]),
+  alasan: z.string().optional(),
+  petugas_id: z.string().uuid().optional(),
+});
+
+export const POST = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const body = verifySchema.parse(await parseJson(req));
+    if (body.keputusan === "DITOLAK") {
+      rejectReasonSchema.parse(body.alasan ?? "");
+    }
+    const petugasId = getPetugasIdFromReq(req, body);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const cur = await client.query<{ id: string; status_verifikasi: string }>(
+          "SELECT id, status_verifikasi FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL",
+          [params.id]
+        );
+        if (cur.rowCount === 0) throw new NotFoundError("Sertifikat SDM tidak ditemukan");
+
+        await client.query(
+          `UPDATE pemohon_sdm_sertifikat
+           SET status_verifikasi = $1,
+               alasan_tolak = $2,
+               diverifikasi_oleh_petugas_id = $3,
+               diverifikasi_at = NOW(),
+               updated_at = NOW(),
+               updated_by = $4,
+               version = version + 1
+           WHERE id = $5`,
+          [
+            body.keputusan,
+            body.keputusan === "DITOLAK" ? body.alasan!.trim() : null,
+            petugasId,
+            session.userId,
+            params.id,
+          ]
+        );
+
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: `VERIFIKASI_SERTIFIKAT_${body.keputusan}`,
+          entitas: "pemohon_sdm_sertifikat",
+          entitasId: params.id,
+          nilaiLama: { status_verifikasi: cur.rows[0].status_verifikasi },
+          nilaiBaru: { status_verifikasi: body.keputusan, alasan: body.alasan ?? null },
+          ip,
+        });
+
+        return { id: params.id, status_verifikasi: body.keputusan };
+      }
+    );
+
+    return ok(res);
+  }
+);

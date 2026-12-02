@@ -1,0 +1,85 @@
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
+import { requireAdmin } from "@/lib/auth";
+import { NotFoundError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { uuidSchema } from "@/lib/validation";
+
+const schema = z.object({
+  petugas_ditugaskan_id: uuidSchema,
+  no_sk: z.string().trim().min(2),
+  tanggal_sk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  petugas_id: uuidSchema.optional(),
+});
+
+export const POST = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const body = schema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const ins = await client.query<{ id: string }>(
+          `INSERT INTO penugasan (rencana_id, petugas_id, no_sk, tanggal_sk, created_by)
+           VALUES ($1, $2, $3, $4::date, $5)
+           RETURNING id`,
+          [
+            params.id,
+            body.petugas_ditugaskan_id,
+            body.no_sk,
+            body.tanggal_sk,
+            session.userId,
+          ]
+        );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "ASSIGN_PETUGAS_RENCANA",
+          entitas: "penugasan",
+          entitasId: ins.rows[0].id,
+          nilaiBaru: { rencana_id: params.id, petugas_ditugaskan_id: body.petugas_ditugaskan_id },
+          ip,
+        });
+        return { id: ins.rows[0].id };
+      }
+    );
+    return ok(res, 201);
+  }
+);
+
+export const DELETE = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const url = new URL(req.url);
+    const penugasanId = uuidSchema.parse(url.searchParams.get("penugasan_id"));
+    const petugasId = getPetugasIdFromReq(req);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const del = await client.query<{ id: string }>(
+          `UPDATE penugasan SET deleted_at = NOW()
+           WHERE id = $1 AND rencana_id = $2 AND deleted_at IS NULL
+           RETURNING id`,
+          [penugasanId, params.id]
+        );
+        if (del.rowCount === 0) throw new NotFoundError("Penugasan tidak ditemukan");
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "REMOVE_PETUGAS_RENCANA",
+          entitas: "penugasan",
+          entitasId: penugasanId,
+          ip,
+        });
+        return { deleted: true };
+      }
+    );
+    return ok(res);
+  }
+);

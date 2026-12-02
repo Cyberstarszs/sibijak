@@ -1,0 +1,1030 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Plus, Printer, Search } from "lucide-react";
+import { AppSelect } from "@/components/AppSelect";
+import { HeroModal } from "@/components/HeroModal";
+import { CompactCell, DetailIconButton } from "@/components/TableDetail";
+import {
+  EmptyState,
+  FileUploadInput,
+  StatusBadge,
+} from "@/components/ui";
+import { apiFetch, safeExternalHref, uploadFile, useTabQueryState } from "@/lib/api-client";
+import { swalConfirm, swalError, swalPrompt, swalSuccess } from "@/lib/swal";
+
+export default function AdminPelatihanPage() {
+  const [tab, setTab] = useTabQueryState(
+    "perencanaan",
+    ["perencanaan", "kegiatan", "rekap"] as const
+  );
+  const [tahunFilter, setTahunFilter] = useState("");
+  const [kegSearch, setKegSearch] = useState("");
+  const [kegiatan, setKegiatan] = useState<
+    Array<{
+      id: string;
+      tahun: number;
+      nama: string;
+      metode: string;
+      kategori_peserta?: string;
+      lokasi: string;
+      tanggal_mulai: string;
+      tanggal_selesai: string;
+      laporan_pelatihan_id: string | null;
+      status_verifikasi: string | null;
+      alasan_tolak?: string | null;
+      laporan_catatan?: string | null;
+      laporan_file_id?: string | null;
+      laporan_file_nama?: string | null;
+      jumlah_peserta: number;
+      peserta_l: number;
+      peserta_p: number;
+    }>
+  >([]);
+  const [metodeList, setMetodeList] = useState<Array<{ kode: string; nama: string; aktif: boolean }>>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [detailPel, setDetailPel] = useState<{
+    pelatihan: { id: string; nama: string; status_verifikasi: string | null };
+    peserta: Array<{ id: string; nama: string; jenis_kelamin: string; nik_masked: string }>;
+  } | null>(null);
+
+  const [perencanaan, setPerencanaan] = useState<
+    Array<{
+      id: string;
+      tahun: number;
+      target: number;
+      tautan_dokumen?: string | null;
+      file_id?: string | null;
+      status_verifikasi: string;
+      alasan_tolak?: string | null;
+    }>
+  >([]);
+  const [rekap, setRekap] = useState<
+    Array<{ tahun: number; target: number | null; total_tkk: number; terpenuhi: number; capaian_persen: number | null }>
+  >([]);
+
+  // Modal Tambah Pelatihan & Edit Pelatihan + Laporan
+  const [showAddPel, setShowAddPel] = useState(false);
+  const [pelTahun, setPelTahun] = useState(2026);
+  const [pelNama, setPelNama] = useState("");
+  const [pelMetode, setPelMetode] = useState("REGULER");
+  const [pelKategori, setPelKategori] = useState<"UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL">("UMUM");
+  const [pelLokasi, setPelLokasi] = useState("Pamekasan");
+  const [pelMulai, setPelMulai] = useState("2026-10-01");
+  const [pelSelesai, setPelSelesai] = useState("2026-10-03");
+
+  const [editPelId, setEditPelId] = useState<string | null>(null);
+  const [editPelNama, setEditPelNama] = useState("");
+  const [editPelMetode, setEditPelMetode] = useState("REGULER");
+  const [editPelKategori, setEditPelKategori] = useState<"UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL">("UMUM");
+  const [editPelLokasi, setEditPelLokasi] = useState("");
+  const [editPelMulai, setEditPelMulai] = useState("");
+  const [editPelSelesai, setEditPelSelesai] = useState("");
+  const [editLapCatatan, setEditLapCatatan] = useState("");
+  const [editLapFile, setEditLapFile] = useState<{ id: string; nama_asli: string } | null>(null);
+
+  // Form Peserta
+  const [pesNama, setPesNama] = useState("");
+  const [pesJk, setPesJk] = useState<"L" | "P">("L");
+  const [pesNik, setPesNik] = useState("");
+  const [editPesId, setEditPesId] = useState<string | null>(null);
+  const [editPesNama, setEditPesNama] = useState("");
+  const [editPesJk, setEditPesJk] = useState<"L" | "P">("L");
+
+  // Form Perencanaan
+  const [showAddPlan, setShowAddPlan] = useState(false);
+  const [planTahun, setPlanTahun] = useState(2026);
+  const [planTarget, setPlanTarget] = useState(100);
+  const [planTautan, setPlanTautan] = useState("");
+  const [planFile, setPlanFile] = useState<{ id: string; nama_asli: string } | null>(null);
+  const [planDirect, setPlanDirect] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const qs = tahunFilter ? `?tahun=${encodeURIComponent(tahunFilter)}` : "";
+      const [keg, per, rek, master] = await Promise.all([
+        apiFetch<{ items: typeof kegiatan }>(`/api/pelatihan${qs}`),
+        apiFetch<{ items: typeof perencanaan }>("/api/perencanaan-pelatihan"),
+        apiFetch<{ items: typeof rekap }>(`/api/rekap-pelatihan${qs}`),
+        apiFetch<{ metode_pelatihan?: Array<{ kode: string; nama: string; aktif: boolean }> }>("/api/admin/master").catch(
+          () => ({ metode_pelatihan: [] as Array<{ kode: string; nama: string; aktif: boolean }> })
+        ),
+      ]);
+      setKegiatan(keg.items);
+      setPerencanaan(per.items);
+      setRekap(rek.items);
+      if (master.metode_pelatihan) {
+        setMetodeList(master.metode_pelatihan.filter((m) => m.aktif !== false));
+      }
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }, [tahunFilter]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function openDetail(id: string) {
+    try {
+      const res = await apiFetch<typeof detailPel>(`/api/pelatihan/${id}`);
+      setEditPesId(null);
+      setDetailPel(res);
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    const ok = await swalConfirm(`Hapus ${selectedIds.length} kegiatan pelatihan terpilih?`, {
+      danger: true,
+      confirmText: "Hapus",
+    });
+    if (!ok) return;
+    try {
+      const res = await apiFetch<{ deletedCount: number }>("/api/pelatihan/bulk-delete", {
+        method: "POST",
+        body: { pelatihan_ids: selectedIds },
+      });
+      setSelectedIds([]);
+      await load();
+      await swalSuccess(`${res.deletedCount} kegiatan dihapus.`);
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }
+
+  async function verifyLaporan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI") {
+    let alasan: string | undefined;
+    if (keputusan !== "TERVERIFIKASI") {
+      const promptVal = await swalPrompt({
+        title: keputusan === "DITOLAK" ? "Tolak Laporan" : "Batal Verifikasi",
+        inputLabel: "Alasan",
+        input: "textarea",
+        minLength: 10,
+        required: true,
+        confirmText: "Kirim",
+      });
+      if (!promptVal) return;
+      alasan = promptVal;
+    }
+    try {
+      await apiFetch(`/api/laporan-pelatihan/${id}/verify`, {
+        method: "POST",
+        body: { keputusan, ...(alasan ? { alasan } : {}) },
+      });
+      await load();
+      await swalSuccess(`Laporan fasilitasi (${keputusan}).`);
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }
+
+  async function verifyPerencanaan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK") {
+    let alasan: string | undefined;
+    if (keputusan === "DITOLAK") {
+      const promptVal = await swalPrompt({
+        title: "Tolak Target",
+        inputLabel: "Alasan",
+        input: "textarea",
+        minLength: 10,
+        required: true,
+        confirmText: "Tolak",
+      });
+      if (!promptVal) return;
+      alasan = promptVal;
+    }
+    try {
+      await apiFetch("/api/perencanaan-pelatihan", {
+        method: "PATCH",
+        body: { id, keputusan, ...(alasan ? { alasan } : {}) },
+      });
+      await load();
+      await swalSuccess(`Target perencanaan (${keputusan}).`);
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }
+
+  const filteredKegiatan = kegiatan.filter((k) => {
+    if (!kegSearch.trim()) return true;
+    const q = kegSearch.trim().toLowerCase();
+    return k.nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q) || k.metode.toLowerCase().includes(q);
+  });
+
+  const allSelected =
+    filteredKegiatan.length > 0 && filteredKegiatan.every((k) => selectedIds.includes(k.id));
+
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label="Bagian Pelatihan TKK">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "perencanaan"}
+          className={`tab-btn ${tab === "perencanaan" ? "active" : ""}`}
+          onClick={() => setTab("perencanaan")}
+        >
+          Perencanaan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "kegiatan"}
+          className={`tab-btn ${tab === "kegiatan" ? "active" : ""}`}
+          onClick={() => setTab("kegiatan")}
+        >
+          Kegiatan ({kegiatan.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "rekap"}
+          className={`tab-btn ${tab === "rekap" ? "active" : ""}`}
+          onClick={() => setTab("rekap")}
+        >
+          Rekap
+        </button>
+      </div>
+
+      {tab === "kegiatan" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div className="filter-toolbar">
+            <div className="filter-toolbar-controls">
+              <div className="filter-search-wrap">
+                <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
+                <input
+                  className="input"
+                  placeholder="Cari kegiatan atau lokasi"
+                  aria-label="Cari kegiatan pelatihan"
+                  value={kegSearch}
+                  onChange={(e) => setKegSearch(e.target.value)}
+                />
+              </div>
+              <AppSelect
+                compact
+                style={{ width: "145px" }}
+                aria-label="Filter tahun pelatihan"
+                value={tahunFilter}
+                onChange={(e) => setTahunFilter(e.target.value)}
+              >
+                <option value="">Semua tahun</option>
+                <option value="2026">2026</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </AppSelect>
+            </div>
+            <div className="filter-toolbar-actions">
+              {selectedIds.length > 0 && (
+                <button type="button" className="btn btn-danger btn-sm" onClick={handleBulkDelete}>
+                  Hapus Terpilih ({selectedIds.length})
+                </button>
+              )}
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPel(true)}>
+                <Plus size={14} strokeWidth={1.75} />
+                <span>Tambah Kegiatan</span>
+              </button>
+              <a href="/api/export?table=pelatihan&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+              <a href="/api/export?table=pelatihan&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                <Printer size={14} strokeWidth={1.75} />
+                <span>Cetak</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            {filteredKegiatan.length === 0 ? (
+              <EmptyState
+                text={
+                  kegSearch.trim()
+                    ? "Tidak ada kegiatan yang cocok."
+                    : "Belum ada kegiatan. Klik Tambah Kegiatan untuk memulai."
+                }
+              />
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua kegiatan"
+                        checked={allSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedIds(filteredKegiatan.map((k) => k.id));
+                          } else {
+                            setSelectedIds([]);
+                          }
+                        }}
+                      />
+                    </th>
+                    <th>Tahun</th>
+                    <th>Kegiatan</th>
+                    <th>Peserta</th>
+                    <th>Laporan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredKegiatan.map((k) => (
+                    <tr key={k.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${k.nama}`}
+                          checked={selectedIds.includes(k.id)}
+                          onChange={(e) =>
+                            setSelectedIds((prev) =>
+                              e.target.checked ? [...prev, k.id] : prev.filter((x) => x !== k.id)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="mono">{k.tahun}</td>
+                      <td>
+                        <CompactCell
+                          text={k.nama}
+                          bold
+                          title="Detail Kegiatan"
+                          details={[
+                            { label: "Nama Kegiatan", value: k.nama },
+                            {
+                              label: "Kategori Peserta",
+                              value:
+                                k.kategori_peserta === "TENAGA_AHLI"
+                                  ? "Tenaga Ahli"
+                                  : k.kategori_peserta === "TENAGA_TERAMPIL"
+                                    ? "Tenaga Terampil"
+                                    : "Umum (Semua)",
+                            },
+                            { label: "Metode", value: k.metode, mono: true },
+                            { label: "Lokasi", value: k.lokasi },
+                            { label: "Mulai", value: k.tanggal_mulai.slice(0, 10), mono: true },
+                            { label: "Selesai", value: k.tanggal_selesai.slice(0, 10), mono: true },
+                          ]}
+                        />
+                      </td>
+                      <td className="mono">{k.jumlah_peserta} ({k.peserta_l}L/{k.peserta_p}P)</td>
+                      <td>
+                        <div className="table-cell-row">
+                          <StatusBadge status={k.status_verifikasi ?? "DRAFT"} />
+                          {(k.laporan_catatan || k.laporan_file_id || k.alasan_tolak) && (
+                            <DetailIconButton
+                              title="Detail Laporan"
+                              items={[
+                                { label: "Catatan", value: k.laporan_catatan },
+                                {
+                                  label: "Berkas",
+                                  value: k.laporan_file_id ? (k.laporan_file_nama ?? "Berkas Laporan") : null,
+                                  href: k.laporan_file_id ? `/api/files/${k.laporan_file_id}` : undefined,
+                                },
+                                { label: "Alasan Tolak", value: k.alasan_tolak },
+                              ]}
+                            />
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openDetail(k.id)}>
+                            Peserta
+                          </button>
+                          {k.status_verifikasi !== "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setEditPelId(k.id);
+                                setEditPelNama(k.nama);
+                                setEditPelMetode(k.metode);
+                                setEditPelKategori(
+                                  k.kategori_peserta === "TENAGA_AHLI" || k.kategori_peserta === "TENAGA_TERAMPIL"
+                                    ? k.kategori_peserta
+                                    : "UMUM"
+                                );
+                                setEditPelLokasi(k.lokasi);
+                                setEditPelMulai(k.tanggal_mulai.slice(0, 10));
+                                setEditPelSelesai(k.tanggal_selesai.slice(0, 10));
+                                setEditLapCatatan(k.laporan_catatan ?? "");
+                                setEditLapFile(
+                                  k.laporan_file_id
+                                    ? { id: k.laporan_file_id, nama_asli: k.laporan_file_nama ?? "Berkas Laporan" }
+                                    : null
+                                );
+                              }}
+                            >
+                              Ubah / Laporan
+                            </button>
+                          )}
+                          {k.laporan_pelatihan_id && k.status_verifikasi !== "TERVERIFIKASI" && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => verifyLaporan(k.laporan_pelatihan_id!, "TERVERIFIKASI")}
+                              >
+                                Sahkan
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => verifyLaporan(k.laporan_pelatihan_id!, "DITOLAK")}
+                              >
+                                Tolak
+                              </button>
+                            </>
+                          )}
+                          {k.laporan_pelatihan_id && k.status_verifikasi === "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => verifyLaporan(k.laporan_pelatihan_id!, "BATAL_VERIFIKASI")}
+                            >
+                              Batal Verifikasi
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "perencanaan" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div className="filter-toolbar">
+            <div style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
+              Target peserta TKK tahunan.
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPlan(true)}>
+              <Plus size={14} strokeWidth={1.75} />
+              <span>Tambah Target</span>
+            </button>
+          </div>
+
+          <div className="table-wrap">
+            {perencanaan.length === 0 ? (
+              <EmptyState text="Belum ada target tahunan. Klik Tambah Target untuk memulai." />
+            ) : (
+              <table className="table">
+                <thead><tr><th>Tahun</th><th>Target TKK</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  {perencanaan.map((p) => (
+                    <tr key={p.id}>
+                      <td className="mono">{p.tahun}</td>
+                      <td className="mono">{p.target}</td>
+                      <td>
+                        <div className="table-actions">
+                          {p.file_id && (
+                            <a href={`/api/files/${p.file_id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                              Berkas
+                            </a>
+                          )}
+                          {safeExternalHref(p.tautan_dokumen) && (
+                            <a href={safeExternalHref(p.tautan_dokumen)!} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
+                              Tautan
+                            </a>
+                          )}
+                          {!p.file_id && !safeExternalHref(p.tautan_dokumen) && (
+                            <span style={{ color: "var(--ink-faint)", fontSize: "12px" }}>-</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-cell-row">
+                          <StatusBadge status={p.status_verifikasi} />
+                          {p.alasan_tolak && (
+                            <DetailIconButton
+                              title="Alasan Tolak"
+                              items={[{ label: "Alasan", value: p.alasan_tolak }]}
+                              ariaLabel="Lihat alasan tolak"
+                            />
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          {p.status_verifikasi === "DRAFT" && (
+                            <>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => verifyPerencanaan(p.id, "TERVERIFIKASI")}>
+                                Verifikasi
+                              </button>
+                              <button type="button" className="btn btn-danger btn-sm" onClick={() => verifyPerencanaan(p.id, "DITOLAK")}>
+                                Tolak
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "rekap" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div className="filter-toolbar">
+            <div className="filter-toolbar-controls">
+              <AppSelect
+                compact
+                style={{ width: "155px" }}
+                aria-label="Filter tahun rekap"
+                value={tahunFilter}
+                onChange={(e) => setTahunFilter(e.target.value)}
+              >
+                <option value="">Semua tahun</option>
+                <option value="2026">2026</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </AppSelect>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            {rekap.length === 0 ? (
+              <EmptyState text="Belum ada data rekap." />
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Tahun</th>
+                    <th>Target TKK</th>
+                    <th>Terpenuhi</th>
+                    <th>Total TKK</th>
+                    <th>Capaian</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rekap.map((r) => (
+                    <tr key={r.tahun}>
+                      <td className="mono">{r.tahun}</td>
+                      <td className="mono">{r.target ?? "Belum tersedia"}</td>
+                      <td className="mono">{r.terpenuhi}</td>
+                      <td className="mono">{r.total_tkk}</td>
+                      <td className="mono" style={{ fontWeight: 600 }}>
+                        {r.capaian_persen === null ? "Belum tersedia" : `${r.capaian_persen}%`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tambah Kegiatan */}
+      <HeroModal
+        isOpen={showAddPel}
+        onOpenChange={setShowAddPel}
+        title="Tambah Kegiatan"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await apiFetch("/api/pelatihan", {
+                method: "POST",
+                body: {
+                  tahun: pelTahun,
+                  nama: pelNama,
+                  metode: pelMetode,
+                  kategori_peserta: pelKategori,
+                  lokasi: pelLokasi,
+                  tanggal_mulai: pelMulai,
+                  tanggal_selesai: pelSelesai,
+                },
+              });
+              setPelNama("");
+              setShowAddPel(false);
+              await load();
+              await swalSuccess("Kegiatan tersimpan.");
+            } catch (e2) {
+              await swalError((e2 as Error).message);
+            }
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+        >
+          <div className="grid-2">
+            <div>
+              <label className="label" htmlFor="pl-nm">Nama Kegiatan *</label>
+              <input id="pl-nm" className="input" required value={pelNama} onChange={(e) => setPelNama(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-thn">Tahun *</label>
+              <input id="pl-thn" type="number" className="input mono" required value={pelTahun} onChange={(e) => setPelTahun(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-mtd">Metode</label>
+              <AppSelect id="pl-mtd" value={pelMetode} onChange={(e) => setPelMetode(e.target.value)}>
+                {metodeList.length > 0 ? (
+                  metodeList.map((m) => (
+                    <option key={m.kode} value={m.kode}>{m.nama}</option>
+                  ))
+                ) : (
+                  <>
+                    <option value="REGULER">Reguler</option>
+                    <option value="DISTANCE_LEARNING">Pembelajaran Jarak Jauh</option>
+                    <option value="HYBRID">Campuran (Hibrida)</option>
+                    <option value="IBM">IBM</option>
+                    <option value="LEMBAGA_PEMASYARAKATAN">Lembaga Pemasyarakatan</option>
+                    <option value="MTU">MTU</option>
+                    <option value="ON_THE_JOB_TRAINING">Praktik Kerja Lapangan</option>
+                  </>
+                )}
+              </AppSelect>
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-kat">Kategori Publik</label>
+              <AppSelect
+                id="pl-kat"
+                value={pelKategori}
+                onChange={(e) => setPelKategori(e.target.value as "UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL")}
+              >
+                <option value="UMUM">Umum (Semua)</option>
+                <option value="TENAGA_AHLI">Tenaga Ahli</option>
+                <option value="TENAGA_TERAMPIL">Tenaga Terampil</option>
+              </AppSelect>
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-lok">Lokasi *</label>
+              <input id="pl-lok" className="input" required value={pelLokasi} onChange={(e) => setPelLokasi(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-m">Mulai *</label>
+              <input id="pl-m" type="date" className="input mono" required value={pelMulai} onChange={(e) => setPelMulai(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pl-s">Selesai *</label>
+              <input id="pl-s" type="date" className="input mono" required value={pelSelesai} onChange={(e) => setPelSelesai(e.target.value)} />
+            </div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowAddPel(false)}>Batal</button>
+            <button type="submit" className="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      </HeroModal>
+
+      {/* Modal Ubah Kegiatan & Laporan */}
+      <HeroModal
+        isOpen={Boolean(editPelId)}
+        onOpenChange={(open) => { if (!open) setEditPelId(null); }}
+        title="Ubah Kegiatan &amp; Laporan"
+        size="md"
+      >
+        {editPelId && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/pelatihan/${editPelId}`, {
+                  method: "PATCH",
+                  body: {
+                    nama: editPelNama,
+                    metode: editPelMetode,
+                    kategori_peserta: editPelKategori,
+                    lokasi: editPelLokasi,
+                    tanggal_mulai: editPelMulai,
+                    tanggal_selesai: editPelSelesai,
+                    laporan_catatan: editLapCatatan.trim() || null,
+                    ...(editLapFile ? { laporan_file_id: editLapFile.id } : {}),
+                  },
+                });
+                setEditPelId(null);
+                setEditLapFile(null);
+                await load();
+                await swalSuccess("Kegiatan diperbarui.");
+              } catch (e2) {
+                await swalError((e2 as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div className="grid-2">
+              <div>
+                <label className="label" htmlFor="ep-nm">Nama Kegiatan *</label>
+                <input id="ep-nm" className="input" required value={editPelNama} onChange={(e) => setEditPelNama(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-mtd">Metode</label>
+                <AppSelect id="ep-mtd" value={editPelMetode} onChange={(e) => setEditPelMetode(e.target.value)}>
+                  {metodeList.length > 0 ? (
+                    metodeList.map((m) => (
+                      <option key={m.kode} value={m.kode}>{m.nama}</option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="REGULER">Reguler</option>
+                      <option value="DISTANCE_LEARNING">Pembelajaran Jarak Jauh</option>
+                      <option value="HYBRID">Campuran (Hibrida)</option>
+                      <option value="IBM">IBM</option>
+                      <option value="LEMBAGA_PEMASYARAKATAN">Lembaga Pemasyarakatan</option>
+                      <option value="MTU">MTU</option>
+                      <option value="ON_THE_JOB_TRAINING">Praktik Kerja Lapangan</option>
+                    </>
+                  )}
+                </AppSelect>
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-kat">Kategori Publik</label>
+                <AppSelect
+                  id="ep-kat"
+                  value={editPelKategori}
+                  onChange={(e) => setEditPelKategori(e.target.value as "UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL")}
+                >
+                  <option value="UMUM">Umum (Semua)</option>
+                  <option value="TENAGA_AHLI">Tenaga Ahli</option>
+                  <option value="TENAGA_TERAMPIL">Tenaga Terampil</option>
+                </AppSelect>
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-lok">Lokasi *</label>
+                <input id="ep-lok" className="input" required value={editPelLokasi} onChange={(e) => setEditPelLokasi(e.target.value)} />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <div>
+                  <label className="label" htmlFor="ep-m">Mulai *</label>
+                  <input id="ep-m" type="date" className="input mono" required value={editPelMulai} onChange={(e) => setEditPelMulai(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="ep-s">Selesai *</label>
+                  <input id="ep-s" type="date" className="input mono" required value={editPelSelesai} onChange={(e) => setEditPelSelesai(e.target.value)} />
+                </div>
+              </div>
+            </div>
+            <div className="grid-2" style={{ alignItems: "start" }}>
+              <div>
+                <label className="label" htmlFor="ep-cat">Catatan Laporan</label>
+                <textarea id="ep-cat" className="textarea" placeholder="Ringkasan hasil kegiatan" value={editLapCatatan} onChange={(e) => setEditLapCatatan(e.target.value)} />
+              </div>
+              <FileUploadInput
+                label="Berkas Laporan"
+                uploadedFile={editLapFile}
+                onUploaded={setEditLapFile}
+                onUploadFn={uploadFile}
+              />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditPelId(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary">Simpan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
+
+      {/* Modal Daftar Peserta Kegiatan */}
+      <HeroModal
+        isOpen={Boolean(detailPel)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDetailPel(null);
+            setEditPesId(null);
+          }
+        }}
+        title={detailPel ? `Peserta: ${detailPel.pelatihan.nama}` : "Daftar Peserta"}
+        size="lg"
+      >
+        {detailPel && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            {detailPel.pelatihan.status_verifikasi !== "TERVERIFIKASI" && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await apiFetch(`/api/pelatihan/${detailPel.pelatihan.id}/peserta`, {
+                      method: "POST",
+                      body: { nama: pesNama, jenis_kelamin: pesJk, nik: pesNik },
+                    });
+                    setPesNama("");
+                    setPesNik("");
+                    await openDetail(detailPel.pelatihan.id);
+                    await load();
+                    await swalSuccess("Peserta tersimpan.");
+                  } catch (e2) {
+                    await swalError((e2 as Error).message);
+                  }
+                }}
+                style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end", paddingBottom: "12px", borderBottom: "1px solid var(--border)" }}
+              >
+                <div style={{ flex: 1, minWidth: "180px" }}>
+                  <label className="label" htmlFor="pes-nm">Nama Peserta *</label>
+                  <input id="pes-nm" className="input" required value={pesNama} onChange={(e) => setPesNama(e.target.value)} />
+                </div>
+                <div style={{ width: "140px" }}>
+                  <label className="label" htmlFor="pes-jk">Jenis Kelamin</label>
+                  <AppSelect id="pes-jk" value={pesJk} onChange={(e) => setPesJk(e.target.value as "L" | "P")}>
+                    <option value="L">Laki-laki</option>
+                    <option value="P">Perempuan</option>
+                  </AppSelect>
+                </div>
+                <div style={{ width: "190px" }}>
+                  <label className="label" htmlFor="pes-nik">NIK *</label>
+                  <input id="pes-nik" className="input mono" placeholder="16 digit" required minLength={16} value={pesNik} onChange={(e) => setPesNik(e.target.value)} />
+                </div>
+                <button type="submit" className="btn btn-primary btn-sm">Tambah</button>
+              </form>
+            )}
+
+            <div className="table-wrap">
+              {detailPel.peserta.length === 0 ? (
+                <EmptyState text="Belum ada peserta pada kegiatan ini." />
+              ) : (
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Nama</th>
+                      <th>L/P</th>
+                      <th>NIK</th>
+                      {detailPel.pelatihan.status_verifikasi !== "TERVERIFIKASI" && <th>Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detailPel.peserta.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          {editPesId === p.id ? (
+                            <input
+                              className="input"
+                              aria-label="Ubah nama peserta"
+                              value={editPesNama}
+                              onChange={(e) => setEditPesNama(e.target.value)}
+                            />
+                          ) : (
+                            p.nama
+                          )}
+                        </td>
+                        <td className="mono">
+                          {editPesId === p.id ? (
+                            <AppSelect
+                              aria-label="Ubah jenis kelamin peserta"
+                              style={{ width: "110px" }}
+                              value={editPesJk}
+                              onChange={(e) => setEditPesJk(e.target.value as "L" | "P")}
+                            >
+                              <option value="L">L</option>
+                              <option value="P">P</option>
+                            </AppSelect>
+                          ) : (
+                            p.jenis_kelamin
+                          )}
+                        </td>
+                        <td className="mono">{p.nik_masked}</td>
+                        {detailPel.pelatihan.status_verifikasi !== "TERVERIFIKASI" && (
+                          <td>
+                            <div className="table-actions">
+                              {editPesId === p.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary btn-sm"
+                                    onClick={async () => {
+                                      try {
+                                        await apiFetch(`/api/pelatihan/${detailPel.pelatihan.id}/peserta`, {
+                                          method: "PATCH",
+                                          body: { peserta_id: p.id, nama: editPesNama, jenis_kelamin: editPesJk },
+                                        });
+                                        setEditPesId(null);
+                                        await openDetail(detailPel.pelatihan.id);
+                                        await load();
+                                        await swalSuccess("Data peserta diperbarui.");
+                                      } catch (e2) {
+                                        await swalError((e2 as Error).message);
+                                      }
+                                    }}
+                                  >
+                                    Simpan
+                                  </button>
+                                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditPesId(null)}>
+                                    Batal
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => {
+                                      setEditPesId(p.id);
+                                      setEditPesNama(p.nama);
+                                      setEditPesJk(p.jenis_kelamin === "P" ? "P" : "L");
+                                    }}
+                                  >
+                                    Ubah
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-danger btn-sm"
+                                    onClick={async () => {
+                                      const ok = await swalConfirm(`Hapus peserta "${p.nama}"?`, {
+                                        danger: true,
+                                        confirmText: "Hapus",
+                                      });
+                                      if (!ok) return;
+                                      try {
+                                        await apiFetch(
+                                          `/api/pelatihan/${detailPel.pelatihan.id}/peserta?peserta_id=${p.id}`,
+                                          { method: "DELETE" }
+                                        );
+                                        await openDetail(detailPel.pelatihan.id);
+                                        await load();
+                                        await swalSuccess("Peserta dihapus.");
+                                      } catch (e2) {
+                                        await swalError((e2 as Error).message);
+                                      }
+                                    }}
+                                  >
+                                    Hapus
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+      </HeroModal>
+
+      {/* Modal Tambah Target Perencanaan */}
+      <HeroModal
+        isOpen={showAddPlan}
+        onOpenChange={setShowAddPlan}
+        title="Tambah Target TKK"
+        size="md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await apiFetch("/api/perencanaan-pelatihan", {
+                method: "POST",
+                body: {
+                  tahun: planTahun,
+                  target: planTarget,
+                  tautan_dokumen: planTautan.trim() || null,
+                  file_id: planFile?.id ?? null,
+                  verifikasi_langsung: planDirect,
+                },
+              });
+              setPlanTautan("");
+              setPlanFile(null);
+              setShowAddPlan(false);
+              await load();
+              await swalSuccess(planDirect ? "Target disimpan dan diverifikasi." : "Draf target disimpan.");
+            } catch (e2) {
+              await swalError((e2 as Error).message);
+            }
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+        >
+          <div className="grid-2">
+            <div>
+              <label className="label" htmlFor="pp-thn">Tahun *</label>
+              <input id="pp-thn" type="number" className="input mono" required value={planTahun} onChange={(e) => setPlanTahun(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className="label" htmlFor="pp-tgt">Target Peserta *</label>
+              <input id="pp-tgt" type="number" min={0} className="input mono" required value={planTarget} onChange={(e) => setPlanTarget(Number(e.target.value))} />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="pp-url">Tautan Dokumen</label>
+            <input id="pp-url" className="input" placeholder="https://..." value={planTautan} onChange={(e) => setPlanTautan(e.target.value)} />
+          </div>
+          <FileUploadInput
+            label="Dokumen Rencana"
+            uploadedFile={planFile}
+            onUploaded={setPlanFile}
+            onUploadFn={uploadFile}
+          />
+          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}>
+            <input type="checkbox" checked={planDirect} onChange={(e) => setPlanDirect(e.target.checked)} />
+            <span>Langsung verifikasi</span>
+          </label>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowAddPlan(false)}>Batal</button>
+            <button type="submit" className="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      </HeroModal>
+    </>
+  );
+}
