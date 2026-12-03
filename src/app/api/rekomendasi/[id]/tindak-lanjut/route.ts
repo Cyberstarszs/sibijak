@@ -46,6 +46,7 @@ export const POST = withParamApiHandler<{ id: string }>(
           throw new ForbiddenError("Akun belum memiliki profil pemohon terkait");
         }
 
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [params.id]);
         const verRes = await client.query<{ next_ver: number }>(
           `SELECT COALESCE(MAX(versi), 0)::int + 1 AS next_ver
            FROM tindak_lanjut

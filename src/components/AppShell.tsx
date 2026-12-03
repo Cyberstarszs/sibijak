@@ -600,13 +600,14 @@ function HeaderProfileMenu({
     <div ref={wrapRef} className="profile-wrap">
       <button
         type="button"
-        className="profile-btn"
+        className={isAdmin ? "profile-btn profile-btn-admin" : "profile-btn"}
         aria-expanded={open}
         aria-label="Profil akun"
         onClick={() => setOpen((v) => !v)}
       >
         <span className="profile-avatar">{initials}</span>
         <span
+          className="profile-btn-label"
           style={{
             maxWidth: "210px",
             overflow: "hidden",
@@ -616,7 +617,12 @@ function HeaderProfileMenu({
         >
           {buttonLabel}
         </span>
-        <ChevronDown size={14} strokeWidth={1.75} style={{ color: "#64748b", flexShrink: 0 }} />
+        <ChevronDown
+          size={14}
+          strokeWidth={1.75}
+          className="profile-btn-chevron"
+          style={{ color: "#64748b", flexShrink: 0 }}
+        />
       </button>
 
       {open && (
@@ -825,7 +831,10 @@ function AdminBellMenu({ notif }: { notif: AdminNotifData }) {
               <Link
                 key={chip.label}
                 href={chip.href}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  window.setTimeout(() => window.dispatchEvent(new CustomEvent("sipjaki:tab")), 0);
+                }}
                 style={{
                   padding: "3px 8px",
                   borderRadius: "6px",
@@ -860,7 +869,10 @@ function AdminBellMenu({ notif }: { notif: AdminNotifData }) {
                 <Link
                   key={item.id}
                   href={item.href}
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    setOpen(false);
+                    window.setTimeout(() => window.dispatchEvent(new CustomEvent("sipjaki:tab")), 0);
+                  }}
                   style={{
                     display: "flex",
                     flexDirection: "column",

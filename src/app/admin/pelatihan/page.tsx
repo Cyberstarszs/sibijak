@@ -285,8 +285,18 @@ export default function AdminPelatihanPage() {
                 <Plus size={14} strokeWidth={1.75} />
                 <span>Tambah Kegiatan</span>
               </button>
-              <a href="/api/export?table=pelatihan&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
-              <a href="/api/export?table=pelatihan&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+              <a
+                href={`/api/export?table=pelatihan&format=xlsx${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                XLSX
+              </a>
+              <a
+                href={`/api/export?table=pelatihan&format=csv${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                CSV
+              </a>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
                 <Printer size={14} strokeWidth={1.75} />
                 <span>Cetak</span>
@@ -700,7 +710,7 @@ export default function AdminPelatihanPage() {
                     tanggal_mulai: editPelMulai,
                     tanggal_selesai: editPelSelesai,
                     laporan_catatan: editLapCatatan.trim() || null,
-                    ...(editLapFile ? { laporan_file_id: editLapFile.id } : {}),
+                    laporan_file_id: editLapFile ? editLapFile.id : null,
                   },
                 });
                 setEditPelId(null);
@@ -770,12 +780,24 @@ export default function AdminPelatihanPage() {
                 <label className="label" htmlFor="ep-cat">Catatan Laporan</label>
                 <textarea id="ep-cat" className="textarea" placeholder="Ringkasan hasil kegiatan" value={editLapCatatan} onChange={(e) => setEditLapCatatan(e.target.value)} />
               </div>
-              <FileUploadInput
-                label="Berkas Laporan"
-                uploadedFile={editLapFile}
-                onUploaded={setEditLapFile}
-                onUploadFn={uploadFile}
-              />
+              <div>
+                <FileUploadInput
+                  label="Berkas Laporan"
+                  uploadedFile={editLapFile}
+                  onUploaded={setEditLapFile}
+                  onUploadFn={uploadFile}
+                />
+                {editLapFile && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ marginTop: "6px" }}
+                    onClick={() => setEditLapFile(null)}
+                  >
+                    Hapus Berkas
+                  </button>
+                )}
+              </div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
               <button type="button" className="btn btn-secondary" onClick={() => setEditPelId(null)}>Batal</button>

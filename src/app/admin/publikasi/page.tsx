@@ -1008,11 +1008,11 @@ export default function AdminPublikasiPage() {
                   { menu: "Peraturan", pub: "/peraturan", adminHref: "/admin/publikasi?tab=peraturan", adminLabel: "Kelola Peraturan" },
                   { menu: "Data Jakon — Daftar OPD", pub: "/data-jakon?tab=opd", adminHref: "/admin/publikasi?tab=opd", adminLabel: "Edit Profil OPD" },
                   { menu: "Data Jakon — Paket Pekerjaan", pub: "/data-jakon?tab=paket", adminHref: "/admin/sijaki?tab=paket", adminLabel: "Kelola Paket Pekerjaan" },
-                  { menu: "Data Jakon — Badan Usaha & TKK", pub: "/data-jakon?tab=badan-usaha", adminHref: "/admin/rekanan", adminLabel: "Kelola Badan Usaha" },
+                  { menu: "Data Jakon — Badan Usaha & TKK", pub: "/data-jakon?tab=badan-usaha", adminHref: "/admin/administrasi?tab=akun", adminLabel: "Kelola Badan Usaha" },
                   { menu: "Data Jakon — Tenaga Kerja (TKK)", pub: "/data-jakon?tab=badan-usaha", adminHref: "/admin/sijaki?tab=sdm", adminLabel: "Kelola SDM / TKK" },
                   { menu: "Pelatihan (Tenaga Ahli & Terampil)", pub: "/pelatihan-publik", adminHref: "/admin/pelatihan", adminLabel: "Kelola Pelatihan" },
                   { menu: "Pengawasan — Data Kecelakaan", pub: "/pengawasan-publik", adminHref: "/admin/sijaki?tab=kecelakaan", adminLabel: "Kelola Kecelakaan & Nihil" },
-                  { menu: "Registrasi Rekanan", pub: "/registrasi-rekanan", adminHref: "/admin/rekanan", adminLabel: "Verifikasi Pendaftar" },
+                  { menu: "Registrasi Rekanan", pub: "/registrasi-rekanan", adminHref: "/admin/administrasi?tab=akun", adminLabel: "Verifikasi Pendaftar" },
                 ].map((row) => (
                   <tr key={row.menu}>
                     <td style={{ fontWeight: 500 }}>{row.menu}</td>
@@ -1110,7 +1110,7 @@ export default function AdminPublikasiPage() {
                                   status: "DRAFT" | "PUBLISHED";
                                   file_id?: string | null;
                                   file_nama?: string | null;
-                                }>(`/api/berita/${b.id}`);
+                                }>(`/api/berita/${b.id}?preview=1`);
                                 setEditBerId(det.id);
                                 setBerJudul(det.judul);
                                 setBerIsi(det.isi ?? "");

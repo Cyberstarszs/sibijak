@@ -302,6 +302,17 @@ export async function importPaketExcel(params: {
     throw new ValidationError("Jumlah baris melebihi batas maksimal 5.000 baris");
   }
 
+  const parseExcelDateCell = (val: unknown): string => {
+    const raw =
+      val && typeof val === "object" && "result" in (val as Record<string, unknown>)
+        ? (val as { result: unknown }).result
+        : val;
+    if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+      return raw.toISOString().slice(0, 10);
+    }
+    return String(raw ?? "").trim().slice(0, 10);
+  };
+
   ws.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     const tahun = Number(row.getCell(1).value);
@@ -309,8 +320,8 @@ export async function importPaketExcel(params: {
     const nomorKontrak = String(row.getCell(3).value ?? "").trim();
     const skpd = String(row.getCell(4).value ?? "").trim();
     const nilaiKontrak = Number(row.getCell(5).value ?? 0);
-    const mulai = String(row.getCell(6).value ?? "").slice(0, 10);
-    const selesai = String(row.getCell(7).value ?? "").slice(0, 10);
+    const mulai = parseExcelDateCell(row.getCell(6).value);
+    const selesai = parseExcelDateCell(row.getCell(7).value);
     const sumberDanaKode = String(row.getCell(8).value ?? "").trim().toUpperCase();
     const jenisKontrakKode = String(row.getCell(9).value ?? "HARGA_SATUAN").trim().toUpperCase();
     const karakteristikRaw = String(row.getCell(10).value ?? "TAHUN_TUNGGAL").trim().toUpperCase();
@@ -364,7 +375,18 @@ export async function importPaketExcel(params: {
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
       let importedCount = 0;
+      const ktRes = await client.query<{ tahun: number }>("SELECT tahun FROM konfigurasi_tahun");
+      const validTahunSet = new Set(ktRes.rows.map((r) => r.tahun));
+
       for (const item of validRows) {
+        if (!validTahunSet.has(item.tahun)) {
+          errors.push({
+            row: item.rowNum,
+            column: "tahun",
+            reason: `Tahun ${item.tahun} belum terdaftar pada konfigurasi tahun`,
+          });
+          continue;
+        }
         const dup = await client.query(
           `SELECT id FROM paket_pekerjaan
            WHERE tahun = $1 AND LOWER(nomor_kontrak) = LOWER($2) AND deleted_at IS NULL`,

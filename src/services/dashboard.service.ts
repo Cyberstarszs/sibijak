@@ -79,17 +79,30 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
            (
              EXISTS (
                SELECT 1 FROM permintaan_simak ps
-               WHERE ps.rencana_id = r.id AND ps.objek_id = o.id AND ps.deleted_at IS NULL
-             )
-             AND NOT EXISTS (
-               SELECT 1 FROM permintaan_simak ps
+               LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
+               LEFT JOIN simak_definisi_sasaran sds
+                 ON sds.simak_definisi_id = ps.simak_definisi_id
+                AND sds.jenis_pemohon = pem.jenis_pemohon
                WHERE ps.rencana_id = r.id
                  AND ps.objek_id = o.id
                  AND ps.deleted_at IS NULL
+                 AND COALESCE(sds.wajib, TRUE) = TRUE
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM permintaan_simak ps
+               LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
+               LEFT JOIN simak_definisi_sasaran sds
+                 ON sds.simak_definisi_id = ps.simak_definisi_id
+                AND sds.jenis_pemohon = pem.jenis_pemohon
+               WHERE ps.rencana_id = r.id
+                 AND ps.objek_id = o.id
+                 AND ps.deleted_at IS NULL
+                 AND COALESCE(sds.wajib, TRUE) = TRUE
                  AND NOT EXISTS (
                    SELECT 1 FROM simak_isian si
                    WHERE si.permintaan_id = ps.id
                      AND si.deleted_at IS NULL
+                     AND si.is_versi_aktif = TRUE
                      AND si.status_verifikasi = 'TERVERIFIKASI'
                  )
              )

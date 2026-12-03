@@ -96,7 +96,11 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
             <ul className="pub-footer-list">
               {MENU_NAVIGASI.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="pub-footer-link">
+                  <Link
+                    href={item.href}
+                    className="pub-footer-link"
+                    onClick={() => window.setTimeout(() => window.dispatchEvent(new CustomEvent("sipjaki:tab")), 0)}
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -109,7 +113,11 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
             <ul className="pub-footer-list">
               {LAYANAN_INFORMASI.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="pub-footer-link">
+                  <Link
+                    href={item.href}
+                    className="pub-footer-link"
+                    onClick={() => window.setTimeout(() => window.dispatchEvent(new CustomEvent("sipjaki:tab")), 0)}
+                  >
                     {item.label}
                   </Link>
                 </li>
@@ -158,6 +166,7 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
               href="/layanan?bagian=faq"
               className="pub-footer-social"
               aria-label="Tanya jawab dan bantuan"
+              onClick={() => window.setTimeout(() => window.dispatchEvent(new CustomEvent("sipjaki:tab")), 0)}
             >
               <HelpCircle size={16} strokeWidth={1.5} aria-hidden="true" />
             </Link>

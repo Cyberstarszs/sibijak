@@ -13,6 +13,24 @@ export interface SimakFieldDef {
   opsi?: unknown;
 }
 
+export function validateRequiredSimakFields(
+  fields: SimakFieldDef[],
+  jawaban: Record<string, unknown>
+): string | null {
+  for (const f of fields) {
+    if (!f.wajib) continue;
+    const val = jawaban[f.kunci];
+    const ok =
+      f.tipe === "BOOLEAN"
+        ? typeof val === "boolean"
+        : val !== undefined && val !== null && String(val).trim().length > 0;
+    if (!ok) {
+      return `Kolom wajib "${f.label}" belum diisi.`;
+    }
+  }
+  return null;
+}
+
 function normalizeOptions(opsi: unknown): Array<{ value: string; label: string }> {
   const raw = Array.isArray(opsi)
     ? opsi

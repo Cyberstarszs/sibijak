@@ -105,7 +105,7 @@ export function PamekasanMapSection({
             untuk mendukung kepatuhan aturan serta transparansi pembangunan daerah.
           </p>
         </div>
-        <Link href="/paket" className="pub-section-more">
+        <Link href="/data-jakon?tab=paket" className="pub-section-more">
           Lihat semua paket
         </Link>
       </div>

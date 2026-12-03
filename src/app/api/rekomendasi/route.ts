@@ -114,8 +114,9 @@ export const GET = withApiHandler(async (req) => {
          JOIN permintaan_simak ps ON ps.id = si.permintaan_id
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE r.deleted_at IS NULL
-           AND ($1::text IS NULL OR sd.jenis_tertib = $1)`,
-        [jenisTertib]
+           AND ($1::text IS NULL OR sd.jenis_tertib = $1)
+           AND ($2::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan, r.created_at))::int = $2)`,
+        [jenisTertib, tahunNum]
       );
 
       const kartu = {

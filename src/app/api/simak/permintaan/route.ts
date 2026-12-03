@@ -45,7 +45,7 @@ export const GET = withApiHandler(async (req) => {
          LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
          WHERE ps.deleted_at IS NULL
            AND ($1::text IS NULL OR sd.jenis_tertib = $1)
-           AND ($2::int IS NULL OR r.tahun = $2 OR EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int = $2)`,
+           AND ($2::int IS NULL OR COALESCE(r.tahun, EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int) = $2)`,
         [jenisTertib, tahunNum]
       );
 
@@ -64,8 +64,14 @@ export const GET = withApiHandler(async (req) => {
          WHERE ps.deleted_at IS NULL
            AND ($1::text IS NULL OR sd.jenis_tertib = $1)
            AND ($2::text IS NULL OR sd.kode = $2)
-           AND ($3::text IS NULL OR COALESCE(si.status_verifikasi, ps.status) = $3)
-           AND ($4::int IS NULL OR r.tahun = $4 OR EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int = $4)
+           AND (
+             $3::text IS NULL
+             OR CASE
+                  WHEN ps.status IN ('TIDAK_MENYAMPAIKAN', 'LEWAT_TENGGAT_PERBAIKAN') THEN ps.status
+                  ELSE COALESCE(si.status_verifikasi, ps.status)
+                END = $3
+           )
+           AND ($4::int IS NULL OR COALESCE(r.tahun, EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int) = $4)
            AND ($5::text IS NULL OR o.nama ILIKE '%' || $5 || '%' OR sd.kode ILIKE '%' || $5 || '%')
          ORDER BY ps.created_at DESC
          LIMIT $6 OFFSET $7`,
@@ -82,8 +88,14 @@ export const GET = withApiHandler(async (req) => {
          WHERE ps.deleted_at IS NULL
            AND ($1::text IS NULL OR sd.jenis_tertib = $1)
            AND ($2::text IS NULL OR sd.kode = $2)
-           AND ($3::text IS NULL OR COALESCE(si.status_verifikasi, ps.status) = $3)
-           AND ($4::int IS NULL OR r.tahun = $4 OR EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int = $4)
+           AND (
+             $3::text IS NULL
+             OR CASE
+                  WHEN ps.status IN ('TIDAK_MENYAMPAIKAN', 'LEWAT_TENGGAT_PERBAIKAN') THEN ps.status
+                  ELSE COALESCE(si.status_verifikasi, ps.status)
+                END = $3
+           )
+           AND ($4::int IS NULL OR COALESCE(r.tahun, EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int) = $4)
            AND ($5::text IS NULL OR o.nama ILIKE '%' || $5 || '%' OR sd.kode ILIKE '%' || $5 || '%')`,
         [jenisTertib, kodeSimak, status, tahunNum, search ?? null]
       );
@@ -105,6 +117,16 @@ const createSchema = z.object({
   rencana_id: uuidSchema.optional().nullable(),
   insidental_id: uuidSchema.optional().nullable(),
   jenis_pengawasan: z.enum(["RUTIN", "INSIDENTAL"]).default("RUTIN"),
+  pemicu_insidental: z
+    .enum([
+      "KECELAKAAN",
+      "KEGAGALAN_BANGUNAN",
+      "SOSIAL_LINGKUNGAN",
+      "PENGADUAN",
+      "REKOMENDASI_RUTIN",
+    ])
+    .optional(),
+  judul_insidental: z.string().trim().min(3).max(200).optional(),
   objek_id: uuidSchema,
   simak_definisi_id: uuidSchema,
   sasaran_peran: z.enum(["PEMILIK", "PPK", "PENYEDIA_BUJK"]).default("PEMILIK"),
@@ -122,6 +144,8 @@ export const POST = withApiHandler(async (req, { ip }) => {
     rencanaId: body.rencana_id,
     insidentalId: body.insidental_id,
     jenisPengawasan: body.jenis_pengawasan,
+    pemicuInsidental: body.pemicu_insidental,
+    judulInsidental: body.judul_insidental,
     objekId: body.objek_id,
     simakDefinisiId: body.simak_definisi_id,
     sasaranPeran: body.sasaran_peran,

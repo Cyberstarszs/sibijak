@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AppSelect } from "@/components/AppSelect";
 import { AlertBanner, StatusBadge } from "@/components/ui";
 import { apiFetch } from "@/lib/api-client";
@@ -24,6 +25,7 @@ interface ProfilRekanan {
 }
 
 export default function PortalProfilPage() {
+  const router = useRouter();
   const [profil, setProfil] = useState<ProfilRekanan | null>(null);
   const [nama, setNama] = useState("");
   const [namaPemilik, setNamaPemilik] = useState("");
@@ -98,7 +100,11 @@ export default function PortalProfilPage() {
       });
       setCurPass("");
       setNewPass("");
-      await swalSuccess("Kata sandi diperbarui.");
+      await swalSuccess("Kata sandi diperbarui. Silakan masuk kembali.");
+      await apiFetch("/api/auth/logout", { method: "POST", includePetugas: false }).catch(
+        () => undefined
+      );
+      router.replace("/login");
     } catch (err) {
       await swalError((err as Error).message);
     } finally {

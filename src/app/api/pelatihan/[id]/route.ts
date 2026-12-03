@@ -119,13 +119,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         if (body.laporan_catatan !== undefined || body.laporan_file_id !== undefined) {
           await client.query(
             `UPDATE laporan_pelatihan
-             SET catatan = COALESCE($1, catatan),
-                 file_id = COALESCE($2, file_id),
+             SET catatan = CASE WHEN $1::boolean THEN $2 ELSE catatan END,
+                 file_id = CASE WHEN $3::boolean THEN $4::uuid ELSE file_id END,
                  updated_at = NOW(),
-                 updated_by = $3
-             WHERE pelatihan_id = $4 AND deleted_at IS NULL`,
+                 updated_by = $5
+             WHERE pelatihan_id = $6 AND deleted_at IS NULL`,
             [
+              body.laporan_catatan !== undefined,
               body.laporan_catatan ?? null,
+              body.laporan_file_id !== undefined,
               body.laporan_file_id ?? null,
               session.userId,
               params.id,

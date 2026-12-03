@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
@@ -147,6 +147,7 @@ export default function AdminSijakiPage() {
   // Paket
   const [paketTahunFilter, setPaketTahunFilter] = useState("");
   const [paketSearch, setPaketSearch] = useState("");
+  const paketSearchTimerRef = useRef<number | null>(null);
   const [paketPage, setPaketPage] = useState(1);
   const paketPageSize = 20;
   const [showAddPaket, setShowAddPaket] = useState(false);
@@ -393,16 +394,20 @@ export default function AdminSijakiPage() {
     const csrf = getCookieValue("sipjaki_csrf");
     if (csrf) headers["X-CSRF-Token"] = csrf;
 
-    const r = await fetch("/api/paket/import", { method: "POST", headers, body: fd });
-    const j = await r.json();
-    if (!r.ok) {
-      await swalError(j?.error?.message ?? "Impor gagal");
-      return;
+    try {
+      const r = await fetch("/api/paket/import", { method: "POST", headers, body: fd });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) {
+        await swalError(j?.error?.message ?? "Impor gagal");
+        return;
+      }
+      const errs = Array.isArray(j?.data?.errors) ? j.data.errors : [];
+      setImportErrors(errs);
+      await load();
+      await swalSuccess(`Impor: ${j?.data?.importedCount ?? 0} masuk, ${errs.length} gagal.`);
+    } finally {
+      e.target.value = "";
     }
-    const errs = Array.isArray(j?.data?.errors) ? j.data.errors : [];
-    setImportErrors(errs);
-    await load();
-    await swalSuccess(`Impor: ${j.data.importedCount} masuk, ${errs.length} gagal.`);
   }
 
   async function updateKecelakaanNihil(nihilVal: boolean) {
@@ -508,9 +513,13 @@ export default function AdminSijakiPage() {
                   aria-label="Cari paket pekerjaan"
                   value={paketSearch}
                   onChange={(e) => {
-                    setPaketSearch(e.target.value);
+                    const val = e.target.value;
+                    setPaketSearch(val);
                     setPaketPage(1);
-                    load(paketTahunFilter, e.target.value, 1);
+                    if (paketSearchTimerRef.current) window.clearTimeout(paketSearchTimerRef.current);
+                    paketSearchTimerRef.current = window.setTimeout(() => {
+                      load(paketTahunFilter, val, 1);
+                    }, 300);
                   }}
                 />
               </div>
@@ -680,26 +689,28 @@ export default function AdminSijakiPage() {
                               Tolak
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={async () => {
-                              const ok = await swalConfirm(`Hapus paket "${p.nama}"?`, {
-                                danger: true,
-                                confirmText: "Hapus",
-                              });
-                              if (!ok) return;
-                              try {
-                                await apiFetch(`/api/paket/${p.id}`, { method: "DELETE" });
-                                await load();
-                                await swalSuccess("Paket dihapus.");
-                              } catch (e2) {
-                                await swalError((e2 as Error).message);
-                              }
-                            }}
-                          >
-                            Hapus
-                          </button>
+                          {(p.status_verifikasi ?? "TERVERIFIKASI") !== "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Hapus paket "${p.nama}"?`, {
+                                  danger: true,
+                                  confirmText: "Hapus",
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/paket/${p.id}`, { method: "DELETE" });
+                                  await load();
+                                  await swalSuccess("Paket dihapus.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Hapus
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { getPool, withTx } from "@/db/pool";
@@ -566,7 +567,8 @@ describe("Integration Tests - Real PostgreSQL + RLS + Tusi DPRKP", () => {
     expect(imp.importedCount).toBe(1);
     expect(imp.errors.length).toBe(1);
 
-    const lockEmail = `locktest.${Date.now()}@example.com`;
+    const lockRand = crypto.randomInt(100000, 999999);
+    const lockEmail = `locktest.${Date.now()}.${lockRand}@example.com`;
     const regLock = await registerPublik(
       {
         email: lockEmail,
@@ -574,8 +576,8 @@ describe("Integration Tests - Real PostgreSQL + RLS + Tusi DPRKP", () => {
         jenis_pemohon: "PEMILIK_BANGUNAN",
         sub_jenis: "PERORANGAN",
         nama: "Pemilik Lock",
-        npwp: `998877665544${Math.floor(100 + Math.random() * 899)}`,
-        nik: `352805${Math.floor(1000000000 + Math.random() * 8999999999)}`,
+        npwp: `998877665${lockRand}`,
+        nik: `352805${String(Date.now()).slice(-4)}${lockRand}`,
         alamat: "Pamekasan",
         kontak: "081234567000",
         consentAccepted: true,

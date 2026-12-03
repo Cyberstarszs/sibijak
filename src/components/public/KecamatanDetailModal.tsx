@@ -484,7 +484,7 @@ export function KecamatanDetailModal({
                 )}
               </div>
               <div className="pub-kmap-blue-foot">
-                <Link href="/paket" className="pub-section-more" onClick={onClose}>
+                <Link href="/data-jakon?tab=paket" className="pub-section-more" onClick={onClose}>
                   Buka semua paket pekerjaan
                 </Link>
               </div>

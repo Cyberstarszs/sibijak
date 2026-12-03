@@ -99,11 +99,6 @@ export const DELETE = withParamApiHandler<{ id: string }>(
         );
         if (cur.rowCount === 0) throw new NotFoundError("Data SDM tidak ditemukan");
         if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
-          throw new ForbiddenError(
-            "INV-02: Data SDM yang sudah terverifikasi terkunci dan hanya dapat diubah oleh Admin Dinas"
-          );
-        }
-        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
           throw new ForbiddenError("Data SDM yang sudah terverifikasi hanya dapat dihapus oleh Admin Dinas");
         }
 

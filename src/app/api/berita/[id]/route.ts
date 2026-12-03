@@ -9,6 +9,7 @@ export const GET = withParamApiHandler<{ id: string }>(
   async (req, { params }) => {
     const session = await extractSessionFromRequest(req);
     const role = session?.role ?? "ANONIM";
+    const preview = new URL(req.url).searchParams.get("preview") === "1";
 
     const item = await withTx(
       { role, userId: session?.userId ?? null },
@@ -31,7 +32,7 @@ export const GET = withParamApiHandler<{ id: string }>(
         );
         if (res.rowCount === 0) throw new NotFoundError("Berita tidak ditemukan");
         // Counter dilihat tanpa audit log atau optimistic lock (9.3)
-        if (res.rows[0].status === "PUBLISHED") {
+        if (res.rows[0].status === "PUBLISHED" && !(preview && role === "ADMIN_DINAS")) {
           await client.query("SELECT fn_increment_berita_views($1)", [params.id]);
         }
         return res.rows[0];

@@ -3,19 +3,16 @@ import { ok, withApiHandler } from "@/lib/http";
 
 export const GET = withApiHandler(async () => {
   const data = await withTx({ role: "ANONIM" }, async (client) => {
-    const [tahun, sumberDana, jenisKontrak, kualifikasi, kategoriPeraturan, metodePelatihan] =
-      await Promise.all([
-        client.query("SELECT tahun, aktif FROM konfigurasi_tahun WHERE aktif = TRUE ORDER BY tahun DESC"),
-        client.query(
-          "SELECT id, kode, nama, dalam_kewenangan_kabupaten FROM master_sumber_dana WHERE aktif = TRUE ORDER BY nama"
-        ),
-        client.query("SELECT id, kode, nama FROM master_jenis_kontrak WHERE aktif = TRUE ORDER BY nama"),
-        client.query(
-          "SELECT kode, nama, dalam_kewenangan_kabupaten FROM master_kualifikasi_usaha WHERE aktif = TRUE ORDER BY nama"
-        ),
-        client.query("SELECT kode, nama FROM master_kategori_peraturan WHERE aktif = TRUE ORDER BY kode"),
-        client.query("SELECT kode, nama FROM master_metode_pelatihan WHERE aktif = TRUE ORDER BY kode"),
-      ]);
+    const tahun = await client.query("SELECT tahun, aktif FROM konfigurasi_tahun WHERE aktif = TRUE ORDER BY tahun DESC");
+    const sumberDana = await client.query(
+      "SELECT id, kode, nama, dalam_kewenangan_kabupaten FROM master_sumber_dana WHERE aktif = TRUE ORDER BY nama"
+    );
+    const jenisKontrak = await client.query("SELECT id, kode, nama FROM master_jenis_kontrak WHERE aktif = TRUE ORDER BY nama");
+    const kualifikasi = await client.query(
+      "SELECT kode, nama, dalam_kewenangan_kabupaten FROM master_kualifikasi_usaha WHERE aktif = TRUE ORDER BY nama"
+    );
+    const kategoriPeraturan = await client.query("SELECT kode, nama FROM master_kategori_peraturan WHERE aktif = TRUE ORDER BY kode");
+    const metodePelatihan = await client.query("SELECT kode, nama FROM master_metode_pelatihan WHERE aktif = TRUE ORDER BY kode");
 
     return {
       tahun: tahun.rows,

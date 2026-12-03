@@ -1006,7 +1006,11 @@ export default function AdminAdministrasiPage() {
                 setNewPass("");
                 setResetMfa(false);
                 setResetMfaTotp("");
-                await swalSuccess("Kredensial admin diperbarui.");
+                await swalSuccess("Kredensial admin diperbarui. Silakan masuk kembali.");
+                await apiFetch("/api/auth/logout", { method: "POST", includePetugas: false }).catch(
+                  () => undefined
+                );
+                router.replace("/login");
               } catch (e2) {
                 await swalError((e2 as Error).message);
               }

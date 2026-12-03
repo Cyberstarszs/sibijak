@@ -118,7 +118,12 @@ async function assertUniqueRegistration(
   fields: { email: string; nib?: string | null; npwpHash?: string | null }
 ) {
   const dupEmail = await client.query(
-    "SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL",
+    `SELECT u.id
+     FROM users u
+     LEFT JOIN pemohon p ON p.user_id = u.id AND p.deleted_at IS NULL
+     WHERE LOWER(u.email) = LOWER($1)
+       AND u.deleted_at IS NULL
+       AND (u.role <> 'PUBLIK' OR COALESCE(p.status_verifikasi, 'MENUNGGU_VERIFIKASI') <> 'DITOLAK')`,
     [fields.email]
   );
   if (dupEmail.rowCount && dupEmail.rowCount > 0) {
@@ -128,7 +133,10 @@ async function assertUniqueRegistration(
   if (fields.nib) {
     const dupRegisteredNib = await client.query(
       `SELECT id FROM pemohon
-       WHERE nib = $1 AND status_registrasi = 'TERDAFTAR' AND deleted_at IS NULL`,
+       WHERE nib = $1
+         AND status_registrasi = 'TERDAFTAR'
+         AND status_verifikasi <> 'DITOLAK'
+         AND deleted_at IS NULL`,
       [fields.nib]
     );
     if (dupRegisteredNib.rowCount && dupRegisteredNib.rowCount > 0) {
@@ -139,11 +147,44 @@ async function assertUniqueRegistration(
   if (fields.npwpHash) {
     const dupNpwp = await client.query(
       `SELECT id FROM pemohon
-       WHERE npwp_hash = $1 AND status_registrasi = 'TERDAFTAR' AND deleted_at IS NULL`,
+       WHERE npwp_hash = $1
+         AND status_registrasi = 'TERDAFTAR'
+         AND status_verifikasi <> 'DITOLAK'
+         AND deleted_at IS NULL`,
       [fields.npwpHash]
     );
     if (dupNpwp.rowCount && dupNpwp.rowCount > 0) {
       throw new ConflictError("NPWP sudah terdaftar");
+    }
+  }
+
+  // Izinkan pendaftar yang sebelumnya DITOLAK untuk mendaftar ulang dengan soft-delete entri ditolak lama
+  const rejectedRes = await client.query<{ pemohon_id: string; user_id: string | null }>(
+    `SELECT p.id AS pemohon_id, p.user_id
+     FROM pemohon p
+     LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+     WHERE p.deleted_at IS NULL
+       AND p.status_registrasi = 'TERDAFTAR'
+       AND p.status_verifikasi = 'DITOLAK'
+       AND (
+         (u.id IS NOT NULL AND LOWER(u.email) = LOWER($1))
+         OR ($2::text IS NOT NULL AND p.nib = $2)
+         OR ($3::text IS NOT NULL AND p.npwp_hash = $3)
+       )`,
+    [fields.email, fields.nib ?? null, fields.npwpHash ?? null]
+  );
+  if (rejectedRes.rowCount && rejectedRes.rowCount > 0) {
+    const pemohonIds = rejectedRes.rows.map((r) => r.pemohon_id);
+    const userIds = rejectedRes.rows.map((r) => r.user_id).filter((id): id is string => Boolean(id));
+    await client.query(
+      `UPDATE pemohon SET deleted_at = NOW(), updated_at = NOW() WHERE id = ANY($1::uuid[])`,
+      [pemohonIds]
+    );
+    if (userIds.length > 0) {
+      await client.query(
+        `UPDATE users SET deleted_at = NOW(), updated_at = NOW() WHERE id = ANY($1::uuid[]) AND role = 'PUBLIK'`,
+        [userIds]
+      );
     }
   }
 }
@@ -614,6 +655,20 @@ export async function loginUser(
     const user = res.rows[0];
     if (user.status_akun === "NONAKTIF") {
       await bcrypt.compare(input.password, user.password_hash);
+      if (user.status_verifikasi === "MENUNGGU_VERIFIKASI") {
+        return {
+          ok: false as const,
+          err: new ForbiddenError(
+            "Pendaftaran akun Anda masih menunggu persetujuan Admin Dinas"
+          ),
+        };
+      }
+      if (user.status_verifikasi === "DITOLAK") {
+        return {
+          ok: false as const,
+          err: new ForbiddenError("Pendaftaran akun Anda ditolak oleh Admin Dinas"),
+        };
+      }
       return { ok: false as const, err: new ForbiddenError("Akun dinonaktifkan") };
     }
     if (user.locked_until && new Date(user.locked_until) > new Date()) {

@@ -91,6 +91,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
     jawaban: body.jawaban,
     tanggalPengawasan: body.tanggal_pengawasan,
     submit: body.submit,
+    enforceRequiredFields: body.submit,
     diinputAdmin: session.role === "ADMIN_DINAS",
     petugasId,
     lampiran: body.lampiran,

@@ -6,7 +6,7 @@ import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, Fil
 import { AppSelect } from "@/components/AppSelect";
 import { HeroModal } from "@/components/HeroModal";
 import { PerencanaanRekapPanel } from "@/components/PerencanaanRekapPanel";
-import { SimakDynamicFields, SimakFieldDef } from "@/components/SimakDynamicFields";
+import { SimakDynamicFields, SimakFieldDef, validateRequiredSimakFields } from "@/components/SimakDynamicFields";
 import { CompactCell } from "@/components/TableDetail";
 import {
   EmptyState,
@@ -55,7 +55,7 @@ export default function AdminPengawasanTertibPage() {
 
   // Shared master lists
   const [objekVerified, setObjekVerified] = useState<
-    Array<{ id: string; nama: string; tipe: string; dalam_kewenangan: boolean }>
+    Array<{ id: string; nama: string; tipe: string; dalam_kewenangan: boolean; status_verifikasi?: string }>
   >([]);
   const [petugasList, setPetugasList] = useState<
     Array<{ id: string; nama: string; jabatan: string }>
@@ -185,6 +185,10 @@ export default function AdminPengawasanTertibPage() {
   const [showCreateSimakModal, setShowCreateSimakModal] = useState(false);
   const [reqRencanaId, setReqRencanaId] = useState("");
   const [reqJenisPengawasan, setReqJenisPengawasan] = useState<"RUTIN" | "INSIDENTAL">("RUTIN");
+  const [reqPemicuInsidental, setReqPemicuInsidental] = useState<
+    "REKOMENDASI_RUTIN" | "KECELAKAAN" | "KEGAGALAN_BANGUNAN" | "SOSIAL_LINGKUNGAN" | "PENGADUAN"
+  >("REKOMENDASI_RUTIN");
+  const [reqJudulInsidental, setReqJudulInsidental] = useState("");
   const [reqObjekId, setReqObjekId] = useState("");
   const [reqSimakDefId, setReqSimakDefId] = useState("");
   const [reqSasaranPeran, setReqSasaranPeran] = useState<"PEMILIK" | "PPK" | "PENYEDIA_BUJK">("PEMILIK");
@@ -216,7 +220,7 @@ export default function AdminPengawasanTertibPage() {
   const [verifyReason, setVerifyReason] = useState("");
   const [verifyKesimpulan, setVerifyKesimpulan] = useState("Memenuhi syarat kepatuhan");
   const [luringTarget, setLuringTarget] = useState<{ permintaanId: string; kode: string; objekNama: string } | null>(null);
-  const [luringTgl, setLuringTgl] = useState("2026-12-01");
+  const [luringTgl, setLuringTgl] = useState(() => new Date().toISOString().slice(0, 10));
   const [luringJawaban, setLuringJawaban] = useState<Record<string, unknown>>({});
   const [luringSurat, setLuringSurat] = useState<{ id: string; nama_asli: string } | null>(null);
   const [luringBukti, setLuringBukti] = useState<{ id: string; nama_asli: string } | null>(null);
@@ -356,7 +360,7 @@ export default function AdminPengawasanTertibPage() {
     try {
       const renQs = new URLSearchParams({ jenis_tertib: cfg.enumVal });
       if (renTahunFilter) renQs.set("tahun", renTahunFilter);
-      const lapQs = new URLSearchParams({ tab: lapTab });
+      const lapQs = new URLSearchParams({ tab: lapTab, jenis_tertib: cfg.enumVal });
       if (lapTahunFilter) lapQs.set("tahun", lapTahunFilter);
 
       const [ren, obj, pet, defs, lap, master] = await Promise.all([
@@ -368,7 +372,9 @@ export default function AdminPengawasanTertibPage() {
         apiFetch<{ sumber_dana: Array<{ id: string; nama: string }> }>("/api/admin/master").catch(() => ({ sumber_dana: [] })),
       ]);
       setRencanaList(ren.items);
-      setObjekVerified(obj.items.filter((o) => o.dalam_kewenangan));
+      setObjekVerified(
+        obj.items.filter((o) => o.dalam_kewenangan && o.status_verifikasi === "TERVERIFIKASI")
+      );
       setPetugasList(pet.items);
       setSimakDefs(defs.items);
       setLapData(lap);
@@ -564,14 +570,21 @@ export default function AdminPengawasanTertibPage() {
       await apiFetch("/api/simak/permintaan", {
         method: "POST",
         body: {
-          rencana_id: reqRencanaId || null,
+          rencana_id: reqJenisPengawasan === "RUTIN" ? (reqRencanaId || null) : null,
           jenis_pengawasan: reqJenisPengawasan,
+          ...(reqJenisPengawasan === "INSIDENTAL"
+            ? {
+                pemicu_insidental: reqPemicuInsidental,
+                ...(reqJudulInsidental.trim() ? { judul_insidental: reqJudulInsidental.trim() } : {}),
+              }
+            : {}),
           objek_id: reqObjekId,
           simak_definisi_id: reqSimakDefId,
           sasaran_peran: reqSasaranPeran,
         },
       });
       setShowCreateSimakModal(false);
+      setReqJudulInsidental("");
       await loadSimak();
       await swalSuccess("Permintaan simak terkirim.");
     } catch (e) {
@@ -730,10 +743,11 @@ export default function AdminPengawasanTertibPage() {
   }
 
   async function generateTahunan() {
+    const targetTahun = lapTahunFilter ? Number(lapTahunFilter) : lapTahun;
     try {
       const res = await apiFetch<{ judul: string }>("/api/laporan-pengawasan/generate-tahunan", {
         method: "POST",
-        body: { tahun: lapTahun, jenis_tertib: cfg.enumVal },
+        body: { tahun: targetTahun, jenis_tertib: cfg.enumVal },
       });
       await loadAll();
       await swalSuccess(`Laporan tahunan dibuat: ${res.judul}`);
@@ -1966,9 +1980,24 @@ export default function AdminPengawasanTertibPage() {
                               setLuringBukti(null);
                               setLuringRevisi(r.status_verifikasi === "TERVERIFIKASI");
                               if (r.isian_id) {
-                                const det = await apiFetch<{ items: Array<{ tanggal_pengawasan: string | null; jawaban: Record<string, unknown> | null }> }>(`/api/simak/isian?permintaan_id=${r.id}`).catch(() => ({ items: [] }));
-                                if (det.items[0]?.jawaban) setLuringJawaban(det.items[0].jawaban);
-                                if (det.items[0]?.tanggal_pengawasan) setLuringTgl(String(det.items[0].tanggal_pengawasan).slice(0, 10));
+                                const det = await apiFetch<{
+                                  items: Array<{
+                                    tanggal_pengawasan: string | null;
+                                    jawaban: Record<string, unknown> | null;
+                                    lampiran?: Array<{ file_id: string; jenis: string; nama_asli: string }>;
+                                  }>;
+                                }>(`/api/simak/isian?permintaan_id=${r.id}`).catch(() => ({ items: [] }));
+                                const latest = det.items[0];
+                                if (latest?.jawaban) setLuringJawaban(latest.jawaban);
+                                if (latest?.tanggal_pengawasan) {
+                                  setLuringTgl(String(latest.tanggal_pengawasan).slice(0, 10));
+                                }
+                                if (latest?.lampiran?.length) {
+                                  const surat = latest.lampiran.find((l) => l.jenis === "SURAT_PERNYATAAN");
+                                  const bukti = latest.lampiran.find((l) => l.jenis === "BUKTI");
+                                  if (surat) setLuringSurat({ id: surat.file_id, nama_asli: surat.nama_asli });
+                                  if (bukti) setLuringBukti({ id: bukti.file_id, nama_asli: bukti.nama_asli });
+                                }
                               }
                             } catch (e2) {
                               await swalError((e2 as Error).message);
@@ -2034,27 +2063,63 @@ export default function AdminPengawasanTertibPage() {
             <form onSubmit={createPermintaan} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div className="grid-2">
                 <div>
-                  <label className="label" htmlFor="ps-ren">Rencana *</label>
-                  <AppSelect id="ps-ren" required value={reqRencanaId} onChange={(e) => { setReqRencanaId(e.target.value); setReqObjekId(""); }}>
-                    <option value="">Pilih rencana</option>
-                    {rencanaList.map((r) => (
-                      <option key={r.id} value={r.id}>[{r.tahun}] {r.judul}</option>
-                    ))}
-                  </AppSelect>
-                </div>
-                <div>
                   <label className="label" htmlFor="ps-jns">Jenis Pengawasan</label>
-                  <AppSelect id="ps-jns" value={reqJenisPengawasan} onChange={(e) => setReqJenisPengawasan(e.target.value as "RUTIN" | "INSIDENTAL")}>
+                  <AppSelect
+                    id="ps-jns"
+                    value={reqJenisPengawasan}
+                    onChange={(e) => {
+                      setReqJenisPengawasan(e.target.value as "RUTIN" | "INSIDENTAL");
+                      setReqObjekId("");
+                    }}
+                  >
                     <option value="RUTIN">Rutin</option>
                     <option value="INSIDENTAL">Insidental</option>
                   </AppSelect>
                 </div>
+                {reqJenisPengawasan === "RUTIN" ? (
+                  <div>
+                    <label className="label" htmlFor="ps-ren">Rencana *</label>
+                    <AppSelect id="ps-ren" required value={reqRencanaId} onChange={(e) => { setReqRencanaId(e.target.value); setReqObjekId(""); }}>
+                      <option value="">Pilih rencana</option>
+                      {rencanaList.map((r) => (
+                        <option key={r.id} value={r.id}>[{r.tahun}] {r.judul}</option>
+                      ))}
+                    </AppSelect>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="label" htmlFor="ps-pem">Pemicu Insidental</label>
+                    <AppSelect
+                      id="ps-pem"
+                      value={reqPemicuInsidental}
+                      onChange={(e) => setReqPemicuInsidental(e.target.value as typeof reqPemicuInsidental)}
+                    >
+                      <option value="REKOMENDASI_RUTIN">Rekomendasi Rutin</option>
+                      <option value="KECELAKAAN">Kecelakaan</option>
+                      <option value="KEGAGALAN_BANGUNAN">Kegagalan Bangunan</option>
+                      <option value="SOSIAL_LINGKUNGAN">Sosial / Lingkungan</option>
+                      <option value="PENGADUAN">Pengaduan</option>
+                    </AppSelect>
+                  </div>
+                )}
               </div>
+              {reqJenisPengawasan === "INSIDENTAL" && (
+                <div>
+                  <label className="label" htmlFor="ps-jdl-ins">Judul Kasus Insidental</label>
+                  <input
+                    id="ps-jdl-ins"
+                    className="input"
+                    placeholder="Opsional, misal: Tindak lanjut laporan lapangan"
+                    value={reqJudulInsidental}
+                    onChange={(e) => setReqJudulInsidental(e.target.value)}
+                  />
+                </div>
+              )}
               <div>
                 <label className="label" htmlFor="ps-obj">Objek Pengawasan *</label>
                 <AppSelect id="ps-obj" required value={reqObjekId} onChange={(e) => setReqObjekId(e.target.value)}>
                   <option value="">Pilih objek</option>
-                  {mappedPlanObjek.map((o) => (
+                  {(reqJenisPengawasan === "INSIDENTAL" ? objekVerified : mappedPlanObjek).map((o) => (
                     <option key={o.id} value={o.id}>{o.nama}</option>
                   ))}
                 </AppSelect>
@@ -2309,6 +2374,11 @@ export default function AdminPengawasanTertibPage() {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
+                      const errMsg = validateRequiredSimakFields(luringDef?.fields ?? [], luringJawaban);
+                      if (errMsg) {
+                        await swalError(errMsg, "Isian Belum Lengkap");
+                        return;
+                      }
                       const kodeLuring = luringTarget.kode;
                       try {
                         const lampiran: Array<{ file_id: string; jenis: "SURAT_PERNYATAAN" | "BUKTI" }> = [];
@@ -2339,6 +2409,11 @@ export default function AdminPengawasanTertibPage() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={async () => {
+                      const errMsg = validateRequiredSimakFields(luringDef?.fields ?? [], luringJawaban);
+                      if (errMsg) {
+                        await swalError(errMsg, "Isian Belum Lengkap");
+                        return;
+                      }
                       const kodeLuring = luringTarget.kode;
                       try {
                         const lampiran: Array<{ file_id: string; jenis: "SURAT_PERNYATAAN" | "BUKTI" }> = [];
@@ -2918,11 +2993,12 @@ export default function AdminPengawasanTertibPage() {
 
       {tab === "pelaporan" && (() => {
         const lapItems = lapData?.items.filter((l) => !l.jenis_tertib || l.jenis_tertib === cfg.enumVal) ?? [];
+        const activeLapTahun = lapTahunFilter ? Number(lapTahunFilter) : lapTahun;
         const lapCounts = {
           semua: lapItems.length,
           rutin: lapItems.filter((l) => l.jenis === "RUTIN").length,
           tahunan: lapItems.filter((l) => l.jenis === "TAHUNAN").length,
-          ujiPetik: lapItems.filter((l) => l.jenis === "UJI_PETIK").length,
+          ujiPetik: lapItems.filter((l) => l.jenis === "INSIDENTAL").length,
         };
         const ringkasanEntries =
           lapDetail?.ringkasan && typeof lapDetail.ringkasan === "object"
@@ -2956,10 +3032,10 @@ export default function AdminPengawasanTertibPage() {
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button type="button" className="btn btn-secondary btn-sm" onClick={generateTahunan}>
-                Buat Tahunan ({lapTahun})
+                Buat Tahunan ({activeLapTahun})
               </button>
               <a
-                href={`/api/laporan-pengawasan/export-lampiran-iv?tahun=${lapTahun}`}
+                href={`/api/laporan-pengawasan/export-lampiran-iv?tahun=${activeLapTahun}`}
                 className="btn btn-secondary btn-sm"
               >
                 Ekspor Lampiran IV

@@ -10,7 +10,11 @@ const patchSchema = z.object({
   paket_id: uuidSchema.optional(),
   pemohon_id: uuidSchema.optional().nullable(),
   lokasi: z.string().trim().min(2).optional(),
-  waktu: z.string().min(10).optional(),
+  waktu: z
+    .string()
+    .min(10)
+    .refine((v) => !Number.isNaN(new Date(v).getTime()), "Format waktu kecelakaan tidak valid")
+    .optional(),
   deskripsi: z.string().trim().min(5).optional(),
   korban_meninggal: z.coerce.number().int().min(0).optional(),
   korban_luka: z.coerce.number().int().min(0).optional(),
@@ -42,19 +46,22 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         await client.query(
           `UPDATE kecelakaan
            SET paket_id = COALESCE($1::uuid, paket_id),
-               lokasi = COALESCE($2, lokasi),
-               waktu = COALESCE($3::timestamptz, waktu),
-               deskripsi = COALESCE($4, deskripsi),
-               korban_meninggal = COALESCE($5, korban_meninggal),
-               korban_luka = COALESCE($6, korban_luka),
-               kerugian_rupiah = COALESCE($7, kerugian_rupiah),
-               masalah = CASE WHEN $8::boolean THEN $9 ELSE masalah END,
+               pemohon_id = CASE WHEN $2::boolean THEN $3::uuid ELSE pemohon_id END,
+               lokasi = COALESCE($4, lokasi),
+               waktu = COALESCE($5::timestamptz, waktu),
+               deskripsi = COALESCE($6, deskripsi),
+               korban_meninggal = COALESCE($7, korban_meninggal),
+               korban_luka = COALESCE($8, korban_luka),
+               kerugian_rupiah = COALESCE($9, kerugian_rupiah),
+               masalah = CASE WHEN $10::boolean THEN $11 ELSE masalah END,
                updated_at = NOW(),
-               updated_by = $10,
+               updated_by = $12,
                version = version + 1
-           WHERE id = $11`,
+           WHERE id = $13`,
           [
             body.paket_id ?? null,
+            body.pemohon_id !== undefined,
+            body.pemohon_id ?? null,
             body.lokasi ?? null,
             body.waktu ?? null,
             body.deskripsi ?? null,

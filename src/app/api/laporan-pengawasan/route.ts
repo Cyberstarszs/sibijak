@@ -11,6 +11,11 @@ export const GET = withApiHandler(async (req) => {
   const url = new URL(req.url);
   const tab = url.searchParams.get("tab"); // SEMUA | RUTIN | TAHUNAN | UJI_PETIK
   const tahunNum = parseOptionalYearParam(url.searchParams.get("tahun"));
+  const rawTertib = url.searchParams.get("jenis_tertib");
+  const jenisTertib =
+    rawTertib && ["USAHA", "PENYELENGGARAAN", "PEMANFAATAN"].includes(rawTertib)
+      ? rawTertib
+      : null;
   const mappedJenis =
     tab === "UJI_PETIK" ? "INSIDENTAL" : tab === "RUTIN" || tab === "TAHUNAN" ? tab : null;
 
@@ -25,16 +30,18 @@ export const GET = withApiHandler(async (req) => {
            COUNT(*) FILTER (WHERE jenis = 'INSIDENTAL')::int AS uji_petik
          FROM laporan_pengawasan
          WHERE deleted_at IS NULL
-           AND ($1::int IS NULL OR tahun = $1)`,
-        [tahunNum]
+           AND ($1::int IS NULL OR tahun = $1)
+           AND ($2::text IS NULL OR jenis_tertib IS NULL OR jenis_tertib = $2)`,
+        [tahunNum, jenisTertib]
       );
       const items = await client.query(
         `SELECT * FROM laporan_pengawasan
          WHERE deleted_at IS NULL
            AND ($1::int IS NULL OR tahun = $1)
            AND ($2::text IS NULL OR jenis = $2)
+           AND ($3::text IS NULL OR jenis_tertib IS NULL OR jenis_tertib = $3)
          ORDER BY tahun DESC, created_at DESC`,
-        [tahunNum, mappedJenis]
+        [tahunNum, mappedJenis, jenisTertib]
       );
       return { kartu: summary.rows[0], items: items.rows };
     }

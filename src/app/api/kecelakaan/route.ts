@@ -33,7 +33,10 @@ const createSchema = z.object({
   paket_id: uuidSchema,
   pemohon_id: uuidSchema.optional().nullable(),
   lokasi: z.string().trim().min(2),
-  waktu: z.string().min(10),
+  waktu: z
+    .string()
+    .min(10)
+    .refine((v) => !Number.isNaN(new Date(v).getTime()), "Format waktu kecelakaan tidak valid"),
   deskripsi: z.string().trim().min(5),
   korban_meninggal: z.coerce.number().int().min(0).default(0),
   korban_luka: z.coerce.number().int().min(0).default(0),

@@ -205,7 +205,7 @@ export async function evaluateDeadlinesIdempotent(
     if (existsNotif.rowCount === 0) {
       await client.query(
         `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)
-         VALUES ($1, $2, $3, $4, '/simak')`,
+         VALUES ($1, $2, $3, $4, '/portal/simak')`,
         [
           r.user_id,
           jenis,

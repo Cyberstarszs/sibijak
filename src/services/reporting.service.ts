@@ -73,6 +73,44 @@ export async function createOrSubmitLaporanPelaku(
 
     if (existing.rowCount && existing.rowCount > 0) {
       const row = existing.rows[0];
+      if (row.status_verifikasi === "DRAFT" || row.status_verifikasi === "DITOLAK") {
+        await client.query(
+          `UPDATE laporan_pelaku
+           SET file_id = $1,
+               status_verifikasi = $2,
+               alasan_tolak = NULL,
+               tenggat = $3,
+               terlambat = $4,
+               updated_at = NOW(),
+               updated_by = $5,
+               version = version + 1
+           WHERE id = $6`,
+          [
+            input.file_id,
+            statusVerifikasi,
+            tenggat,
+            terlambat,
+            ctx.userId,
+            row.id,
+          ]
+        );
+        await writeAuditLog(client, {
+          aktorTipe: "PUBLIK",
+          userId: ctx.userId,
+          aksi: input.submit ? "SUBMIT_LAPORAN_PELAKU" : "SAVE_DRAFT_LAPORAN_PELAKU",
+          entitas: "laporan_pelaku",
+          entitasId: row.id,
+          nilaiBaru: { versi: row.versi, status_verifikasi: statusVerifikasi, terlambat },
+          ip,
+        });
+        return {
+          id: row.id,
+          versi: row.versi,
+          status_verifikasi: statusVerifikasi,
+          terlambat,
+        };
+      }
+
       if (row.status_verifikasi === "TERVERIFIKASI" && input.createRevisionIfVerified) {
         const nextVer = row.versi + 1;
         await client.query(

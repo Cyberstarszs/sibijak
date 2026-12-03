@@ -320,7 +320,7 @@ export async function fetchPublicSipjakiData(
       `SELECT
          (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND ($1::int IS NULL OR tahun = $1 OR ($1 BETWEEN tahun_mulai AND tahun_selesai))) AS total_paket_terverifikasi,
          (SELECT COALESCE(SUM(pk.nilai_kontrak), 0)::text FROM paket_pekerjaan pk JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id WHERE pk.deleted_at IS NULL AND pk.status_verifikasi = 'TERVERIFIKASI' AND sd.kode <> 'NON_APBN_APBD' AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))) AS total_nilai_kontrak,
-         (SELECT COUNT(*)::int FROM pemohon WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND jenis_pemohon IN ('BUJK', 'RANTAI_PASOK') AND (sub_jenis IS NULL OR sub_jenis <> 'PERORANGAN')) AS total_rekanan_terverifikasi,
+         (SELECT COUNT(*)::int FROM pemohon WHERE deleted_at IS NULL AND status_registrasi = 'TERDAFTAR' AND status_verifikasi = 'TERVERIFIKASI' AND jenis_pemohon IN ('BUJK', 'RANTAI_PASOK') AND (sub_jenis IS NULL OR sub_jenis <> 'PERORANGAN')) AS total_rekanan_terverifikasi,
          (SELECT COUNT(*)::int FROM pemohon_sdm WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sdm_terverifikasi,
          (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sertifikat_terverifikasi,
          (SELECT COUNT(*)::int FROM berita WHERE deleted_at IS NULL AND status = 'PUBLISHED') AS total_berita_published,
@@ -541,18 +541,16 @@ export async function safePublishedPeraturanData(): Promise<{
 }> {
   try {
     const data = await withTx({ role: "ANONIM", userId: null }, async (client) => {
-      const [itemsRes, katRes] = await Promise.all([
-        client.query<PublicPeraturanRow>(
-          `SELECT p.id, p.kategori, p.judul, p.nomor, p.tahun,
-                  p.tautan_eksternal, p.file_id, p.created_at
-           FROM peraturan p
-           WHERE p.deleted_at IS NULL
-           ORDER BY p.tahun DESC, p.created_at DESC`
-        ),
-        client.query<{ kode: string; nama: string }>(
-          `SELECT kode, nama FROM master_kategori_peraturan ORDER BY kode ASC`
-        ),
-      ]);
+      const itemsRes = await client.query<PublicPeraturanRow>(
+        `SELECT p.id, p.kategori, p.judul, p.nomor, p.tahun,
+                p.tautan_eksternal, p.file_id, p.created_at
+         FROM peraturan p
+         WHERE p.deleted_at IS NULL
+         ORDER BY p.tahun DESC, p.created_at DESC`
+      );
+      const katRes = await client.query<{ kode: string; nama: string }>(
+        `SELECT kode, nama FROM master_kategori_peraturan ORDER BY kode ASC`
+      );
       return { items: itemsRes.rows, kategori: katRes.rows };
     });
     return serializeDates(data);

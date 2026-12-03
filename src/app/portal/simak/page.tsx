@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ClipboardList, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
 import { HeroModal } from "@/components/HeroModal";
-import { SimakDynamicFields, SimakFieldDef } from "@/components/SimakDynamicFields";
+import { SimakDynamicFields, SimakFieldDef, validateRequiredSimakFields } from "@/components/SimakDynamicFields";
 import { CompactCell, DetailIconButton } from "@/components/TableDetail";
 import {
   AlertBanner,
@@ -162,6 +162,13 @@ export default function PortalSimakPage() {
 
   async function submitIsian(submit: boolean) {
     if (!activeItem) return;
+    if (submit && activeDef?.fields?.length) {
+      const errMsg = validateRequiredSimakFields(activeDef.fields, jawaban);
+      if (errMsg) {
+        await swalError(errMsg, "Isian Belum Lengkap");
+        return;
+      }
+    }
     setSaving(true);
     try {
       const lampiran: Array<{ file_id: string; jenis: "SURAT_PERNYATAAN" | "BUKTI" }> = [];

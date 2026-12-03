@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SignJWT } from "jose";
 import { getPool, withTx } from "@/db/pool";
@@ -109,15 +110,16 @@ describe("Claude-BugHunter Security Penetration & Verification Suite", () => {
     fileAId = fKtpA;
 
     const uniq = Date.now();
-    nikA = `352807${String(uniq).slice(-10)}`;
+    const randSuffix = crypto.randomInt(100000, 999999);
+    nikA = `352807${String(uniq).slice(-4)}${randSuffix}`;
     const regA = await registerPublik(
       {
-        email: `sec.a.${uniq}@example.com`,
+        email: `sec.a.${uniq}.${randSuffix}@example.com`,
         password: "Password123!",
         jenis_pemohon: "PEMILIK_BANGUNAN",
         sub_jenis: "PERORANGAN",
         nama: "Pemilik A",
-        npwp: `777000111222${String(uniq).slice(-3)}`,
+        npwp: `777000111${randSuffix}`,
         nik: nikA,
         alamat: "Pamekasan",
         kontak: "08123000111",
@@ -151,7 +153,7 @@ describe("Claude-BugHunter Security Penetration & Verification Suite", () => {
 
     const loginA = await loginHandler(
       jsonReq("http://localhost/api/auth/login", "POST", {
-        email: `sec.a.${uniq}@example.com`,
+        email: `sec.a.${uniq}.${randSuffix}@example.com`,
         password: "Password123!",
       })
     );
@@ -186,8 +188,8 @@ describe("Claude-BugHunter Security Penetration & Verification Suite", () => {
         jenis_pemohon: "PEMILIK_BANGUNAN",
         sub_jenis: "PERORANGAN",
         nama: "Pemilik B",
-        npwp: `888000111222${String(uniq).slice(-3)}`,
-        nik: `352808${String(uniq).slice(-10)}`,
+        npwp: `888000111${randSuffix}`,
+        nik: `352808${String(uniq).slice(-4)}${randSuffix}`,
         alamat: "Pamekasan",
         kontak: "08123000222",
         consentAccepted: true,

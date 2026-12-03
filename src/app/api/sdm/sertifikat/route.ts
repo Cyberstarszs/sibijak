@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { assertFilesOwnedByUser, uuidSchema } from "@/lib/validation";
 
@@ -23,6 +23,9 @@ const createCertSchema = z.object({
 export const POST = withApiHandler(async (req, { ip }) => {
   const session = await requireAdminOrVerifiedPublik(req);
   const body = createCertSchema.parse(await parseJson(req));
+  if (body.tanggal_terbit && body.tanggal_berlaku && body.tanggal_berlaku < body.tanggal_terbit) {
+    throw new ValidationError("Tanggal berlaku sertifikat tidak boleh lebih awal dari tanggal terbit");
+  }
   const petugasId = getPetugasIdFromReq(req, body);
   const isAdmin = session.role === "ADMIN_DINAS";
   const initialStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";

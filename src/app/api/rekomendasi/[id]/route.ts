@@ -90,6 +90,35 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           [nextUraian, nextTindakan, nextTenggat, nextStatus, session.userId, params.id]
         );
 
+        if (body.aksi === "SAMPAIKAN") {
+          const targets = await client.query<{ user_id: string }>(
+            `SELECT DISTINCT u.id AS user_id
+             FROM objek o
+             LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
+             JOIN pemohon pem ON pem.id IN (o.pemohon_id, pk.pengguna_jasa_pemohon_id, pk.penyedia_pemohon_id)
+             JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
+             WHERE o.id = $1 AND o.deleted_at IS NULL`,
+            [cur.objek_id]
+          );
+          const objInfo = await client.query<{ nama: string }>(
+            "SELECT nama FROM objek WHERE id = $1",
+            [cur.objek_id]
+          );
+          const objNama = objInfo.rows[0]?.nama ?? "Objek Pengawasan";
+          const tenggatStr = nextTenggat.toISOString().slice(0, 10);
+          for (const t of targets.rows) {
+            await client.query(
+              `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)
+               VALUES ($1, 'REKOMENDASI_BARU', $2, $3, '/portal/tindak-lanjut')`,
+              [
+                t.user_id,
+                "Rekomendasi Perbaikan Simak Baru",
+                `${objNama}: ${nextTindakan.slice(0, 140)} (tenggat ${tenggatStr})`,
+              ]
+            );
+          }
+        }
+
         await writeAuditLog(client, {
           aktorTipe: "ADMIN_DINAS",
           userId: session.userId,

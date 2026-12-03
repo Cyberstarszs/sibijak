@@ -14,89 +14,105 @@ export const GET = withApiHandler(async (req) => {
   const data = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
-      const [akunRes, sdmRes, certRes, paketRes, objekRes, simakRes, tlRes] = await Promise.all([
-        client.query<{ id: string; nama: string; nib: string | null; created_at: string }>(
-          `SELECT id, nama, nib, created_at
-           FROM pemohon
-           WHERE status_registrasi = 'TERDAFTAR'
-             AND status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND deleted_at IS NULL
-           ORDER BY created_at DESC
-           LIMIT 15`
-        ),
-        client.query<{ id: string; nama: string; perusahaan_nama: string; created_at: string }>(
-          `SELECT s.id, s.nama, p.nama AS perusahaan_nama, s.created_at
-           FROM pemohon_sdm s
-           JOIN pemohon p ON p.id = s.pemohon_id
-           WHERE s.status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND s.deleted_at IS NULL
-           ORDER BY s.created_at DESC
-           LIMIT 15`
-        ),
-        client.query<{ id: string; nomor_sertifikat: string; sdm_nama: string; created_at: string }>(
-          `SELECT sc.id, sc.nomor_sertifikat, s.nama AS sdm_nama, sc.created_at
-           FROM pemohon_sdm_sertifikat sc
-           JOIN pemohon_sdm s ON s.id = sc.sdm_id
-           WHERE sc.status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND sc.deleted_at IS NULL
-           ORDER BY sc.created_at DESC
-           LIMIT 15`
-        ),
-        client.query<{ id: string; nama: string; nomor_kontrak: string; created_at: string }>(
-          `SELECT id, nama, nomor_kontrak, created_at
-           FROM paket_pekerjaan
-           WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND deleted_at IS NULL
-           ORDER BY created_at DESC
-           LIMIT 15`
-        ),
-        client.query<{ id: string; nama: string; tipe: string; created_at: string }>(
-          `SELECT id, nama, tipe, created_at
-           FROM objek
-           WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND deleted_at IS NULL
-           ORDER BY created_at DESC
-           LIMIT 15`
-        ),
-        client.query<{
-          id: string;
-          kode_simak: string;
-          jenis_tertib: string;
-          objek_nama: string;
-          updated_at: string;
-        }>(
-          `SELECT si.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, si.updated_at
-           FROM simak_isian si
-           JOIN permintaan_simak ps ON ps.id = si.permintaan_id
-           JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-           JOIN objek o ON o.id = ps.objek_id
-           WHERE si.is_versi_aktif = TRUE
-             AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND si.deleted_at IS NULL
-           ORDER BY si.updated_at DESC
-           LIMIT 15`
-        ),
-        client.query<{
-          id: string;
-          kode_simak: string;
-          jenis_tertib: string;
-          objek_nama: string;
-          created_at: string;
-        }>(
-          `SELECT tl.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, tl.created_at
-           FROM tindak_lanjut tl
-           JOIN rekomendasi r ON r.id = tl.rekomendasi_id
-           JOIN simak_isian si ON si.id = r.simak_isian_id
-           JOIN permintaan_simak ps ON ps.id = si.permintaan_id
-           JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-           JOIN objek o ON o.id = r.objek_id
-           WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI'
-             AND tl.deleted_at IS NULL
-             AND r.deleted_at IS NULL
-           ORDER BY tl.created_at DESC
-           LIMIT 15`
-        ),
-      ]);
+      const akunRes = await client.query<{ id: string; nama: string; nib: string | null; created_at: string }>(
+        `SELECT id, nama, nib, created_at
+         FROM pemohon
+         WHERE status_registrasi = 'TERDAFTAR'
+           AND status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 15`
+      );
+      const sdmRes = await client.query<{ id: string; nama: string; perusahaan_nama: string; created_at: string }>(
+        `SELECT s.id, s.nama, p.nama AS perusahaan_nama, s.created_at
+         FROM pemohon_sdm s
+         JOIN pemohon p ON p.id = s.pemohon_id
+         WHERE s.status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND s.deleted_at IS NULL
+         ORDER BY s.created_at DESC
+         LIMIT 15`
+      );
+      const certRes = await client.query<{ id: string; nomor_sertifikat: string; sdm_nama: string; created_at: string }>(
+        `SELECT sc.id, sc.nomor_sertifikat, s.nama AS sdm_nama, sc.created_at
+         FROM pemohon_sdm_sertifikat sc
+         JOIN pemohon_sdm s ON s.id = sc.sdm_id
+         WHERE sc.status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND sc.deleted_at IS NULL
+         ORDER BY sc.created_at DESC
+         LIMIT 15`
+      );
+      const paketRes = await client.query<{ id: string; nama: string; nomor_kontrak: string; created_at: string }>(
+        `SELECT id, nama, nomor_kontrak, created_at
+         FROM paket_pekerjaan
+         WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 15`
+      );
+      const objekRes = await client.query<{ id: string; nama: string; tipe: string; created_at: string }>(
+        `SELECT id, nama, tipe, created_at
+         FROM objek
+         WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND deleted_at IS NULL
+         ORDER BY created_at DESC
+         LIMIT 15`
+      );
+      const simakRes = await client.query<{
+        id: string;
+        kode_simak: string;
+        jenis_tertib: string;
+        objek_nama: string;
+        updated_at: string;
+      }>(
+        `SELECT si.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, si.updated_at
+         FROM simak_isian si
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
+         JOIN objek o ON o.id = ps.objek_id
+         WHERE si.is_versi_aktif = TRUE
+           AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND si.deleted_at IS NULL
+         ORDER BY si.updated_at DESC
+         LIMIT 15`
+      );
+      const tlRes = await client.query<{
+        id: string;
+        kode_simak: string;
+        jenis_tertib: string;
+        objek_nama: string;
+        created_at: string;
+      }>(
+        `SELECT tl.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, tl.created_at
+         FROM tindak_lanjut tl
+         JOIN rekomendasi r ON r.id = tl.rekomendasi_id
+         JOIN simak_isian si ON si.id = r.simak_isian_id
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
+         JOIN objek o ON o.id = r.objek_id
+         WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           AND tl.deleted_at IS NULL
+           AND r.deleted_at IS NULL
+         ORDER BY tl.created_at DESC
+         LIMIT 15`
+      );
+      const countRes = await client.query<{
+        akun: number;
+        sdm: number;
+        cert: number;
+        paket: number;
+        objek: number;
+        simak: number;
+        tl: number;
+      }>(
+        `SELECT
+           (SELECT COUNT(*)::int FROM pemohon WHERE status_registrasi = 'TERDAFTAR' AND status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS akun,
+           (SELECT COUNT(*)::int FROM pemohon_sdm WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS sdm,
+           (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS cert,
+           (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS paket,
+           (SELECT COUNT(*)::int FROM objek WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS objek,
+           (SELECT COUNT(*)::int FROM simak_isian WHERE is_versi_aktif = TRUE AND status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS simak,
+           (SELECT COUNT(*)::int FROM tindak_lanjut tl JOIN rekomendasi r ON r.id = tl.rekomendasi_id WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND tl.deleted_at IS NULL AND r.deleted_at IS NULL) AS tl`
+      );
 
       const items = [
         ...akunRes.rows.map((r) => ({
@@ -157,13 +173,14 @@ export const GET = withApiHandler(async (req) => {
         })),
       ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
+      const cRow = countRes.rows[0];
       const counts = {
-        akun: akunRes.rows.length,
-        sdm: sdmRes.rows.length + certRes.rows.length,
-        paket: paketRes.rows.length,
-        objek: objekRes.rows.length,
-        simak: simakRes.rows.length,
-        tindak_lanjut: tlRes.rows.length,
+        akun: cRow?.akun ?? 0,
+        sdm: (cRow?.sdm ?? 0) + (cRow?.cert ?? 0),
+        paket: cRow?.paket ?? 0,
+        objek: cRow?.objek ?? 0,
+        simak: cRow?.simak ?? 0,
+        tindak_lanjut: cRow?.tl ?? 0,
       };
 
       const routes = {

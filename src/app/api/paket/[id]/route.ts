@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { stripDangerousKeys } from "@/lib/validation";
 
@@ -143,18 +143,22 @@ export const DELETE = withParamApiHandler<{ id: string }>(
         pemohonId: session.pemohonId,
       },
       async (client) => {
-        const cur = await client.query<{ id: string; status_verifikasi: string }>(
-          "SELECT id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+        const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
+          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
-        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
-          throw new ForbiddenError("Paket yang sudah terverifikasi hanya dapat dihapus oleh Admin Dinas");
+        if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ConflictError("INV-13: Paket yang sudah terverifikasi tidak dapat dihapus");
         }
 
         await client.query(
           "UPDATE paket_pekerjaan SET deleted_at = NOW(), updated_by = $1 WHERE id = $2",
           [session.userId, params.id]
+        );
+        await client.query(
+          "UPDATE objek SET deleted_at = NOW(), updated_by = $1 WHERE id = $2 AND deleted_at IS NULL",
+          [session.userId, cur.rows[0].objek_id]
         );
         await writeAuditLog(client, {
           aktorTipe: isAdmin ? "ADMIN_DINAS" : "PUBLIK",

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { rejectReasonSchema } from "@/lib/validation";
 
@@ -15,7 +15,7 @@ const verifySchema = z.object({
 export const POST = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {
     const session = await requireAdmin(req);
-    const raw = await parseJson(req).catch(() => ({}));
+    const raw = await parseJson(req);
     const body = verifySchema.parse(raw ?? {});
     if (body.keputusan === "DITOLAK") {
       rejectReasonSchema.parse(body.alasan ?? "");
@@ -30,6 +30,9 @@ export const POST = withParamApiHandler<{ id: string }>(
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Laporan pengawasan tidak ditemukan");
+        if (cur.rows[0].status === "TERVERIFIKASI") {
+          throw new ValidationError("Laporan pengawasan yang sudah TERVERIFIKASI tidak dapat diubah statusnya");
+        }
 
         await client.query(
           `UPDATE laporan_pengawasan
