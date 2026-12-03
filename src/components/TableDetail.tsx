@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
@@ -12,7 +12,8 @@ export interface TableDetailField {
 }
 
 /**
- * Small icon button that toggles a compact floating card right below the icon.
+ * Small icon button that toggles a compact floating card right below (or above) the icon,
+ * clamped to the viewport with internal vertical scrolling so long details are never clipped.
  */
 export function DetailIconButton({
   title = "Detail",
@@ -24,10 +25,16 @@ export function DetailIconButton({
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number; openAbove: boolean }>({
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    openAbove: boolean;
+    maxHeight: number;
+  }>({
     top: 0,
     left: 0,
     openAbove: false,
+    maxHeight: 360,
   });
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
@@ -47,17 +54,28 @@ export function DetailIconButton({
     const btn = btnRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const popWidth = 280;
+    const popWidth = Math.min(300, window.innerWidth - 24);
     const margin = 12;
+    const gap = 6;
     const left = Math.max(
       margin,
       Math.min(rect.left, window.innerWidth - popWidth - margin)
     );
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const openAbove = spaceBelow < 160 && rect.top > spaceBelow;
-    const top = openAbove ? rect.top - 6 : rect.bottom + 6;
-    setCoords({ top, left, openAbove });
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - margin - gap);
+    const spaceAbove = Math.max(0, rect.top - margin - gap);
+    const desiredHeight = popRef.current?.scrollHeight ?? 320;
+    const openAbove =
+      spaceBelow < Math.min(desiredHeight, 320) && spaceAbove > spaceBelow;
+    const available = openAbove ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(120, Math.min(420, available));
+    const top = openAbove ? rect.top - gap : rect.bottom + gap;
+    setCoords({ top, left, openAbove, maxHeight });
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+  }, [open, visibleItems.length, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,7 +91,12 @@ export function DetailIconButton({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    const onViewportChange = () => updatePosition();
+    const onViewportChange = (e: Event) => {
+      if (e.target instanceof Node && popRef.current?.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    };
 
     document.addEventListener("mousedown", onDocDown);
     document.addEventListener("keydown", onKey);
@@ -123,7 +146,10 @@ export function DetailIconButton({
               transformOrigin: coords.openAbove ? "bottom left" : "top left",
               width: "max-content",
               minWidth: "180px",
-              maxWidth: "280px",
+              maxWidth: "min(300px, calc(100vw - 24px))",
+              maxHeight: `${coords.maxHeight}px`,
+              overflowY: "auto",
+              overscrollBehavior: "contain",
               padding: "10px 12px",
               borderRadius: "10px",
               background: "var(--surface)",

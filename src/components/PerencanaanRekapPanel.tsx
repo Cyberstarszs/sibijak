@@ -411,8 +411,31 @@ export function PerencanaanRekapPanel({
 
             {modul === "TARGET" && (
               <div>
-                <label className="label" htmlFor="rk-t-tot">Total Target</label>
-                <input id="rk-t-tot" className="input mono" readOnly value={`${autoTargetTotal} Objek/Subjek`} />
+                <span className="label">Total Target (Otomatis)</span>
+                <div
+                  className="tabular"
+                  aria-live="polite"
+                  style={{
+                    minHeight: "40px",
+                    padding: "8px 12px",
+                    borderRadius: "var(--radius-control)",
+                    border: "1px dashed #cbd5e1",
+                    background: "#f8fafc",
+                    color: "var(--ink)",
+                    fontSize: "14px",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    userSelect: "none",
+                  }}
+                >
+                  <span>{autoTargetTotal} Objek/Subjek</span>
+                  <span style={{ fontSize: "11.5px", fontWeight: 400, color: "var(--ink-muted)" }}>
+                    Jumlah 3 tertib
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -421,15 +444,42 @@ export function PerencanaanRekapPanel({
             <div className="grid-cards" style={{ gap: "10px" }}>
               <div>
                 <label className="label" htmlFor="rk-t-u">Tertib Usaha *</label>
-                <input id="rk-t-u" type="number" min={0} className="input mono" required value={targetUsaha} onChange={(e) => setTargetUsaha(e.target.value)} />
+                <input
+                  id="rk-t-u"
+                  type="number"
+                  min={0}
+                  className="input tabular"
+                  required
+                  value={targetUsaha}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setTargetUsaha(e.target.value)}
+                />
               </div>
               <div>
                 <label className="label" htmlFor="rk-t-py">Tertib Penyelenggaraan *</label>
-                <input id="rk-t-py" type="number" min={0} className="input mono" required value={targetPenyelenggaraan} onChange={(e) => setTargetPenyelenggaraan(e.target.value)} />
+                <input
+                  id="rk-t-py"
+                  type="number"
+                  min={0}
+                  className="input tabular"
+                  required
+                  value={targetPenyelenggaraan}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setTargetPenyelenggaraan(e.target.value)}
+                />
               </div>
               <div>
                 <label className="label" htmlFor="rk-t-pm">Tertib Pemanfaatan *</label>
-                <input id="rk-t-pm" type="number" min={0} className="input mono" required value={targetPemanfaatan} onChange={(e) => setTargetPemanfaatan(e.target.value)} />
+                <input
+                  id="rk-t-pm"
+                  type="number"
+                  min={0}
+                  className="input tabular"
+                  required
+                  value={targetPemanfaatan}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setTargetPemanfaatan(e.target.value)}
+                />
               </div>
             </div>
           )}

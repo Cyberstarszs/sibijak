@@ -44,6 +44,9 @@ export function HeroModal({
               boxShadow: "0 24px 56px rgba(15, 23, 42, 0.22)",
               padding: 0,
               overflow: "hidden",
+              maxHeight: "calc(100dvh - 32px)",
+              display: "flex",
+              flexDirection: "column",
               ...(maxWidth ? { maxWidth, width: "100%" } : {}),
             }}
           >
@@ -129,6 +132,9 @@ export function HeroModal({
                 padding: "18px 22px",
                 color: "var(--ink)",
                 margin: 0,
+                minHeight: 0,
+                overflowY: "auto",
+                overscrollBehavior: "contain",
               }}
             >
               {children}
