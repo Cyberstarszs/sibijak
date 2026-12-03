@@ -1057,3 +1057,122 @@ export async function resendPemohonAccessEmail(params: {
     ...(!emailSent ? { temporaryPassword } : {}),
   };
 }
+
+export async function deletePemohonAkunByAdmin(params: {
+  adminUserId: string;
+  petugasId: string;
+  pemohonId: string;
+  ip: string;
+}) {
+  return withTx(
+    { role: "ADMIN_DINAS", userId: params.adminUserId },
+    async (client) => {
+      const existing = await client.query<{
+        id: string;
+        user_id: string | null;
+        nama: string;
+        email: string | null;
+        user_role: string | null;
+        status_registrasi: string;
+        status_verifikasi: string;
+      }>(
+        `SELECT p.id, p.user_id, p.nama, u.email, u.role AS user_role,
+                p.status_registrasi, p.status_verifikasi
+         FROM pemohon p
+         LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+        [params.pemohonId]
+      );
+      if (existing.rowCount === 0) {
+        throw new NotFoundError("Data rekanan/pemohon tidak ditemukan");
+      }
+      const row = existing.rows[0];
+      if (row.user_role === "ADMIN_DINAS" || row.user_id === params.adminUserId) {
+        throw new ForbiddenError("Akun Administrator Dinas tidak dapat dihapus");
+      }
+
+      const relChecks = await client.query<{
+        objek_count: number;
+        paket_count: number;
+        kecelakaan_count: number;
+        laporan_count: number;
+        sdm_count: number;
+      }>(
+        `SELECT
+           (SELECT COUNT(*)::int FROM objek WHERE pemohon_id = $1 AND deleted_at IS NULL) AS objek_count,
+           (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE (penyedia_pemohon_id = $1 OR pengguna_jasa_pemohon_id = $1) AND deleted_at IS NULL) AS paket_count,
+           (SELECT COUNT(*)::int FROM kecelakaan WHERE pemohon_id = $1 AND deleted_at IS NULL) AS kecelakaan_count,
+           (SELECT COUNT(*)::int FROM laporan_pelaku WHERE pemohon_id = $1 AND deleted_at IS NULL) AS laporan_count,
+           (SELECT COUNT(*)::int FROM pemohon_sdm WHERE pemohon_id = $1 AND deleted_at IS NULL) AS sdm_count`,
+        [params.pemohonId]
+      );
+      const rel = relChecks.rows[0];
+      const blockers: string[] = [];
+      if (rel.objek_count > 0) blockers.push(`${rel.objek_count} objek pengawasan`);
+      if (rel.paket_count > 0) blockers.push(`${rel.paket_count} paket pekerjaan`);
+      if (rel.kecelakaan_count > 0) blockers.push(`${rel.kecelakaan_count} laporan kecelakaan`);
+      if (rel.laporan_count > 0) blockers.push(`${rel.laporan_count} pelaporan pelaku`);
+      if (rel.sdm_count > 0) blockers.push(`${rel.sdm_count} data SDM`);
+
+      if (blockers.length > 0) {
+        throw new ConflictError(
+          `Data rekanan "${row.nama}" tidak dapat dihapus karena masih terhubung dengan ${blockers.join(", ")}.`
+        );
+      }
+
+      await client.query(
+        `UPDATE pemohon_dokumen
+         SET deleted_at = NOW()
+         WHERE pemohon_id = $1 AND deleted_at IS NULL`,
+        [params.pemohonId]
+      );
+
+      await client.query(
+        `UPDATE pemohon
+         SET deleted_at = NOW(),
+             updated_at = NOW(),
+             updated_by = $2,
+             version = version + 1
+         WHERE id = $1`,
+        [params.pemohonId, params.adminUserId]
+      );
+
+      if (row.user_id) {
+        await client.query(
+          `UPDATE auth_tokens
+           SET used_at = COALESCE(used_at, NOW())
+           WHERE user_id = $1 AND used_at IS NULL`,
+          [row.user_id]
+        );
+        await client.query(
+          `UPDATE users
+           SET deleted_at = NOW(),
+               status_akun = 'NONAKTIF',
+               session_version = session_version + 1,
+               updated_at = NOW(),
+               updated_by = $2
+           WHERE id = $1 AND role <> 'ADMIN_DINAS' AND deleted_at IS NULL`,
+          [row.user_id, params.adminUserId]
+        );
+      }
+
+      await writeAuditLog(client, {
+        aktorTipe: "ADMIN_DINAS",
+        userId: params.adminUserId,
+        petugasId: params.petugasId,
+        aksi: "DELETE_PEMOHON_AKUN",
+        entitas: "pemohon",
+        entitasId: params.pemohonId,
+        nilaiLama: {
+          nama: row.nama,
+          email: row.email,
+          status_registrasi: row.status_registrasi,
+          status_verifikasi: row.status_verifikasi,
+        },
+        ip: params.ip,
+      });
+
+      return { id: params.pemohonId, deleted: true };
+    }
+  );
+}

@@ -393,6 +393,32 @@ export default function AdminAdministrasiPage() {
                               Tolak
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                              const yakin = await swalConfirm(
+                                `Hapus data rekanan "${a.nama}"${a.email ? ` (${a.email})` : ""}? Akun login terkait juga akan dinonaktifkan.`,
+                                {
+                                  title: "Hapus Data Rekanan",
+                                  confirmText: "Hapus",
+                                  danger: true,
+                                }
+                              );
+                              if (!yakin) return;
+                              try {
+                                await apiFetch(`/api/admin/akun/${a.id}`, {
+                                  method: "DELETE",
+                                });
+                                await loadAkun();
+                                await swalSuccess(`Data rekanan ${a.nama} berhasil dihapus.`);
+                              } catch (e2) {
+                                await swalError((e2 as Error).message, "Gagal Menghapus");
+                              }
+                            }}
+                          >
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>

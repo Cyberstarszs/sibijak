@@ -7,6 +7,8 @@ import { evaluateDeadlinesIdempotent } from "@/lib/deadline";
 import { POST as loginHandler } from "@/app/api/auth/login/route";
 import { POST as registerRekananHandler } from "@/app/api/auth/register-rekanan/route";
 import { POST as verifyAkunHandler } from "@/app/api/admin/akun/[id]/verify/route";
+import { POST as resendAccessHandler } from "@/app/api/admin/akun/[id]/resend-access/route";
+import { DELETE as deleteAkunHandler } from "@/app/api/admin/akun/[id]/route";
 import { GET as sdmListHandler, POST as sdmCreateHandler } from "@/app/api/sdm/route";
 import { DELETE as sdmDeleteHandler } from "@/app/api/sdm/[id]/route";
 import { POST as sdmVerifyHandler } from "@/app/api/sdm/[id]/verify/route";
@@ -1300,5 +1302,86 @@ describe("Integration Tests - Real PostgreSQL + RLS + Tusi DPRKP", () => {
       }
     );
     expect(rlsBCount).toBe(0);
+  });
+
+  it("Admin Akun: Kirim ulang akses & hapus akun rekanan (blokir 409 jika punya data aktif)", async () => {
+    const uniq = Date.now() + 91;
+    const emailHapus = `hapus.${uniq}@example.com`;
+    const regDelRes = await registerRekananHandler(
+      jsonReq("http://localhost/api/auth/register-rekanan", "POST", {
+        nama_perusahaan: `CV Hapus Test ${uniq}`,
+        npwp: `02.111.222.3-444.${String(uniq).slice(-3)}`,
+        nib: `777${String(uniq).slice(-10)}`,
+        alamat: "Jl. Raya Pamekasan No. 8",
+        nama_pemilik: "Tester Hapus",
+        email: emailHapus,
+        telepon: "081233344455",
+        kualifikasi: "Kecil",
+        klasifikasi: "Bangunan Gedung",
+        asosiasi: "GAPENSI",
+      })
+    );
+    expect(regDelRes.status).toBe(201);
+    const regDelBody = (await regDelRes.json()).data as { pemohonId: string };
+
+    // Setujui dulu agar bisa uji resend-access
+    const verRes = await verifyAkunHandler(
+      jsonReq(
+        `http://localhost/api/admin/akun/${regDelBody.pemohonId}/verify`,
+        "POST",
+        { keputusan: "TERVERIFIKASI", petugas_id: adminPetugasId },
+        { authorization: `Bearer ${adminToken}` }
+      ),
+      { params: Promise.resolve({ id: regDelBody.pemohonId }) }
+    );
+    expect(verRes.status).toBe(200);
+
+    const resendRes = await resendAccessHandler(
+      jsonReq(
+        `http://localhost/api/admin/akun/${regDelBody.pemohonId}/resend-access`,
+        "POST",
+        { petugas_id: adminPetugasId },
+        { authorization: `Bearer ${adminToken}` }
+      ),
+      { params: Promise.resolve({ id: regDelBody.pemohonId }) }
+    );
+    expect(resendRes.status).toBe(200);
+    const resendBody = (await resendRes.json()).data as { temporaryPassword?: string };
+    expect(resendBody.temporaryPassword).toBeTruthy();
+
+    // Hapus akun bersih yang belum punya objek/paket/sdm/simak
+    const delOk = await deleteAkunHandler(
+      new Request(`http://localhost/api/admin/akun/${regDelBody.pemohonId}`, {
+        method: "DELETE",
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+          "x-petugas-id": adminPetugasId,
+        },
+      }),
+      { params: Promise.resolve({ id: regDelBody.pemohonId }) }
+    );
+    expect(delOk.status).toBe(200);
+
+    // Akun yang baru terhapus tidak bisa login lagi
+    const loginAfterDel = await loginHandler(
+      jsonReq("http://localhost/api/auth/login", "POST", {
+        email: emailHapus,
+        password: resendBody.temporaryPassword,
+      })
+    );
+    expect(loginAfterDel.status).toBe(401);
+
+    // Pemohon A masih punya objek/SDM aktif -> harus ditolak 409 Conflict
+    const delConflict = await deleteAkunHandler(
+      new Request(`http://localhost/api/admin/akun/${pemohonAId}`, {
+        method: "DELETE",
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+          "x-petugas-id": adminPetugasId,
+        },
+      }),
+      { params: Promise.resolve({ id: pemohonAId }) }
+    );
+    expect(delConflict.status).toBe(409);
   });
 });
