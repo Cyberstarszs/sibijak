@@ -13,6 +13,7 @@ import {
 import { PublicHeader } from "@/components/AppShell";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicVideoShowcase } from "@/components/PublicVideoShowcase";
+import { PamekasanMapSection } from "@/components/public/PamekasanMapSection";
 import { CompactCell } from "@/components/TableDetail";
 import { EmptyState, StatCard, StatusBadge } from "@/components/ui";
 import { apiFetch, safeExternalHref } from "@/lib/api-client";
@@ -270,6 +271,8 @@ export function HomeClient({
             meta={`${stats?.total_peraturan_published ?? 0} Peraturan Konstruksi`}
           />
         </section>
+
+        <PamekasanMapSection data={data} />
 
         {/* 1. Paling sering diperbarui: Berita Terbaru & Peraturan Konstruksi */}
         <section className="grid-2" style={{ alignItems: "stretch", gap: "20px" }}>
