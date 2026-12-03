@@ -158,8 +158,8 @@ export default function AdminSijakiPage() {
   const [pkNilai, setPkNilai] = useState(150000000);
   const [pkFisik, setPkFisik] = useState("0");
   const [pkKeu, setPkKeu] = useState("0");
-  const [pkMulai, setPkMulai] = useState("2026-03-01");
-  const [pkSelesai, setPkSelesai] = useState("2026-09-01");
+  const [pkMulai, setPkMulai] = useState(() => new Date().toISOString().slice(0, 10));
+  const [pkSelesai, setPkSelesai] = useState(() => `${new Date().getFullYear()}-12-31`);
   const [pkSumberId, setPkSumberId] = useState("");
   const [pkJenisId, setPkJenisId] = useState("");
   const [pkKarakter, setPkKarakter] = useState<"TAHUN_TUNGGAL" | "TAHUN_JAMAK">("TAHUN_TUNGGAL");
@@ -239,7 +239,7 @@ export default function AdminSijakiPage() {
   const [editKecId, setEditKecId] = useState<string | null>(null);
   const [kecPaketId, setKecPaketId] = useState("");
   const [kecLokasi, setKecLokasi] = useState("");
-  const [kecWaktu, setKecWaktu] = useState("2026-11-15T10:00");
+  const [kecWaktu, setKecWaktu] = useState(() => new Date().toISOString().slice(0, 16));
   const [kecDesk, setKecDesk] = useState("");
   const [kecMasalah, setKecMasalah] = useState("");
   const [kecMeninggal, setKecMeninggal] = useState(0);

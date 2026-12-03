@@ -65,13 +65,13 @@ export default function AdminPelatihanPage() {
 
   // Modal Tambah Pelatihan & Edit Pelatihan + Laporan
   const [showAddPel, setShowAddPel] = useState(false);
-  const [pelTahun, setPelTahun] = useState(2026);
+  const [pelTahun, setPelTahun] = useState(() => new Date().getFullYear());
   const [pelNama, setPelNama] = useState("");
   const [pelMetode, setPelMetode] = useState("REGULER");
   const [pelKategori, setPelKategori] = useState<"UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL">("UMUM");
   const [pelLokasi, setPelLokasi] = useState("Pamekasan");
-  const [pelMulai, setPelMulai] = useState("2026-10-01");
-  const [pelSelesai, setPelSelesai] = useState("2026-10-03");
+  const [pelMulai, setPelMulai] = useState(() => new Date().toISOString().slice(0, 10));
+  const [pelSelesai, setPelSelesai] = useState(() => new Date().toISOString().slice(0, 10));
 
   const [editPelId, setEditPelId] = useState<string | null>(null);
   const [editPelNama, setEditPelNama] = useState("");
@@ -93,7 +93,8 @@ export default function AdminPelatihanPage() {
 
   // Form Perencanaan
   const [showAddPlan, setShowAddPlan] = useState(false);
-  const [planTahun, setPlanTahun] = useState(2026);
+  const [editPlanId, setEditPlanId] = useState<string | null>(null);
+  const [planTahun, setPlanTahun] = useState(() => new Date().getFullYear());
   const [planTarget, setPlanTarget] = useState(100);
   const [planTautan, setPlanTautan] = useState("");
   const [planFile, setPlanFile] = useState<{ id: string; nama_asli: string } | null>(null);
@@ -473,7 +474,19 @@ export default function AdminPelatihanPage() {
             <div style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
               Target peserta TKK tahunan.
             </div>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPlan(true)}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setEditPlanId(null);
+                setPlanTahun(new Date().getFullYear());
+                setPlanTarget(100);
+                setPlanTautan("");
+                setPlanFile(null);
+                setPlanDirect(false);
+                setShowAddPlan(true);
+              }}
+            >
               <Plus size={14} strokeWidth={1.75} />
               <span>Tambah Target</span>
             </button>
@@ -521,6 +534,25 @@ export default function AdminPelatihanPage() {
                       </td>
                       <td>
                         <div className="table-actions">
+                          {p.status_verifikasi !== "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setEditPlanId(p.id);
+                                setPlanTahun(p.tahun);
+                                setPlanTarget(p.target);
+                                setPlanTautan(p.tautan_dokumen ?? "");
+                                setPlanFile(
+                                  p.file_id ? { id: p.file_id, nama_asli: "Dokumen Rencana" } : null
+                                );
+                                setPlanDirect(false);
+                                setShowAddPlan(true);
+                              }}
+                            >
+                              Ubah
+                            </button>
+                          )}
                           {p.status_verifikasi === "DRAFT" && (
                             <>
                               <button type="button" className="btn btn-primary btn-sm" onClick={() => verifyPerencanaan(p.id, "TERVERIFIKASI")}>
@@ -530,6 +562,30 @@ export default function AdminPelatihanPage() {
                                 Tolak
                               </button>
                             </>
+                          )}
+                          {p.status_verifikasi !== "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Hapus target tahun ${p.tahun}?`, {
+                                  danger: true,
+                                  confirmText: "Hapus",
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/perencanaan-pelatihan?id=${p.id}`, {
+                                    method: "DELETE",
+                                  });
+                                  await load();
+                                  await swalSuccess("Target perencanaan dihapus.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Hapus
+                            </button>
                           )}
                         </div>
                       </td>
@@ -985,32 +1041,54 @@ export default function AdminPelatihanPage() {
         )}
       </HeroModal>
 
-      {/* Modal Tambah Target Perencanaan */}
+      {/* Modal Tambah / Ubah Target Perencanaan */}
       <HeroModal
         isOpen={showAddPlan}
-        onOpenChange={setShowAddPlan}
-        title="Tambah Target TKK"
+        onOpenChange={(open) => {
+          setShowAddPlan(open);
+          if (!open) setEditPlanId(null);
+        }}
+        title={editPlanId ? "Ubah Target TKK" : "Tambah Target TKK"}
         size="md"
       >
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             try {
-              await apiFetch("/api/perencanaan-pelatihan", {
-                method: "POST",
-                body: {
-                  tahun: planTahun,
-                  target: planTarget,
-                  tautan_dokumen: planTautan.trim() || null,
-                  file_id: planFile?.id ?? null,
-                  verifikasi_langsung: planDirect,
-                },
-              });
+              if (editPlanId) {
+                await apiFetch("/api/perencanaan-pelatihan", {
+                  method: "PATCH",
+                  body: {
+                    id: editPlanId,
+                    target: planTarget,
+                    tautan_dokumen: planTautan.trim() || null,
+                    file_id: planFile?.id ?? null,
+                  },
+                });
+              } else {
+                await apiFetch("/api/perencanaan-pelatihan", {
+                  method: "POST",
+                  body: {
+                    tahun: planTahun,
+                    target: planTarget,
+                    tautan_dokumen: planTautan.trim() || null,
+                    file_id: planFile?.id ?? null,
+                    verifikasi_langsung: planDirect,
+                  },
+                });
+              }
+              setEditPlanId(null);
               setPlanTautan("");
               setPlanFile(null);
               setShowAddPlan(false);
               await load();
-              await swalSuccess(planDirect ? "Target disimpan dan diverifikasi." : "Draf target disimpan.");
+              await swalSuccess(
+                editPlanId
+                  ? "Target perencanaan diperbarui."
+                  : planDirect
+                    ? "Target disimpan dan diverifikasi."
+                    : "Draf target disimpan."
+              );
             } catch (e2) {
               await swalError((e2 as Error).message);
             }
@@ -1020,7 +1098,15 @@ export default function AdminPelatihanPage() {
           <div className="grid-2">
             <div>
               <label className="label" htmlFor="pp-thn">Tahun *</label>
-              <input id="pp-thn" type="number" className="input mono" required value={planTahun} onChange={(e) => setPlanTahun(Number(e.target.value))} />
+              <input
+                id="pp-thn"
+                type="number"
+                className="input mono"
+                required
+                disabled={Boolean(editPlanId)}
+                value={planTahun}
+                onChange={(e) => setPlanTahun(Number(e.target.value))}
+              />
             </div>
             <div>
               <label className="label" htmlFor="pp-tgt">Target Peserta *</label>
@@ -1031,16 +1117,30 @@ export default function AdminPelatihanPage() {
             <label className="label" htmlFor="pp-url">Tautan Dokumen</label>
             <input id="pp-url" className="input" placeholder="https://..." value={planTautan} onChange={(e) => setPlanTautan(e.target.value)} />
           </div>
-          <FileUploadInput
-            label="Dokumen Rencana"
-            uploadedFile={planFile}
-            onUploaded={setPlanFile}
-            onUploadFn={uploadFile}
-          />
-          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}>
-            <input type="checkbox" checked={planDirect} onChange={(e) => setPlanDirect(e.target.checked)} />
-            <span>Langsung verifikasi</span>
-          </label>
+          <div>
+            <FileUploadInput
+              label="Dokumen Rencana"
+              uploadedFile={planFile}
+              onUploaded={setPlanFile}
+              onUploadFn={uploadFile}
+            />
+            {planFile && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginTop: "6px" }}
+                onClick={() => setPlanFile(null)}
+              >
+                Hapus Berkas
+              </button>
+            )}
+          </div>
+          {!editPlanId && (
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px" }}>
+              <input type="checkbox" checked={planDirect} onChange={(e) => setPlanDirect(e.target.checked)} />
+              <span>Langsung verifikasi</span>
+            </label>
+          )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
             <button type="button" className="btn btn-secondary" onClick={() => setShowAddPlan(false)}>Batal</button>
             <button type="submit" className="btn btn-primary">Simpan</button>

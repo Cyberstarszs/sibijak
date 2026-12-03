@@ -139,18 +139,18 @@ export default function AdminPengawasanTertibPage() {
     }>;
   } | null>(null);
   const [assignObjekId, setAssignObjekId] = useState("");
-  const [assignJadwalMulai, setAssignJadwalMulai] = useState("2026-02-01");
-  const [assignJadwalSelesai, setAssignJadwalSelesai] = useState("2026-11-30");
+  const [assignJadwalMulai, setAssignJadwalMulai] = useState(() => `${new Date().getFullYear()}-02-01`);
+  const [assignJadwalSelesai, setAssignJadwalSelesai] = useState(() => `${new Date().getFullYear()}-11-30`);
   const [editScheduleRowId, setEditScheduleRowId] = useState("");
-  const [editJadwalMulai, setEditJadwalMulai] = useState("2026-02-01");
-  const [editJadwalSelesai, setEditJadwalSelesai] = useState("2026-11-30");
+  const [editJadwalMulai, setEditJadwalMulai] = useState(() => `${new Date().getFullYear()}-02-01`);
+  const [editJadwalSelesai, setEditJadwalSelesai] = useState(() => `${new Date().getFullYear()}-11-30`);
   const [editPagu, setEditPagu] = useState("0");
   const [editRealisasi, setEditRealisasi] = useState("0");
   const [editSumberDanaId, setEditSumberDanaId] = useState("");
   const [editCatatanTarget, setEditCatatanTarget] = useState("");
   const [assignPetugasId, setAssignPetugasId] = useState("");
   const [assignNoSk, setAssignNoSk] = useState("");
-  const [assignTglSk, setAssignTglSk] = useState("2026-01-10");
+  const [assignTglSk, setAssignTglSk] = useState(() => new Date().toISOString().slice(0, 10));
 
   // Tab Simak (FR-SIM-06)
   const [simakData, setSimakData] = useState<{
