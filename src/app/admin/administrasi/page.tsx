@@ -295,7 +295,7 @@ export default function AdminAdministrasiPage() {
                                   const extra = res.emailSent
                                     ? "Informasi akun berhasil dikirim ke email rekanan."
                                     : res.temporaryPassword
-                                      ? `SMTP belum dikonfigurasi — sandi sementara: ${res.temporaryPassword}`
+                                      ? `${res.emailNote ? `Email gagal dikirim (${res.emailNote})` : "SMTP belum dikonfigurasi"} — sandi sementara: ${res.temporaryPassword}`
                                       : (res.emailNote ?? "");
                                   await swalSuccess(`Rekanan ${a.nama} disetujui. ${extra}`);
                                 } catch (e2) {
@@ -321,12 +321,20 @@ export default function AdminAdministrasiPage() {
                                 });
                                 if (!alasan) return;
                                 try {
-                                  await apiFetch(`/api/admin/akun/${a.id}/verify`, {
+                                  const res = await apiFetch<{
+                                    emailSent: boolean;
+                                    emailNote?: string;
+                                  }>(`/api/admin/akun/${a.id}/verify`, {
                                     method: "POST",
                                     body: { keputusan: "DITOLAK", alasan },
                                   });
                                   await loadAkun();
-                                  await swalSuccess(`Pendaftaran ${a.nama} ditolak.`);
+                                  const extra = res.emailSent
+                                    ? "Pemberitahuan penolakan telah dikirim ke email rekanan."
+                                    : res.emailNote
+                                      ? `Catatan email: ${res.emailNote}`
+                                      : "";
+                                  await swalSuccess(`Pendaftaran ${a.nama} ditolak. ${extra}`.trim());
                                 } catch (e2) {
                                   await swalError((e2 as Error).message);
                                 }

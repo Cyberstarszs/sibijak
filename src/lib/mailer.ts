@@ -10,13 +10,19 @@ function createSmtpTransporter() {
   if (!env.smtpHost || !env.smtpUser || !env.smtpPass) {
     return null;
   }
+  const pass = env.smtpHost.toLowerCase().includes("gmail.com")
+    ? env.smtpPass.replace(/\s+/g, "")
+    : env.smtpPass;
   return nodemailer.createTransport({
     host: env.smtpHost,
     port: env.smtpPort,
     secure: env.smtpSecure,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: {
       user: env.smtpUser,
-      pass: env.smtpPass,
+      pass,
     },
   });
 }

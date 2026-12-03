@@ -48,10 +48,17 @@ export const POST = withApiHandler(async (req, { ip }) => {
   });
 
   if (token && !env.exposeDevTokens) {
-    await sendPasswordResetEmail({
-      to: token.targetEmail,
-      resetToken: token.raw,
-    }).catch(() => undefined);
+    try {
+      const mailRes = await sendPasswordResetEmail({
+        to: token.targetEmail,
+        resetToken: token.raw,
+      });
+      if (!mailRes.sent) {
+        console.warn("[mailer] Email reset sandi tidak terkirim:", mailRes.reason);
+      }
+    } catch (err) {
+      console.error("[mailer] Gagal mengirim email reset sandi:", err);
+    }
   }
 
   return ok({

@@ -935,6 +935,7 @@ export async function verifyPemohonAccountByAdmin(params: {
       emailSent = mailRes.sent;
       emailNote = mailRes.reason;
     } catch (err) {
+      console.error("[mailer] Gagal mengirim email verifikasi akun:", err);
       emailSent = false;
       emailNote = (err as Error).message;
     }
