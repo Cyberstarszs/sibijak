@@ -1,49 +1,49 @@
 export const DEFAULT_HERO_JUDUL =
-  "Portal Informasi Jasa Konstruksi Kabupaten Pamekasan";
+  "Layanan Informasi Jasa Konstruksi Kabupaten Pamekasan";
 
 export const DEFAULT_HERO_SUBJUDUL =
-  "Dinas Perumahan Rakyat dan Kawasan Permukiman menyajikan data paket pekerjaan terverifikasi, badan usaha, tenaga kerja bersertifikat, pelatihan, serta peraturan konstruksi daerah.";
+  "Akses informasi resmi paket pekerjaan konstruksi, daftar badan usaha, tenaga kerja bersertifikat, jadwal pelatihan, dan peraturan daerah dari Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan.";
 
 export const DEFAULT_RENSTRA_TEXT = [
-  "Meningkatkan tertib usaha jasa konstruksi melalui pendataan badan usaha, sertifikasi tenaga kerja, dan keterbukaan rantai pasok di Kabupaten Pamekasan.",
-  "Meningkatkan tertib penyelenggaraan pekerjaan konstruksi yang memenuhi standar keamanan, keselamatan, kesehatan, dan keberlanjutan (K4).",
-  "Meningkatkan kapasitas pengawasan rutin serta pemanfaatan sistem informasi jasa konstruksi daerah yang terintegrasi dan akuntabel.",
+  "Memperkuat tertib usaha jasa konstruksi melalui pendataan badan usaha, sertifikasi tenaga kerja, dan keterbukaan rantai pasok di Kabupaten Pamekasan.",
+  "Mendorong pelaksanaan pekerjaan konstruksi yang memenuhi standar keamanan, keselamatan, kesehatan, dan keberlanjutan (K4).",
+  "Meningkatkan pengawasan rutin serta keterbukaan informasi layanan pembinaan jasa konstruksi daerah.",
 ].join("\n\n");
 
 export const DEFAULT_TUPOKSI_TEXT = [
-  "Menyelenggarakan pembinaan, pelatihan tenaga kerja konstruksi, serta fasilitasi layanan informasi jasa konstruksi daerah.",
-  "Melaksanakan pengawasan tertib usaha, tertib penyelenggaraan, dan tertib pemanfaatan produk jasa konstruksi sesuai kewenangan kabupaten.",
-  "Mengelola data paket pekerjaan, badan usaha, tenaga terampil/ahli, serta pelaporan penyelenggaraan jasa konstruksi secara berkala.",
+  "Menyelenggarakan pembinaan, pelatihan tenaga kerja konstruksi, serta fasilitasi layanan informasi jasa konstruksi di tingkat daerah.",
+  "Melaksanakan pengawasan tertib usaha, tertib penyelenggaraan, dan tertib pemanfaatan hasil pekerjaan konstruksi sesuai kewenangan kabupaten.",
+  "Mengelola data paket pekerjaan, badan usaha, tenaga kerja bersertifikat, dan pelaporan kegiatan jasa konstruksi secara berkala.",
 ].join("\n\n");
 
 export const DEFAULT_STRUKTUR_TEXT =
-  "Struktur organisasi suburusan pembinaan dan pengawasan jasa konstruksi di lingkungan Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan.";
+  "Susunan bidang dan tim pelaksana pembinaan serta pengawasan jasa konstruksi pada Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan.";
 
 export const DEFAULT_SEKILAS_TEXT = [
-  "Sistem Informasi Bina Jasa Konstruksi (SIBIJAK) Kabupaten Pamekasan menyediakan layanan informasi terpadu untuk data paket pekerjaan, penyedia jasa konstruksi, tenaga kerja bersertifikat, pelatihan, regulasi, dan hasil pengawasan.",
-  "Badan usaha dan perorangan dapat mengajukan registrasi akun rekanan secara daring, mengelola profil usaha maupun sertifikat keahlian/keterampilan, serta melaporkan kegiatan pengawasan sesuai standar keselamatan konstruksi.",
+  "SIBIJAK Kabupaten Pamekasan memudahkan masyarakat, pelaku usaha, dan instansi daerah mengakses informasi paket pekerjaan konstruksi, daftar penyedia jasa, tenaga kerja bersertifikat, jadwal pelatihan, regulasi, serta laporan pengawasan dalam satu tempat.",
+  "Badan usaha maupun tenaga kerja konstruksi dapat mendaftarkan akun rekanan secara daring, memperbarui profil perusahaan dan sertifikat keahlian, serta menyampaikan laporan kegiatan sesuai standar keselamatan kerja.",
 ].join("\n\n");
 
 export const DEFAULT_FAQ_TEXT = [
-  "T: Siapa saja yang dapat mendaftar melalui menu Registrasi?\nJ: Badan usaha jasa konstruksi (BUJK), konsultan perencana/pengawas, serta tenaga kerja konstruksi (ahli maupun terampil) yang beroperasi atau berpartisipasi pada pekerjaan konstruksi di Kabupaten Pamekasan.",
-  "T: Dokumen apa yang disiapkan saat registrasi rekanan?\nJ: Nomor Induk Berusaha (NIB), NPWP, alamat email aktif untuk verifikasi akun, serta sertifikat badan usaha (SBU) atau sertifikat kompetensi kerja (SKK/SKA/SKT) bila tersedia.",
-  "T: Bagaimana cara melihat paket pekerjaan dan daftar penyedia terverifikasi?\nJ: Buka menu Data Jakon pada navigasi atas, lalu pilih sub-menu Daftar OPD, Paket Pekerjaan, atau Badan Usaha & TKK.",
-  "T: Apakah pelatihan dan data kecelakaan kerja dapat diakses publik?\nJ: Ya. Daftar pelatihan tersedia di menu Pelatihan dan rekap kecelakaan konstruksi tersedia pada menu Pengawasan -> Data Kecelakaan.",
+  "T: Siapa saja yang dapat mendaftar sebagai rekanan?\nJ: Badan usaha jasa konstruksi (BUJK), konsultan perencana maupun pengawas, serta tenaga kerja konstruksi ahli dan terampil yang beroperasi atau mengikuti pekerjaan konstruksi di Kabupaten Pamekasan.",
+  "T: Dokumen apa saja yang perlu disiapkan saat mendaftar?\nJ: Siapkan Nomor Induk Berusaha (NIB), NPWP, alamat email aktif untuk menerima akses akun, serta Sertifikat Badan Usaha (SBU) atau Sertifikat Kompetensi Kerja (SKK/SKA/SKT) bila tersedia.",
+  "T: Di mana saya bisa melihat paket pekerjaan dan daftar penyedia?\nJ: Buka menu Data Konstruksi di bagian atas halaman, lalu pilih daftar perangkat daerah, paket pekerjaan, atau badan usaha dan tenaga kerja.",
+  "T: Apakah jadwal pelatihan dan laporan keselamatan kerja bisa diakses umum?\nJ: Bisa. Jadwal pelatihan tersedia pada menu Pelatihan, sedangkan ringkasan keselamatan dan laporan kejadian kerja tersedia pada menu Pengawasan.",
 ].join("\n\n");
 
 export const DEFAULT_SMAP_ETIK_TEXT =
-  "Aparatur pembina dan pengawas jasa konstruksi berkomitmen menjunjung profesionalisme, objektivitas penilaian, kerahasiaan data peserta, serta pelayanan yang adil dan bebas konflik kepentingan.";
+  "Aparatur pembina dan pengawas jasa konstruksi berkomitmen menjaga profesionalisme, objektivitas penilaian, kerahasiaan data peserta, serta pelayanan yang adil tanpa konflik kepentingan.";
 
 export const DEFAULT_SMAP_INTEGRITAS_TEXT =
-  "Seluruh proses pendataan, verifikasi rekanan, pelatihan tenaga kerja konstruksi, dan pengawasan tertib konstruksi dilaksanakan secara jujur, terbuka, dan dapat dipertanggungjawabkan.";
+  "Seluruh proses pendataan, pemeriksaan berkas rekanan, pelatihan tenaga kerja, dan pengawasan konstruksi dijalankan secara jujur, terbuka, dan dapat dipertanggungjawabkan.";
 
 export const DEFAULT_SMAP_ANTISUAP_TEXT =
-  "Menolak segala bentuk suap, gratifikasi, dan pungutan tidak resmi dalam setiap tahapan layanan maupun pengawasan penyelenggaraan jasa konstruksi di Kabupaten Pamekasan.";
+  "Kami menolak segala bentuk suap, gratifikasi, dan pungutan tidak resmi dalam seluruh tahapan pelayanan maupun pengawasan jasa konstruksi di Kabupaten Pamekasan.";
 
-export const DEFAULT_REGISTRASI_JUDUL = "Registrasi Rekanan";
+export const DEFAULT_REGISTRASI_JUDUL = "Pendaftaran Rekanan";
 
 export const DEFAULT_REGISTRASI_SUBJUDUL =
-  "Daftarkan perusahaan Anda sebagai rekanan/penyedia jasa konstruksi Kabupaten Pamekasan.";
+  "Daftarkan badan usaha Anda sebagai penyedia jasa konstruksi Kabupaten Pamekasan.";
 
 export interface PublicVideoItem {
   id: string;
@@ -56,24 +56,24 @@ export interface PublicVideoItem {
 export const DEFAULT_PUBLIC_VIDEOS: readonly PublicVideoItem[] = [
   {
     id: "video-1",
-    judul: "Pengenalan SIBIJAK",
+    judul: "Pengenalan Layanan SIBIJAK",
     subjudul:
-      "Sistem Informasi Monitoring dan Pengawasan Jasa Konstruksi Terpadu secara real-time.",
+      "Gambaran layanan informasi, pemantauan paket pekerjaan, dan pengawasan jasa konstruksi di Kabupaten Pamekasan.",
     src: "/videos/VIDEO_1.mp4",
   },
   {
     id: "video-2",
     judul: "Pedoman Teknis Pelatihan",
     subjudul:
-      "Petunjuk teknis pelatihan calon asesor badan usaha jasa konstruksi nasional.",
+      "Panduan teknis pelatihan bagi calon asesor badan usaha jasa konstruksi nasional.",
     src: "/videos/VIDEO_2.mp4",
     poster: "/videos/COVER_VIDEO_2.png",
   },
   {
     id: "video-3",
-    judul: "Penerapan SMAP (ISO 37001)",
+    judul: "Penerapan Anti Penyuapan (ISO 37001)",
     subjudul:
-      "Sistem Manajemen Anti Penyuapan (SMAP) Modul Umum untuk integritas konstruksi.",
+      "Materi umum penerapan manajemen anti penyuapan untuk menjaga integritas layanan konstruksi.",
     src: "/videos/VIDEO_3.mp4",
     poster: "/videos/COVER_VIDEO_3.png",
   },

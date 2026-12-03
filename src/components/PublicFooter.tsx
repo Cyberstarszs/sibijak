@@ -14,20 +14,20 @@ export interface PublicFooterProfil {
 
 const MENU_NAVIGASI = [
   { label: "Beranda", href: "/" },
-  { label: "Sekilas SIBIJAK", href: "/layanan?bagian=sekilas" },
-  { label: "Berita Terbaru", href: "/berita" },
-  { label: "Peraturan", href: "/peraturan" },
-  { label: "Daftar OPD Pembina", href: "/data-jakon?tab=opd" },
+  { label: "Tentang SIBIJAK", href: "/layanan?bagian=sekilas" },
+  { label: "Berita Konstruksi", href: "/berita" },
+  { label: "Peraturan Daerah & Pusat", href: "/peraturan" },
+  { label: "Perangkat Daerah Pembina", href: "/data-jakon?tab=opd" },
   { label: "Paket Pekerjaan", href: "/data-jakon?tab=paket" },
-  { label: "Registrasi Rekanan", href: "/registrasi-rekanan" },
+  { label: "Daftar Rekanan", href: "/registrasi-rekanan" },
 ] as const;
 
 const LAYANAN_INFORMASI = [
-  { label: "Profil & Tupoksi DUKJK", href: "/profil?bagian=tupoksi" },
-  { label: "Penerapan SMAP (Anti Suap)", href: "/smap?bagian=anti-suap" },
-  { label: "Pelatihan Jasa Konstruksi", href: "/pelatihan-publik" },
-  { label: "Data Kecelakaan Konstruksi", href: "/pengawasan-publik" },
-  { label: "Pusat Bantuan & FAQ", href: "/layanan?bagian=faq" },
+  { label: "Profil & Tugas Bidang", href: "/profil?bagian=tupoksi" },
+  { label: "Kebijakan Anti Penyuapan", href: "/smap?bagian=anti-suap" },
+  { label: "Pelatihan Tenaga Konstruksi", href: "/pelatihan-publik" },
+  { label: "Keselamatan Kerja Konstruksi", href: "/pengawasan-publik" },
+  { label: "Tanya Jawab & Bantuan", href: "/layanan?bagian=faq" },
 ] as const;
 
 export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null }) {
@@ -92,7 +92,7 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
           </div>
 
           <div className="pub-footer-col">
-            <h2 className="pub-footer-heading">Menu Navigasi</h2>
+            <h2 className="pub-footer-heading">Menu Utama</h2>
             <ul className="pub-footer-list">
               {MENU_NAVIGASI.map((item) => (
                 <li key={item.href}>
@@ -124,7 +124,7 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
           </span>
 
           <p className="pub-footer-copy">
-            Hak Cipta &copy; 2026 Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan
+            &copy; 2026 Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan
           </p>
 
           <div className="pub-footer-socials">
@@ -134,7 +134,7 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
                 target="_blank"
                 rel="noopener noreferrer"
                 className="pub-footer-social"
-                aria-label="Website resmi perangkat daerah"
+                aria-label="Situs resmi perangkat daerah"
               >
                 <Globe size={16} strokeWidth={1.5} aria-hidden="true" />
               </a>
@@ -157,14 +157,14 @@ export function PublicFooter({ profil }: { profil?: PublicFooterProfil | null })
             <Link
               href="/layanan?bagian=faq"
               className="pub-footer-social"
-              aria-label="Pusat bantuan dan FAQ"
+              aria-label="Tanya jawab dan bantuan"
             >
               <HelpCircle size={16} strokeWidth={1.5} aria-hidden="true" />
             </Link>
             <Link
               href="/login"
               className="pub-footer-social"
-              aria-label="Masuk portal internal"
+              aria-label="Masuk ke akun layanan"
             >
               <LogIn size={16} strokeWidth={1.5} aria-hidden="true" />
             </Link>

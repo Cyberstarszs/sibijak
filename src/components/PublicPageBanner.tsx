@@ -1,13 +1,22 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+
+export interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
 
 export function PublicPageBanner({
   title,
   subtitle,
+  breadcrumbs,
 }: {
   title: string;
   subtitle: string;
+  breadcrumbs?: BreadcrumbItem[];
 }) {
   return (
     <section className="pub-subhero">
@@ -48,6 +57,39 @@ export function PublicPageBanner({
       </svg>
 
       <div className="container-page pub-subhero-inner">
+        {breadcrumbs && breadcrumbs.length > 0 && (
+          <nav aria-label="Breadcrumb" className="pub-breadcrumb">
+            <ol>
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <li key={`${crumb.label}-${idx}`}>
+                    {idx > 0 && (
+                      <ChevronRight
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="pub-breadcrumb-sep"
+                      />
+                    )}
+                    {crumb.href && !isLast ? (
+                      <Link href={crumb.href} className="pub-breadcrumb-link">
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span
+                        className="pub-breadcrumb-current"
+                        aria-current={isLast ? "page" : undefined}
+                      >
+                        {crumb.label}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
         <h1 className="pub-subhero-title">{title}</h1>
         <p className="pub-subhero-subtitle">{subtitle}</p>
       </div>

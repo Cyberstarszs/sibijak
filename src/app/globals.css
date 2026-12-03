@@ -1139,10 +1139,49 @@ a:hover {
 .pub-subhero-inner {
   position: relative;
   z-index: 1;
-  padding: 30px 24px 20px;
+  padding: 28px 24px 22px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.pub-breadcrumb ol {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.pub-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pub-breadcrumb-sep {
+  color: rgba(189, 208, 230, 0.55);
+}
+
+.pub-breadcrumb-link {
+  color: rgba(226, 236, 248, 0.82);
+  text-decoration: none;
+  transition: color var(--dur-tap) var(--ease);
+}
+
+.pub-breadcrumb-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pub-breadcrumb-current {
+  color: var(--gold-bright);
+  font-weight: 500;
 }
 
 .pub-subhero-title {

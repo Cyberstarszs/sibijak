@@ -61,11 +61,11 @@ export function PublicHeader() {
   const navItems: PubMenuItem[] = [
     { label: "Beranda", href: "/" },
     {
-      label: "Profil DUKJK",
+      label: "Profil",
       matchPaths: ["/profil"],
       children: [
-        { label: "Renstra DUKJK", href: "/profil?bagian=renstra" },
-        { label: "Tupoksi DUKJK", href: "/profil?bagian=tupoksi" },
+        { label: "Rencana Strategis", href: "/profil?bagian=renstra" },
+        { label: "Tugas & Fungsi", href: "/profil?bagian=tupoksi" },
         { label: "Struktur Organisasi", href: "/profil?bagian=struktur" },
       ],
     },
@@ -73,28 +73,28 @@ export function PublicHeader() {
       label: "Layanan",
       matchPaths: ["/layanan"],
       children: [
-        { label: "Sekilas SIBIJAK", href: "/layanan?bagian=sekilas" },
-        { label: "FAQ", href: "/layanan?bagian=faq" },
+        { label: "Tentang SIBIJAK", href: "/layanan?bagian=sekilas" },
+        { label: "Tanya Jawab", href: "/layanan?bagian=faq" },
       ],
     },
     {
-      label: "SMAP",
+      label: "Anti Suap",
       matchPaths: ["/smap"],
       children: [
-        { label: "Banner Kode Etik dan Kode Perilaku", href: "/smap?bagian=kode-etik" },
-        { label: "Banner Integritas", href: "/smap?bagian=integritas" },
-        { label: "Banner Anti Suap", href: "/smap?bagian=anti-suap" },
+        { label: "Kode Etik dan Perilaku", href: "/smap?bagian=kode-etik" },
+        { label: "Komitmen Integritas", href: "/smap?bagian=integritas" },
+        { label: "Kebijakan Anti Penyuapan", href: "/smap?bagian=anti-suap" },
       ],
     },
-    { label: "Berita Terbaru", href: "/berita" },
+    { label: "Berita", href: "/berita" },
     { label: "Peraturan", href: "/peraturan" },
     {
-      label: "Data Jakon",
+      label: "Data Konstruksi",
       matchPaths: ["/data-jakon"],
       children: [
-        { label: "Daftar OPD", href: "/data-jakon?tab=opd" },
+        { label: "Perangkat Daerah", href: "/data-jakon?tab=opd" },
         { label: "Paket Pekerjaan", href: "/data-jakon?tab=paket" },
-        { label: "Badan Usaha & TKK", href: "/data-jakon?tab=badan-usaha" },
+        { label: "Penyedia & Tenaga Kerja", href: "/data-jakon?tab=badan-usaha" },
       ],
     },
     {
@@ -108,9 +108,9 @@ export function PublicHeader() {
     {
       label: "Pengawasan",
       matchPaths: ["/pengawasan-publik"],
-      children: [{ label: "Data Kecelakaan", href: "/pengawasan-publik" }],
+      children: [{ label: "Keselamatan Kerja", href: "/pengawasan-publik" }],
     },
-    { label: "Registrasi", href: "/registrasi-rekanan" },
+    { label: "Daftar Rekanan", href: "/registrasi-rekanan" },
   ];
 
   useEffect(() => {
@@ -1370,7 +1370,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   }, [sidebarOpen]);
 
   const portalNav = [
-    { href: "/portal", label: "Akun Profil", Icon: UserCog },
+    { href: "/portal", label: "Profil Usaha", Icon: UserCog },
     { href: "/portal/sdm", label: "SDM & Sertifikasi", Icon: GraduationCap },
     { href: "/portal/paket", label: "Paket Pekerjaan", Icon: FolderKanban },
     { href: "/portal/simak", label: "Daftar Simak", Icon: ClipboardList },
@@ -1424,7 +1424,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
                 padding: "0 12px 6px",
               }}
             >
-              Portal Pelaku Usaha
+              Layanan Rekanan
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
               {portalNav.map((item) => {

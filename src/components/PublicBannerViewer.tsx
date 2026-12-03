@@ -14,7 +14,7 @@ export function PublicBannerViewer({
   customFile,
   fallbackSrc,
   fallbackAlt,
-  downloadLabel = "Unduh Banner",
+  downloadLabel = "Unduh Infografis",
 }: {
   title: string;
   customFile?: PublicBannerFileRef | null;
