@@ -114,6 +114,7 @@ export function LoginClient() {
                   id="login-email"
                   type="email"
                   autoComplete="email"
+                  spellCheck={false}
                   className="input auth-input"
                   placeholder="nama@instansi.go.id"
                   required
@@ -186,7 +187,7 @@ export function LoginClient() {
               disabled={busy}
               style={{ width: "100%", minHeight: "44px", fontWeight: 600 }}
             >
-              {busy ? "Memeriksa..." : "Masuk"}
+              {busy ? "Memeriksa…" : "Masuk"}
             </button>
 
             <div className="auth-form-links">

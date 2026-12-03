@@ -229,6 +229,7 @@ export function LupaSandiClient() {
                       id="forgot-email"
                       type="email"
                       autoComplete="email"
+                      spellCheck={false}
                       className="input auth-input"
                       placeholder="nama@instansi.go.id"
                       required
@@ -244,7 +245,7 @@ export function LupaSandiClient() {
                   disabled={busy}
                   style={{ width: "100%", minHeight: "44px", fontWeight: 600 }}
                 >
-                  {busy ? "Mengirim..." : "Kirim Permintaan"}
+                  {busy ? "Mengirim…" : "Kirim Permintaan"}
                 </button>
 
                 <div className="auth-form-links">
@@ -304,8 +305,9 @@ export function LupaSandiClient() {
                       id="reset-token"
                       type="text"
                       autoComplete="one-time-code"
+                      spellCheck={false}
                       className="input auth-input mono"
-                      placeholder="Tempel kode pemulihan..."
+                      placeholder="Tempel kode pemulihan…"
                       required
                       minLength={10}
                       value={token}
@@ -376,7 +378,7 @@ export function LupaSandiClient() {
                   disabled={busy}
                   style={{ width: "100%", minHeight: "44px", fontWeight: 600 }}
                 >
-                  {busy ? "Menyimpan..." : "Simpan Kata Sandi"}
+                  {busy ? "Menyimpan…" : "Simpan Kata Sandi"}
                 </button>
 
                 <div className="auth-form-links">

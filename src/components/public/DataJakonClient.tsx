@@ -10,8 +10,8 @@ import { EmptyState, StatCard, StatusBadge } from "@/components/ui";
 import { apiFetch, safeExternalHref, useTabQueryState } from "@/lib/api-client";
 import type { PublikSipjakiData } from "@/lib/public-data";
 
-function formatRupiah(nilai: string | number) {
-  return `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
+function formatRupiah(nilai: string | number | null | undefined) {
+  return nilai == null ? "Swasta / Non-APBD" : `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
 }
 
 export function DataJakonClient({
@@ -26,7 +26,7 @@ export function DataJakonClient({
   );
   const [data, setData] = useState<PublikSipjakiData | null>(initialData);
   const [search, setSearch] = useState("");
-  const [jenisFilter, setJenisFilter] = useState<"" | "BADAN_USAHA" | "PERORANGAN" | "TKK">("");
+  const [jenisFilter, setJenisFilter] = useState<"" | "BUJK" | "RANTAI_PASOK" | "TKK">("");
 
   useEffect(() => {
     if (initialData) return;
@@ -56,8 +56,8 @@ export function DataJakonClient({
     (p) =>
       !q ||
       p.nama.toLowerCase().includes(q) ||
-      p.nomor_kontrak.toLowerCase().includes(q) ||
-      p.penyedia_nama.toLowerCase().includes(q)
+      p.penyedia_nama.toLowerCase().includes(q) ||
+      p.sumber_dana_nama.toLowerCase().includes(q)
   );
   const filteredBu = buList.filter((b) => {
     if (jenisFilter === "TKK") return false;
@@ -71,11 +71,10 @@ export function DataJakonClient({
     );
   });
   const filteredTkk = tkkList.filter((t) => {
-    if (jenisFilter === "BADAN_USAHA" || jenisFilter === "PERORANGAN") return false;
+    if (jenisFilter === "BUJK" || jenisFilter === "RANTAI_PASOK") return false;
     if (!q) return true;
     return (
       t.nama.toLowerCase().includes(q) ||
-      t.perusahaan_nama.toLowerCase().includes(q) ||
       (t.jabatan ?? "").toLowerCase().includes(q) ||
       t.sertifikat.toLowerCase().includes(q)
     );
@@ -115,7 +114,7 @@ export function DataJakonClient({
 
         <div className="stats-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))" }}>
           <StatCard label="Paket Terverifikasi" value={stats?.total_paket_terverifikasi ?? 0} />
-          <StatCard label="Penyedia Jasa" value={stats?.total_rekanan_terverifikasi ?? 0} />
+          <StatCard label="Badan Usaha Terdaftar" value={stats?.total_rekanan_terverifikasi ?? 0} />
           <StatCard label="Tenaga Kerja" value={stats?.total_sdm_terverifikasi ?? 0} />
           <StatCard label="Sertifikat Terverifikasi" value={stats?.total_sertifikat_terverifikasi ?? 0} />
         </div>
@@ -153,16 +152,18 @@ export function DataJakonClient({
         <div className="filter-toolbar">
           <div className="filter-toolbar-controls">
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               className="input"
               aria-label="Cari data jasa konstruksi"
               style={{ maxWidth: "320px" }}
               placeholder={
                 tab === "opd"
-                  ? "Cari nama bidang atau seksi..."
+                  ? "Cari bidang atau seksi…"
                   : tab === "paket"
-                    ? "Cari nama paket, nomor kontrak, atau penyedia..."
-                    : "Cari nama badan usaha, klasifikasi, atau asosiasi..."
+                    ? "Cari paket atau penyedia…"
+                    : "Cari badan usaha atau keahlian…"
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -171,8 +172,8 @@ export function DataJakonClient({
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 {([
                   ["", "Semua"],
-                  ["BADAN_USAHA", "Badan Usaha"],
-                  ["PERORANGAN", "Perorangan"],
+                  ["BUJK", "Badan Usaha (BUJK)"],
+                  ["RANTAI_PASOK", "Rantai Pasok"],
                   ["TKK", "Tenaga Kerja"],
                 ] as const).map(([val, lbl]) => (
                   <button
@@ -191,7 +192,7 @@ export function DataJakonClient({
 
         {tab === "opd" && (
           <div className="table-wrap">
-            <table>
+            <table className="table">
               <thead>
                 <tr>
                   <th>Tahun</th>
@@ -213,7 +214,7 @@ export function DataJakonClient({
                     const siteHref = safeExternalHref(o.website);
                     return (
                       <tr key={`${o.tahun}-${idx}`}>
-                        <td className="mono">{o.tahun}</td>
+                        <td className="tabular">{o.tahun}</td>
                         <td>
                           <CompactCell text={`${o.tipe_opd} · ${o.kategori}`} bold />
                           <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>{o.level_suburusan}</div>
@@ -222,12 +223,12 @@ export function DataJakonClient({
                           <CompactCell text={o.bidang} bold />
                           <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>{o.seksi}</div>
                         </td>
-                        <td className="mono">
+                        <td className="tabular">
                           {o.jumlah_pns} PNS · {o.pejabat_fungsional} Fungsional
                         </td>
                         <td>
                           <CompactCell text={o.email} />
-                          <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
+                          <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
                             {siteHref ? `${o.telepon} · ${siteHref}` : o.telepon}
                           </div>
                         </td>
@@ -242,14 +243,14 @@ export function DataJakonClient({
 
         {tab === "paket" && (
           <div className="table-wrap">
-            <table>
+            <table className="table">
               <thead>
                 <tr>
                   <th>Paket Pekerjaan</th>
                   <th>Penyedia Jasa</th>
                   <th>Tahun</th>
-                  <th>Nilai Kontrak</th>
-                  <th>Progres</th>
+                  <th style={{ textAlign: "right" }}>Nilai Pagu / Kontrak</th>
+                  <th>Progres Fisik</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -266,18 +267,17 @@ export function DataJakonClient({
                       <td>
                         <CompactCell text={p.nama} bold />
                         <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
-                          {p.nomor_kontrak} · {p.sumber_dana_nama}
+                          {p.sumber_dana_nama} · {p.jenis_kontrak_nama}
                         </div>
                       </td>
                       <td>
                         <CompactCell text={p.penyedia_nama} />
-                        <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>{p.jenis_kontrak_nama}</div>
                       </td>
-                      <td className="mono">{p.tahun}</td>
-                      <td className="mono">{formatRupiah(p.nilai_kontrak)}</td>
-                      <td className="mono">
-                        Fisik {p.progres_fisik}% · Keu {p.progres_keuangan}%
+                      <td className="tabular">{p.tahun}</td>
+                      <td className="tabular" style={{ textAlign: "right" }}>
+                        {formatRupiah(p.nilai_kontrak)}
                       </td>
+                      <td className="tabular">{p.progres_fisik}%</td>
                       <td>
                         <StatusBadge status={p.status} />
                       </td>
@@ -293,10 +293,10 @@ export function DataJakonClient({
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {jenisFilter !== "TKK" && (
               <div className="table-wrap">
-                <table>
+                <table className="table">
                   <thead>
                     <tr>
-                      <th>Nama Badan Usaha / Perorangan</th>
+                      <th>Nama Badan Usaha</th>
                       <th>Kategori</th>
                       <th>Kualifikasi</th>
                       <th>Klasifikasi</th>
@@ -317,7 +317,7 @@ export function DataJakonClient({
                           <td>
                             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                               <ShieldCheck size={14} strokeWidth={1.75} style={{ color: "var(--accent)" }} aria-hidden="true" />
-                              {b.jenis_pemohon === "BADAN_USAHA" ? "Badan Usaha" : "Perorangan"}
+                              {b.jenis_pemohon === "RANTAI_PASOK" ? "Rantai Pasok" : "Badan Usaha (BUJK)"}
                             </span>
                           </td>
                           <td>{b.kualifikasi_usaha ?? "-"}</td>
@@ -333,28 +333,26 @@ export function DataJakonClient({
 
             {(jenisFilter === "" || jenisFilter === "TKK") && (
               <div className="table-wrap">
-                <table>
+                <table className="table">
                   <thead>
                     <tr>
-                      <th>Nama Tenaga Kerja</th>
+                      <th>Inisial Tenaga Kerja</th>
                       <th>Jabatan / Keahlian</th>
-                      <th>Perusahaan</th>
                       <th>Sertifikat Terverifikasi</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredTkk.length === 0 ? (
                       <tr>
-                        <td colSpan={4}>
+                        <td colSpan={3}>
                           <EmptyState text="Belum ada tenaga kerja konstruksi bersertifikat yang tercatat." />
                         </td>
                       </tr>
                     ) : (
                       filteredTkk.map((t) => (
                         <tr key={t.id}>
-                          <td style={{ fontWeight: 500 }}>{t.nama}</td>
+                          <td className="tabular" style={{ fontWeight: 500 }}>{t.nama}</td>
                           <td>{t.jabatan ?? "-"}</td>
-                          <td>{t.perusahaan_nama}</td>
                           <td>{t.sertifikat || "-"}</td>
                         </tr>
                       ))

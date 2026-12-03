@@ -1048,12 +1048,34 @@ a:hover {
   color: var(--accent);
   padding: 4px 10px;
   border-radius: 6px;
+  white-space: nowrap;
   transition: background-color var(--dur-tap) var(--ease);
 }
 
 .pub-section-more:hover {
   background: var(--accent-soft);
   text-decoration: none;
+}
+
+.pub-reg-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.pub-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
 }
 
 .pub-staff-grid {

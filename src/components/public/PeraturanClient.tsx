@@ -78,11 +78,13 @@ export function PeraturanClient({
         <div className="filter-toolbar">
           <div className="filter-toolbar-controls">
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               className="input"
               aria-label="Cari nomor atau judul peraturan"
               style={{ maxWidth: "320px" }}
-              placeholder="Cari nomor atau judul peraturan..."
+              placeholder="Cari nomor atau judul…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -130,9 +132,9 @@ export function PeraturanClient({
                 {filtered.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <span className="mono">{p.kategori}</span>
+                      <span className="pub-reg-tag">{p.kategori}</span>
                     </td>
-                    <td className="mono">
+                    <td className="tabular">
                       No. {p.nomor} / {p.tahun}
                     </td>
                     <td><CompactCell text={p.judul} maxWidth="360px" title="Judul Peraturan" /></td>

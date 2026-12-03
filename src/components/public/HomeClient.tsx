@@ -22,8 +22,8 @@ import {
   resolveHeroSubjudul,
 } from "@/lib/public-defaults";
 
-const formatRupiah = (nilai: string | number) =>
-  `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
+const formatRupiah = (nilai: string | number | null | undefined) =>
+  nilai == null ? "Swasta / Non-APBD" : `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
 
 export function HomeClient({
   initialData,
@@ -272,9 +272,9 @@ export function HomeClient({
         </section>
 
         {/* 1. Paling sering diperbarui: Berita Terbaru & Peraturan Konstruksi */}
-        <section className="grid-2" style={{ alignItems: "start", gap: "20px" }}>
-          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <section className="grid-2" style={{ alignItems: "stretch", gap: "20px" }}>
+          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px", height: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
               <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>Berita Terbaru</h2>
               <Link href="/berita" className="pub-section-more">
                 Lihat semua berita
@@ -309,7 +309,9 @@ export function HomeClient({
                       />
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: "14px", color: "var(--ink)" }}>{b.judul}</div>
+                      <div style={{ fontWeight: 600, fontSize: "14px", color: "var(--ink)", lineHeight: 1.4 }}>
+                        {b.judul}
+                      </div>
                       <div
                         style={{
                           fontSize: "13px",
@@ -324,7 +326,7 @@ export function HomeClient({
                       >
                         {b.isi}
                       </div>
-                      <div className="mono" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "4px" }}>
+                      <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "6px" }}>
                         {b.tgl_publish ? b.tgl_publish.slice(0, 10) : "-"} · {b.dilihat} kali dibaca
                       </div>
                     </div>
@@ -334,8 +336,8 @@ export function HomeClient({
             )}
           </div>
 
-          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px", height: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
               <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>Peraturan Konstruksi</h2>
               <Link href="/peraturan" className="pub-section-more">
                 Lihat semua peraturan
@@ -360,10 +362,13 @@ export function HomeClient({
                       }}
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="mono" style={{ fontSize: "12px", color: "var(--accent)", fontWeight: 600 }}>
-                          {p.kategori} · No. {p.nomor} Tahun {p.tahun}
+                        <div className="pub-meta-line">
+                          <span className="pub-reg-tag">{p.kategori}</span>
+                          <span className="tabular">
+                            No. {p.nomor} Tahun {p.tahun}
+                          </span>
                         </div>
-                        <div style={{ fontSize: "14px", fontWeight: 500, color: "var(--ink)", marginTop: "4px" }}>
+                        <div style={{ fontSize: "14px", fontWeight: 500, color: "var(--ink)", marginTop: "6px", lineHeight: 1.45 }}>
                           {p.judul}
                         </div>
                       </div>
@@ -399,7 +404,7 @@ export function HomeClient({
 
         {/* 2. Diperbarui berkala: Paket Pekerjaan Terverifikasi */}
         <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             <div>
               <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>Paket Pekerjaan Terverifikasi</h2>
               <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--ink-muted)" }}>
@@ -423,41 +428,37 @@ export function HomeClient({
                     <th>Tahun</th>
                     <th>Nama Paket</th>
                     <th>Penyedia Jasa</th>
-                    <th style={{ textAlign: "right" }}>Nilai Kontrak</th>
-                    <th>Progres</th>
+                    <th style={{ textAlign: "right" }}>Nilai Pagu / Kontrak</th>
+                    <th>Progres Fisik</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paketList.slice(0, 10).map((p) => (
                     <tr key={p.id}>
-                      <td className="mono">{p.tahun}</td>
+                      <td className="tabular">{p.tahun}</td>
                       <td>
                         <CompactCell
                           text={p.nama}
                           bold
-                          maxWidth="260px"
+                          maxWidth="280px"
                           title="Rincian Paket Pekerjaan"
                           details={[
                             { label: "Nama Paket", value: p.nama },
-                            { label: "No. Kontrak", value: p.nomor_kontrak, mono: true },
                             { label: "Penyedia Jasa", value: p.penyedia_nama },
                             { label: "Sumber Dana", value: p.sumber_dana_nama },
                             { label: "Jenis Kontrak", value: p.jenis_kontrak_nama },
-                            { label: "Nilai Kontrak", value: formatRupiah(p.nilai_kontrak), mono: true },
+                            { label: "Nilai", value: formatRupiah(p.nilai_kontrak) },
                             {
-                              label: "Progres",
-                              value: `Fisik ${p.progres_fisik ?? 0}% · Keuangan ${p.progres_keuangan ?? 0}%`,
-                              mono: true,
+                              label: "Progres Fisik",
+                              value: `${p.progres_fisik ?? 0}%`,
                             },
                           ]}
                         />
                       </td>
-                      <td><CompactCell text={p.penyedia_nama} maxWidth="190px" title="Penyedia Jasa" /></td>
-                      <td className="mono" style={{ textAlign: "right" }}>{formatRupiah(p.nilai_kontrak)}</td>
-                      <td className="mono">
-                        Fisik {p.progres_fisik ?? 0}% · Keu {p.progres_keuangan ?? 0}%
-                      </td>
+                      <td><CompactCell text={p.penyedia_nama} maxWidth="200px" title="Penyedia Jasa" /></td>
+                      <td className="tabular" style={{ textAlign: "right" }}>{formatRupiah(p.nilai_kontrak)}</td>
+                      <td className="tabular">{p.progres_fisik ?? 0}%</td>
                       <td><StatusBadge status={p.status} /></td>
                     </tr>
                   ))}
@@ -509,7 +510,7 @@ export function HomeClient({
                 </a>
               )}
               <span
-                className="mono"
+                className="tabular"
                 style={{
                   fontSize: "12px",
                   fontWeight: 500,
@@ -562,7 +563,7 @@ export function HomeClient({
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <Phone size={16} strokeWidth={1.5} aria-hidden="true" style={{ color: "var(--ink-muted)", flexShrink: 0 }} />
-                <span className="mono">{profil?.telepon || "-"}</span>
+                <span className="tabular">{profil?.telepon || "-"}</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <Mail size={16} strokeWidth={1.5} aria-hidden="true" style={{ color: "var(--ink-muted)", flexShrink: 0 }} />
@@ -585,19 +586,19 @@ export function HomeClient({
               <div className="pub-staff-grid">
                 <div className="pub-staff-tile">
                   <div className="pub-staff-label">PNS</div>
-                  <div className="mono pub-staff-value">{profil?.jumlah_pns ?? 0}</div>
+                  <div className="tabular pub-staff-value">{profil?.jumlah_pns ?? 0}</div>
                 </div>
                 <div className="pub-staff-tile">
                   <div className="pub-staff-label">Manajerial</div>
-                  <div className="mono pub-staff-value">{profil?.pejabat_manajerial ?? 0}</div>
+                  <div className="tabular pub-staff-value">{profil?.pejabat_manajerial ?? 0}</div>
                 </div>
                 <div className="pub-staff-tile">
                   <div className="pub-staff-label">Fungsional</div>
-                  <div className="mono pub-staff-value">{profil?.pejabat_fungsional ?? 0}</div>
+                  <div className="tabular pub-staff-value">{profil?.pejabat_fungsional ?? 0}</div>
                 </div>
                 <div className="pub-staff-tile">
                   <div className="pub-staff-label">PPPK / Non-ASN</div>
-                  <div className="mono pub-staff-value">
+                  <div className="tabular pub-staff-value">
                     {(profil?.jumlah_p3k ?? 0) + (profil?.jumlah_non_asn ?? 0)}
                   </div>
                 </div>

@@ -42,11 +42,9 @@ export interface PublicProfilOpd extends PublicOpdRow {
 export interface PublicPaketRow {
   id: string;
   nama: string;
-  nomor_kontrak: string;
   tahun: number;
-  nilai_kontrak: string;
+  nilai_kontrak: string | null;
   progres_fisik: string | number;
-  progres_keuangan: string | number;
   status: string;
   penyedia_nama: string;
   sumber_dana_nama: string;
@@ -94,10 +92,8 @@ export interface PublicKecelakaanRow {
   lokasi: string;
   waktu: string;
   deskripsi: string;
-  masalah: string | null;
   korban_meninggal: number;
   korban_luka: number;
-  kerugian_rupiah: string;
   paket_nama: string;
 }
 
@@ -114,7 +110,6 @@ export interface PublicTkkRow {
   id: string;
   nama: string;
   jabatan: string | null;
-  perusahaan_nama: string;
   sertifikat: string;
 }
 
@@ -169,6 +164,70 @@ export function getSiteUrl(): string {
 
 export function serializeDates<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+const PUBLIC_DATA_PENDUKUNG_KEYS = [
+  "hero_judul",
+  "hero_subjudul",
+  "tentang_bidang",
+  "catatan",
+  "renstra_teks",
+  "tupoksi_teks",
+  "struktur_teks",
+  "sekilas_teks",
+  "faq_teks",
+  "smap_etik_teks",
+  "smap_integritas_teks",
+  "smap_antisuap_teks",
+  "data_jakon_teks",
+  "pelatihan_teks",
+  "pengawasan_teks",
+  "registrasi_subjudul",
+  "registrasi_panduan",
+  "video_1_judul",
+  "video_1_subjudul",
+  "video_1_url",
+  "video_2_judul",
+  "video_2_subjudul",
+  "video_2_url",
+  "video_3_judul",
+  "video_3_subjudul",
+  "video_3_url",
+] as const;
+
+function pickPublicDataPendukung(
+  raw: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: Record<string, unknown> = {};
+  for (const key of PUBLIC_DATA_PENDUKUNG_KEYS) {
+    if (typeof raw[key] === "string" && raw[key].trim()) {
+      out[key] = raw[key];
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function pickPublicPengawasan(
+  raw: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (typeof raw.catatan === "string" && raw.catatan.trim()) {
+    return { catatan: raw.catatan };
+  }
+  return null;
+}
+
+function maskPersonName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Tenaga Terverifikasi";
+  return parts
+    .map((p) => {
+      const clean = p.replace(/[^A-Za-z0-9]/g, "");
+      if (clean.length <= 1) return `${p[0] ?? ""}*`;
+      return `${p[0]}${"*".repeat(Math.min(4, clean.length - 1))}`;
+    })
+    .join(" ");
 }
 
 export async function fetchPublicSipjakiData(
@@ -260,8 +319,8 @@ export async function fetchPublicSipjakiData(
     const statsRes = await client.query<PublikSipjakiData["statistik"]>(
       `SELECT
          (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND ($1::int IS NULL OR tahun = $1 OR ($1 BETWEEN tahun_mulai AND tahun_selesai))) AS total_paket_terverifikasi,
-         (SELECT COALESCE(SUM(nilai_kontrak), 0)::text FROM paket_pekerjaan WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND ($1::int IS NULL OR tahun = $1 OR ($1 BETWEEN tahun_mulai AND tahun_selesai))) AS total_nilai_kontrak,
-         (SELECT COUNT(*)::int FROM pemohon WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_rekanan_terverifikasi,
+         (SELECT COALESCE(SUM(pk.nilai_kontrak), 0)::text FROM paket_pekerjaan pk JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id WHERE pk.deleted_at IS NULL AND pk.status_verifikasi = 'TERVERIFIKASI' AND sd.kode <> 'NON_APBN_APBD' AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))) AS total_nilai_kontrak,
+         (SELECT COUNT(*)::int FROM pemohon WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND jenis_pemohon IN ('BUJK', 'RANTAI_PASOK') AND (sub_jenis IS NULL OR sub_jenis <> 'PERORANGAN')) AS total_rekanan_terverifikasi,
          (SELECT COUNT(*)::int FROM pemohon_sdm WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sdm_terverifikasi,
          (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sertifikat_terverifikasi,
          (SELECT COUNT(*)::int FROM berita WHERE deleted_at IS NULL AND status = 'PUBLISHED') AS total_berita_published,
@@ -279,8 +338,9 @@ export async function fetchPublicSipjakiData(
     );
 
     const paketRes = await client.query<PublicPaketRow>(
-      `SELECT pk.id, pk.nama, pk.nomor_kontrak, pk.tahun, pk.nilai_kontrak,
-              pk.progres_fisik, pk.progres_keuangan, pk.status,
+      `SELECT pk.id, pk.nama, pk.tahun,
+              CASE WHEN sd.kode = 'NON_APBN_APBD' THEN NULL ELSE pk.nilai_kontrak END AS nilai_kontrak,
+              pk.progres_fisik, pk.status,
               pem.nama AS penyedia_nama,
               sd.nama AS sumber_dana_nama,
               jk.nama AS jenis_kontrak_nama
@@ -329,8 +389,8 @@ export async function fetchPublicSipjakiData(
     );
 
     const kecelakaanRes = await client.query<PublicKecelakaanRow>(
-      `SELECT k.id, k.lokasi, k.waktu, k.deskripsi, k.masalah,
-              k.korban_meninggal, k.korban_luka, k.kerugian_rupiah,
+      `SELECT k.id, k.lokasi, k.waktu, k.deskripsi,
+              k.korban_meninggal, k.korban_luka,
               pk.nama AS paket_nama
        FROM kecelakaan k
        JOIN paket_pekerjaan pk ON pk.id = k.paket_id
@@ -345,12 +405,14 @@ export async function fetchPublicSipjakiData(
        WHERE deleted_at IS NULL
          AND status_verifikasi = 'TERVERIFIKASI'
          AND status_registrasi = 'TERDAFTAR'
+         AND jenis_pemohon IN ('BUJK', 'RANTAI_PASOK')
+         AND (sub_jenis IS NULL OR sub_jenis <> 'PERORANGAN')
        ORDER BY nama ASC
        LIMIT 60`
     );
 
     const tkkRes = await client.query<PublicTkkRow>(
-      `SELECT s.id, s.nama, s.jabatan_kerja AS jabatan, p.nama AS perusahaan_nama,
+      `SELECT s.id, s.nama, s.jabatan_kerja AS jabatan,
               COALESCE(
                 NULLIF(string_agg(DISTINCT CONCAT_WS(' - ', NULLIF(sert.jenis_sertifikat, ''), NULLIF(sert.klasifikasi, '')), ', '), ''),
                 ''
@@ -364,7 +426,7 @@ export async function fetchPublicSipjakiData(
        WHERE s.deleted_at IS NULL
          AND s.status_verifikasi = 'TERVERIFIKASI'
          AND p.deleted_at IS NULL
-       GROUP BY s.id, p.nama
+       GROUP BY s.id
        ORDER BY s.nama ASC
        LIMIT 80`
     );
@@ -373,6 +435,8 @@ export async function fetchPublicSipjakiData(
       profil: profilRow
         ? {
             ...profilRow,
+            data_pendukung: pickPublicDataPendukung(profilRow.data_pendukung),
+            pelaksanaan_pengawasan: pickPublicPengawasan(profilRow.pelaksanaan_pengawasan),
             banner_file: bannerFile,
             dokumen_file: dokumenFile,
             renstra_file: renstraFile,
@@ -407,7 +471,10 @@ export async function fetchPublicSipjakiData(
       kecelakaan_items: kecelakaanRes.rows,
       pelatihan: pelatihanRes.rows,
       badan_usaha: rekananRes.rows,
-      tkk: tkkRes.rows,
+      tkk: tkkRes.rows.map((t) => ({
+        ...t,
+        nama: maskPersonName(t.nama),
+      })),
       paket: paketRes.rows,
       berita: beritaRes.rows,
       peraturan: peraturanRes.rows,

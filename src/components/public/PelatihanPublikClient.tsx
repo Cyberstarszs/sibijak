@@ -141,11 +141,13 @@ export function PelatihanPublikClient({
         <div className="filter-toolbar">
           <div className="filter-toolbar-controls">
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               className="input"
               aria-label="Cari program pelatihan"
               style={{ maxWidth: "320px" }}
-              placeholder="Cari nama pelatihan, lokasi, atau metode..."
+              placeholder="Cari pelatihan atau lokasi…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -162,7 +164,7 @@ export function PelatihanPublikClient({
         </div>
 
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
               <tr>
                 <th>Tahun</th>
@@ -189,15 +191,15 @@ export function PelatihanPublikClient({
               ) : (
                 filtered.map((item) => (
                   <tr key={item.id}>
-                    <td className="mono">{item.tahun}</td>
+                    <td className="tabular">{item.tahun}</td>
                     <td style={{ fontWeight: 500 }}>{item.nama}</td>
                     <td>{item.metode}</td>
                     <td>{item.lokasi ?? "Kabupaten Pamekasan"}</td>
-                    <td className="mono">
+                    <td className="tabular">
                       {new Date(item.tanggal_mulai).toLocaleDateString("id-ID")} s.d.{" "}
                       {new Date(item.tanggal_selesai).toLocaleDateString("id-ID")}
                     </td>
-                    <td className="mono">{item.jumlah_peserta} orang</td>
+                    <td className="tabular">{item.jumlah_peserta} orang</td>
                   </tr>
                 ))
               )}

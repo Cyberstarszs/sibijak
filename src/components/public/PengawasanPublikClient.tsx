@@ -9,10 +9,6 @@ import { AlertBanner, EmptyState, StatCard } from "@/components/ui";
 import { apiFetch } from "@/lib/api-client";
 import type { PublikSipjakiData } from "@/lib/public-data";
 
-function formatRupiah(nilai: string | number) {
-  return `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
-}
-
 export function PengawasanPublikClient({
   initialData,
 }: {
@@ -98,11 +94,13 @@ export function PengawasanPublikClient({
         <div className="filter-toolbar">
           <div className="filter-toolbar-controls">
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               className="input"
               aria-label="Cari catatan keselamatan kerja"
               style={{ maxWidth: "340px" }}
-              placeholder="Cari nama paket, lokasi, atau kejadian..."
+              placeholder="Cari paket, lokasi, atau kejadian…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -110,27 +108,26 @@ export function PengawasanPublikClient({
         </div>
 
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
               <tr>
                 <th>Waktu</th>
                 <th>Paket Pekerjaan &amp; Lokasi</th>
                 <th>Uraian Kejadian</th>
                 <th>Korban</th>
-                <th>Estimasi Kerugian</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={4}>
                     <EmptyState text="Belum ada laporan kejadian kecelakaan kerja yang tercatat." />
                   </td>
                 </tr>
               ) : (
                 filtered.map((item) => (
                   <tr key={item.id}>
-                    <td className="mono">
+                    <td className="tabular">
                       {new Date(item.waktu).toLocaleDateString("id-ID")}
                     </td>
                     <td>
@@ -139,14 +136,10 @@ export function PengawasanPublikClient({
                     </td>
                     <td>
                       <CompactCell text={item.deskripsi} />
-                      {item.masalah && (
-                        <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>{item.masalah}</div>
-                      )}
                     </td>
-                    <td className="mono">
+                    <td className="tabular">
                       {item.korban_meninggal} meninggal · {item.korban_luka} luka
                     </td>
-                    <td className="mono">{formatRupiah(item.kerugian_rupiah)}</td>
                   </tr>
                 ))
               )}

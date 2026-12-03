@@ -58,7 +58,7 @@ export function PublicVideoShowcase({
         <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 600 }}>
           Video Pengenalan &amp; Pedoman
         </h2>
-        <span className="mono" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
+        <span className="tabular" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
           {activeIndex + 1} / {videos.length}
         </span>
       </div>

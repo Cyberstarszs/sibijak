@@ -181,7 +181,7 @@ export function RegistrasiRekananClient({
                   <input
                     id="reg-nama"
                     className="input"
-                    placeholder="Contoh: PT / CV ..."
+                    placeholder="Contoh: PT Maju Konstruksi"
                     required
                     value={namaPerusahaan}
                     onChange={(e) => setNamaPerusahaan(e.target.value)}
@@ -245,6 +245,7 @@ export function RegistrasiRekananClient({
                     <input
                       id="reg-email"
                       type="email"
+                      spellCheck={false}
                       className="input"
                       placeholder="nama@perusahaan.co.id"
                       required
@@ -258,7 +259,7 @@ export function RegistrasiRekananClient({
                       id="reg-telp"
                       type="tel"
                       className="input mono"
-                      placeholder="08..."
+                      placeholder="0812…"
                       required
                       minLength={6}
                       value={telepon}
@@ -323,7 +324,7 @@ export function RegistrasiRekananClient({
                 <div className="auth-form-links" style={{ paddingTop: "2px" }}>
                   <Link href="/login">Sudah punya akun? Masuk</Link>
                   <button type="submit" className="btn btn-primary" disabled={busy} style={{ minWidth: "160px", fontWeight: 600 }}>
-                    {busy ? "Mengirim..." : "Kirim Pendaftaran"}
+                    {busy ? "Mengirim…" : "Kirim Pendaftaran"}
                   </button>
                 </div>
               </form>

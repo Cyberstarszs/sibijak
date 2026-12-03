@@ -74,7 +74,7 @@ export function BeritaClient({
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 600 }}>{selected.judul}</h2>
-                <div className="mono" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "4px" }}>
+                <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "4px" }}>
                   Terbit: {selected.tgl_publish ? selected.tgl_publish.slice(0, 10) : "-"} · Dibaca {selected.dilihat} kali
                 </div>
               </div>
@@ -149,7 +149,7 @@ export function BeritaClient({
                       >
                         {item.judul}
                       </Link>
-                      <div className="mono" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "4px" }}>
+                      <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "4px" }}>
                         {item.tgl_publish ? item.tgl_publish.slice(0, 10) : "-"} · {item.dilihat} kali dibaca
                       </div>
                     </div>
