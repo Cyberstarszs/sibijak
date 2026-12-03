@@ -284,6 +284,7 @@ export default function AdminAdministrasiPage() {
                               onClick={async () => {
                                 try {
                                   const res = await apiFetch<{
+                                    email?: string;
                                     emailSent: boolean;
                                     emailNote?: string;
                                     temporaryPassword?: string;
@@ -292,18 +293,67 @@ export default function AdminAdministrasiPage() {
                                     body: { keputusan: "TERVERIFIKASI" },
                                   });
                                   await loadAkun();
-                                  const extra = res.emailSent
-                                    ? "Informasi akun berhasil dikirim ke email rekanan."
-                                    : res.temporaryPassword
+                                  if (res.emailSent) {
+                                    await swalSuccess(
+                                      `Rekanan ${a.nama} disetujui. Data akses login berhasil dikirim ke ${res.email ?? a.email ?? "email rekanan"}.`
+                                    );
+                                  } else {
+                                    const extra = res.temporaryPassword
                                       ? `${res.emailNote ? `Email gagal dikirim (${res.emailNote})` : "SMTP belum dikonfigurasi"} — sandi sementara: ${res.temporaryPassword}`
-                                      : (res.emailNote ?? "");
-                                  await swalSuccess(`Rekanan ${a.nama} disetujui. ${extra}`);
+                                      : (res.emailNote ?? "Email belum terkirim.");
+                                    await swalError(
+                                      `Akun ${a.nama} sudah disetujui, namun email belum terkirim. ${extra}`,
+                                      "Disetujui (Email Belum Terkirim)"
+                                    );
+                                  }
                                 } catch (e2) {
                                   await swalError((e2 as Error).message);
                                 }
                               }}
                             >
                               Setujui
+                            </button>
+                          )}
+                          {a.status_verifikasi === "TERVERIFIKASI" && a.status_registrasi === "TERDAFTAR" && a.email && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const yakin = await swalConfirm(
+                                  `Buat kata sandi sementara baru dan kirim ulang informasi login ke ${a.email}?`,
+                                  {
+                                    title: "Kirim Ulang Akses Login",
+                                    confirmText: "Kirim Email",
+                                  }
+                                );
+                                if (!yakin) return;
+                                try {
+                                  const res = await apiFetch<{
+                                    email: string;
+                                    emailSent: boolean;
+                                    emailNote?: string;
+                                    temporaryPassword?: string;
+                                  }>(`/api/admin/akun/${a.id}/resend-access`, {
+                                    method: "POST",
+                                    body: {},
+                                  });
+                                  await loadAkun();
+                                  if (res.emailSent) {
+                                    await swalSuccess(
+                                      `Informasi login terbaru berhasil dikirim ke ${res.email}.`
+                                    );
+                                  } else {
+                                    await swalError(
+                                      `Gagal mengirim email ke ${res.email}${res.emailNote ? ` (${res.emailNote})` : ""}.${res.temporaryPassword ? ` Sandi sementara baru: ${res.temporaryPassword}` : ""}`,
+                                      "Email Belum Terkirim"
+                                    );
+                                  }
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Kirim Ulang Akses
                             </button>
                           )}
                           {a.status_verifikasi === "MENUNGGU_VERIFIKASI" && (

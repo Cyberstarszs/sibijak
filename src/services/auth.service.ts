@@ -944,8 +944,116 @@ export async function verifyPemohonAccountByAdmin(params: {
   return {
     id: txResult.id,
     status_verifikasi: txResult.status_verifikasi,
+    ...(txResult.email ? { email: txResult.email } : {}),
     emailSent,
     ...(emailNote ? { emailNote } : {}),
     ...(!emailSent && temporaryPassword ? { temporaryPassword } : {}),
+  };
+}
+
+export async function resendPemohonAccessEmail(params: {
+  adminUserId: string;
+  petugasId: string;
+  pemohonId: string;
+  ip: string;
+}) {
+  const temporaryPassword = `SjP!${crypto.randomBytes(4).toString("hex")}`;
+  const nextHash = await bcrypt.hash(temporaryPassword, 10);
+
+  const txResult = await withTx(
+    { role: "ADMIN_DINAS", userId: params.adminUserId },
+    async (client) => {
+      const existing = await client.query<{
+        id: string;
+        user_id: string | null;
+        nama: string;
+        nama_pemilik: string | null;
+        status_registrasi: string;
+        status_verifikasi: string;
+        status_akun: string | null;
+        email: string | null;
+      }>(
+        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.status_registrasi,
+                p.status_verifikasi, u.status_akun, u.email
+         FROM pemohon p
+         LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+        [params.pemohonId]
+      );
+      if (existing.rowCount === 0) {
+        throw new NotFoundError("Pemohon tidak ditemukan");
+      }
+      const row = existing.rows[0];
+      if (!row.user_id || !row.email || row.status_registrasi !== "TERDAFTAR") {
+        throw new ValidationError("Akun login untuk pemohon ini belum terdaftar");
+      }
+      if (row.status_verifikasi !== "TERVERIFIKASI") {
+        throw new ValidationError("Hanya akun yang sudah disetujui yang dapat dikirim ulang aksesnya");
+      }
+      if (row.status_akun === "BELUM_VERIFIKASI_KONTAK") {
+        throw new ValidationError("Pendaftar belum memverifikasi kontak/email");
+      }
+
+      await client.query(
+        `UPDATE users
+         SET password_hash = $1,
+             status_akun = 'AKTIF',
+             email_verified_at = COALESCE(email_verified_at, NOW()),
+             session_version = session_version + 1,
+             updated_at = NOW(),
+             updated_by = $2
+         WHERE id = $3`,
+        [nextHash, params.adminUserId, row.user_id]
+      );
+
+      await client.query(
+        `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)
+         VALUES ($1, 'VERIFIKASI_AKUN', 'Akses Login Diperbarui', 'Admin Dinas mengirim ulang informasi akses login akun Anda.', '/portal')`,
+        [row.user_id]
+      );
+
+      await writeAuditLog(client, {
+        aktorTipe: "ADMIN_DINAS",
+        userId: params.adminUserId,
+        petugasId: params.petugasId,
+        aksi: "RESEND_ACCESS_PEMOHON",
+        entitas: "pemohon",
+        entitasId: params.pemohonId,
+        nilaiBaru: { email: row.email },
+        ip: params.ip,
+      });
+
+      return {
+        id: row.id,
+        email: row.email,
+        namaPerusahaan: row.nama,
+        namaPemilik: row.nama_pemilik,
+      };
+    }
+  );
+
+  let emailSent = false;
+  let emailNote: string | undefined;
+  try {
+    const mailRes = await sendAccountApprovedEmail({
+      to: txResult.email,
+      namaPerusahaan: txResult.namaPerusahaan,
+      namaPemilik: txResult.namaPemilik,
+      passwordSementara: temporaryPassword,
+    });
+    emailSent = mailRes.sent;
+    emailNote = mailRes.reason;
+  } catch (err) {
+    console.error("[mailer] Gagal mengirim ulang email akses pemohon:", err);
+    emailSent = false;
+    emailNote = (err as Error).message;
+  }
+
+  return {
+    id: txResult.id,
+    email: txResult.email,
+    emailSent,
+    ...(emailNote ? { emailNote } : {}),
+    ...(!emailSent ? { temporaryPassword } : {}),
   };
 }

@@ -121,9 +121,12 @@ export const env = {
     return process.env.SMTP_PASS?.trim() ?? "";
   },
   get smtpFrom(): string {
-    return (
-      process.env.SMTP_FROM?.trim() ||
-      "SIBIJAK DPRKP Pamekasan <no-reply@dprkp.pamekasankab.go.id>"
-    );
+    const custom = process.env.SMTP_FROM?.trim();
+    if (custom) return custom;
+    const user = this.smtpUser;
+    if (user && user.includes("@")) {
+      return `SIBIJAK DPRKP Pamekasan <${user}>`;
+    }
+    return "SIBIJAK DPRKP Pamekasan <no-reply@dprkp.pamekasankab.go.id>";
   },
 };
