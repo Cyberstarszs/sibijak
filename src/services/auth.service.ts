@@ -6,6 +6,7 @@ import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import {
   blindIndex,
+  decryptSensitive,
   encryptSensitive,
   generateRandomToken,
   hashToken,
@@ -802,6 +803,35 @@ export async function loginUser(
   };
 }
 
+function maskNpwpEncryptedSafe(encrypted: string | null): string | null {
+  if (!encrypted) return null;
+  try {
+    const digits = decryptSensitive(encrypted).replace(/[^0-9]/g, "");
+    if (digits.length < 6) return "***";
+    return `${digits.slice(0, 4)}****${digits.slice(-4)}`;
+  } catch {
+    return "***";
+  }
+}
+
+async function getLatestOpdContact(client: PoolClient): Promise<{
+  alamat: string | null;
+  telepon: string | null;
+  email: string | null;
+}> {
+  const res = await client.query<{ alamat: string; telepon: string; email: string }>(
+    `SELECT alamat, telepon, email
+     FROM profil_opd
+     WHERE deleted_at IS NULL
+     ORDER BY tahun DESC
+     LIMIT 1`
+  );
+  if (res.rowCount === 0) {
+    return { alamat: null, telepon: null, email: null };
+  }
+  return res.rows[0];
+}
+
 export async function verifyPemohonAccountByAdmin(params: {
   adminUserId: string;
   petugasId: string;
@@ -824,11 +854,20 @@ export async function verifyPemohonAccountByAdmin(params: {
         user_id: string | null;
         nama: string;
         nama_pemilik: string | null;
+        nib: string | null;
+        npwp_encrypted: string | null;
+        kualifikasi_usaha: string | null;
+        klasifikasi_usaha: string | null;
+        asosiasi: string | null;
+        kontak: string | null;
+        alamat: string | null;
         status_verifikasi: string;
         status_akun: string | null;
         email: string | null;
       }>(
-        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.status_verifikasi, u.status_akun, u.email
+        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
+                p.kualifikasi_usaha, p.klasifikasi_usaha, p.asosiasi, p.kontak, p.alamat,
+                p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
          LEFT JOIN users u ON u.id = p.user_id
          WHERE p.id = $1 AND p.deleted_at IS NULL`,
@@ -905,12 +944,22 @@ export async function verifyPemohonAccountByAdmin(params: {
         ip: params.ip,
       });
 
+      const opd = await getLatestOpdContact(client);
+
       return {
         id: params.pemohonId,
         status_verifikasi: params.keputusan,
         email: row.email,
         namaPerusahaan: row.nama,
         namaPemilik: row.nama_pemilik,
+        nib: row.nib,
+        npwpMasked: maskNpwpEncryptedSafe(row.npwp_encrypted),
+        kualifikasi: row.kualifikasi_usaha,
+        klasifikasi: row.klasifikasi_usaha,
+        asosiasi: row.asosiasi,
+        kontak: row.kontak,
+        alamat: row.alamat,
+        opd,
       };
     }
   );
@@ -923,9 +972,20 @@ export async function verifyPemohonAccountByAdmin(params: {
         params.keputusan === "TERVERIFIKASI"
           ? await sendAccountApprovedEmail({
               to: txResult.email,
+              pemohonId: txResult.id,
               namaPerusahaan: txResult.namaPerusahaan,
               namaPemilik: txResult.namaPemilik,
+              nib: txResult.nib,
+              npwpMasked: txResult.npwpMasked,
+              kualifikasi: txResult.kualifikasi,
+              klasifikasi: txResult.klasifikasi,
+              asosiasi: txResult.asosiasi,
+              kontak: txResult.kontak,
+              alamat: txResult.alamat,
               passwordSementara: temporaryPassword,
+              opdAlamat: txResult.opd.alamat,
+              opdTelepon: txResult.opd.telepon,
+              opdEmail: txResult.opd.email,
             })
           : await sendAccountRejectedEmail({
               to: txResult.email,
@@ -968,13 +1028,21 @@ export async function resendPemohonAccessEmail(params: {
         user_id: string | null;
         nama: string;
         nama_pemilik: string | null;
+        nib: string | null;
+        npwp_encrypted: string | null;
+        kualifikasi_usaha: string | null;
+        klasifikasi_usaha: string | null;
+        asosiasi: string | null;
+        kontak: string | null;
+        alamat: string | null;
         status_registrasi: string;
         status_verifikasi: string;
         status_akun: string | null;
         email: string | null;
       }>(
-        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.status_registrasi,
-                p.status_verifikasi, u.status_akun, u.email
+        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
+                p.kualifikasi_usaha, p.klasifikasi_usaha, p.asosiasi, p.kontak, p.alamat,
+                p.status_registrasi, p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
          LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
          WHERE p.id = $1 AND p.deleted_at IS NULL`,
@@ -1023,11 +1091,21 @@ export async function resendPemohonAccessEmail(params: {
         ip: params.ip,
       });
 
+      const opd = await getLatestOpdContact(client);
+
       return {
         id: row.id,
         email: row.email,
         namaPerusahaan: row.nama,
         namaPemilik: row.nama_pemilik,
+        nib: row.nib,
+        npwpMasked: maskNpwpEncryptedSafe(row.npwp_encrypted),
+        kualifikasi: row.kualifikasi_usaha,
+        klasifikasi: row.klasifikasi_usaha,
+        asosiasi: row.asosiasi,
+        kontak: row.kontak,
+        alamat: row.alamat,
+        opd,
       };
     }
   );
@@ -1037,9 +1115,20 @@ export async function resendPemohonAccessEmail(params: {
   try {
     const mailRes = await sendAccountApprovedEmail({
       to: txResult.email,
+      pemohonId: txResult.id,
       namaPerusahaan: txResult.namaPerusahaan,
       namaPemilik: txResult.namaPemilik,
+      nib: txResult.nib,
+      npwpMasked: txResult.npwpMasked,
+      kualifikasi: txResult.kualifikasi,
+      klasifikasi: txResult.klasifikasi,
+      asosiasi: txResult.asosiasi,
+      kontak: txResult.kontak,
+      alamat: txResult.alamat,
       passwordSementara: temporaryPassword,
+      opdAlamat: txResult.opd.alamat,
+      opdTelepon: txResult.opd.telepon,
+      opdEmail: txResult.opd.email,
     });
     emailSent = mailRes.sent;
     emailNote = mailRes.reason;
