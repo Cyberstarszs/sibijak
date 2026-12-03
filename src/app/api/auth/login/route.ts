@@ -19,7 +19,9 @@ export const POST = withApiHandler(async (req, { ip }) => {
     ? req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
     : null;
   const isHttps =
-    protoHeader === "https" || new URL(req.url).protocol === "https:";
+    process.env.NODE_ENV === "production" ||
+    protoHeader === "https" ||
+    new URL(req.url).protocol === "https:";
 
   const res = NextResponse.json({ data: { user: result.user, csrfToken } });
   res.cookies.set(SESSION_COOKIE_NAME, result.sessionToken, {

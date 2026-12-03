@@ -318,6 +318,16 @@ export async function submitOrSaveSimakIsian(params: {
     if (reqRes.rowCount === 0) {
       throw new NotFoundError("Permintaan simak tidak ditemukan");
     }
+    const curPermintaan = reqRes.rows[0];
+    if (
+      params.ctx.role === "PUBLIK" &&
+      (curPermintaan.status === "TIDAK_MENYAMPAIKAN" ||
+        curPermintaan.status === "LEWAT_TENGGAT_PERBAIKAN")
+    ) {
+      throw new ForbiddenError(
+        `Tenggat waktu penyampaian Simak telah berakhir (${curPermintaan.status})`
+      );
+    }
 
     const latestRes = await client.query<{
       id: string;
@@ -338,6 +348,11 @@ export async function submitOrSaveSimakIsian(params: {
     const nextStatus = params.submit ? "MENUNGGU_VERIFIKASI" : "DRAFT";
 
     if (latest && latest.status_verifikasi === "TERVERIFIKASI") {
+      if (params.ctx.role !== "ADMIN_DINAS") {
+        throw new ForbiddenError(
+          "INV-02: Simak TERVERIFIKASI terkunci dan hanya dapat dibuka revisi oleh Admin Dinas"
+        );
+      }
       if (!params.createRevisionIfVerified) {
         throw new ConflictError(
           "INV-02: Simak TERVERIFIKASI terkunci dan tidak dapat ditimpa; gunakan mode revisi untuk membuat versi baru"
@@ -684,6 +699,9 @@ export async function submitTindakLanjut(params: {
     if (params.fileId && params.ctx.userId) {
       await assertFilesOwnedByUser(client, [params.fileId], params.ctx.userId);
     }
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      params.rekomendasiId,
+    ]);
     const rek = await client.query<{ id: string; status: string }>(
       "SELECT id, status FROM rekomendasi WHERE id = $1 AND deleted_at IS NULL",
       [params.rekomendasiId]

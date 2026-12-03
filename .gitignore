@@ -4,6 +4,8 @@ out/
 dist/
 tools/
 .env
+.env.*
+!.env.example
 *.log
 *.zip
 public/videos/*.mp4

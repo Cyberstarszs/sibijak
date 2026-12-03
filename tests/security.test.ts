@@ -25,6 +25,8 @@ import { GET as rencanaListHandler } from "@/app/api/rencana/route";
 import { GET as rencanaRekapHandler } from "@/app/api/rencana/rekap/route";
 import { GET as simakPermintaanHandler } from "@/app/api/simak/permintaan/route";
 import { POST as perencanaanPelatihanHandler } from "@/app/api/perencanaan-pelatihan/route";
+import { GET as exportHandler } from "@/app/api/export/route";
+import { PATCH as paketPatchHandler } from "@/app/api/paket/[id]/route";
 import { POST as cronDeadlinesHandler } from "@/app/api/cron/deadlines/route";
 import { stripDangerousKeys } from "@/lib/validation";
 import { saveUploadedBuffer } from "@/lib/storage";
@@ -631,7 +633,7 @@ describe("Claude-BugHunter Security Penetration & Verification Suite", () => {
     expect(fileRes.status).toBe(200);
     expect(fileRes.headers.get("x-content-type-options")).toBe("nosniff");
     expect(fileRes.headers.get("content-security-policy")).toBe(
-      "sandbox; default-src 'none'"
+      "sandbox; default-src 'none'; frame-ancestors 'none'"
     );
 
     const fakeXlsxFd = new FormData();
@@ -807,5 +809,96 @@ describe("Claude-BugHunter Security Penetration & Verification Suite", () => {
       )
     );
     expect(badPlanUrl.status).toBe(400);
+
+    // 6. Export menolak prototype keys (toString/constructor) dengan 400 bukan 500
+    const badExport = await exportHandler(
+      new Request("http://localhost/api/export?table=toString", {
+        headers: { authorization: `Bearer ${admToken}` },
+      })
+    );
+    expect(badExport.status).toBe(400);
+
+    // 7. MFA ENABLE tanpa current_password ditolak (401)
+    const setupRes = await mfaHandler(
+      jsonReq(
+        "http://localhost/api/auth/mfa",
+        "POST",
+        { action: "SETUP" },
+        { authorization: `Bearer ${admToken}` }
+      )
+    );
+    expect(setupRes.status).toBe(200);
+    const setupBody = await setupRes.json();
+    const OTPAuth = await import("otpauth");
+    const validTotp = new OTPAuth.TOTP({
+      algorithm: "SHA1",
+      digits: 6,
+      period: 30,
+      secret: OTPAuth.Secret.fromBase32(setupBody.data.secretBase32),
+    }).generate();
+    const mfaNoPass = await mfaHandler(
+      jsonReq(
+        "http://localhost/api/auth/mfa",
+        "POST",
+        { action: "ENABLE", secret: setupBody.data.secretBase32, code: validTotp },
+        { authorization: `Bearer ${admToken}` }
+      )
+    );
+    expect(mfaNoPass.status).toBe(401);
+  });
+
+  it("Audit Remediation: INV-02 Paket TERVERIFIKASI tidak dapat diubah PUBLIK", async () => {
+    const admRes = await loginHandler(
+      jsonReq("http://localhost/api/auth/login", "POST", {
+        email: process.env.SEED_ADMIN_EMAIL ?? "admin@dprkp.pamekasankab.go.id",
+        password: process.env.SEED_ADMIN_PASSWORD ?? "AdminSipjaki#2026!",
+      })
+    );
+    const admCookie = admRes.headers.get("set-cookie") ?? "";
+    const admToken = decodeURIComponent(admCookie.match(/sipjaki_session=([^;]+)/)![1]);
+    void admToken;
+
+    const verifiedPkg = await withTx({ role: "SYSTEM" }, async (client) => {
+      const r = await client.query<{ id: string; penyedia_pemohon_id: string }>(
+        `SELECT pk.id, pk.penyedia_pemohon_id
+         FROM paket_pekerjaan pk
+         JOIN pemohon pem ON pem.id = pk.penyedia_pemohon_id
+         WHERE pk.deleted_at IS NULL
+           AND pk.status_verifikasi = 'TERVERIFIKASI'
+           AND pem.user_id IS NOT NULL
+         LIMIT 1`
+      );
+      return r.rows[0] ?? null;
+    });
+
+    if (verifiedPkg) {
+      const ownerToken = await withTx({ role: "SYSTEM" }, async (client) => {
+        const u = await client.query<{ user_id: string }>(
+          "SELECT user_id FROM pemohon WHERE id = $1",
+          [verifiedPkg.penyedia_pemohon_id]
+        );
+        const { signSessionToken } = await import("@/lib/auth");
+        const usr = await client.query<{ session_version: number }>(
+          "SELECT session_version FROM users WHERE id = $1",
+          [u.rows[0].user_id]
+        );
+        return signSessionToken({
+          userId: u.rows[0].user_id,
+          role: "PUBLIK",
+          sessionVersion: usr.rows[0].session_version,
+        });
+      });
+
+      const tamperRes = await paketPatchHandler(
+        jsonReq(
+          `http://localhost/api/paket/${verifiedPkg.id}`,
+          "PATCH",
+          { nama: "Ubah Ilegal Paket Verified" },
+          { authorization: `Bearer ${ownerToken}` }
+        ),
+        { params: Promise.resolve({ id: verifiedPkg.id }) }
+      );
+      expect(tamperRes.status).toBe(403);
+    }
   });
 });

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PublicHeader } from "@/components/AppShell";
 import { AuthBrandMotif, AuthStageBackdrop } from "@/components/AuthStageBackdrop";
+import { CaptchaField } from "@/components/CaptchaField";
 import { apiFetch } from "@/lib/api-client";
 import { swalError, swalSuccess } from "@/lib/swal";
 
@@ -27,6 +28,10 @@ export function LupaSandiClient() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [captchaChallenge, setCaptchaChallenge] = useState("");
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [hpTrap, setHpTrap] = useState("");
+  const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -43,7 +48,17 @@ export function LupaSandiClient() {
     try {
       const res = await apiFetch<{ message: string; devResetToken?: string }>(
         "/api/auth/forgot-password",
-        { method: "POST", includePetugas: false, body: { email: email.trim() } }
+        {
+          method: "POST",
+          includePetugas: false,
+          body: {
+            email: email.trim(),
+            ...(captchaChallenge
+              ? { captchaToken: `${captchaChallenge}:${captchaAnswer.trim()}` }
+              : {}),
+            ...(hpTrap ? { hpTrap } : {}),
+          },
+        }
       );
       if (res.devResetToken) {
         setToken(res.devResetToken);
@@ -52,6 +67,7 @@ export function LupaSandiClient() {
       await swalSuccess(res.message);
     } catch (error) {
       await swalError((error as Error).message, "Gagal Mengirim Permintaan");
+      setCaptchaRefreshKey((k) => k + 1);
     } finally {
       setBusy(false);
     }
@@ -238,6 +254,17 @@ export function LupaSandiClient() {
                     />
                   </div>
                 </div>
+
+                <CaptchaField
+                  id="forgot-cap"
+                  compact
+                  answer={captchaAnswer}
+                  onAnswerChange={setCaptchaAnswer}
+                  onChallengeChange={setCaptchaChallenge}
+                  honeypot={hpTrap}
+                  onHoneypotChange={setHpTrap}
+                  refreshSignal={captchaRefreshKey}
+                />
 
                 <button
                   type="submit"

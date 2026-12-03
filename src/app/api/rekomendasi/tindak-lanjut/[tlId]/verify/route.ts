@@ -33,7 +33,8 @@ export const POST = withParamApiHandler<{ tlId: string }>(
         }>(
           `SELECT id, rekomendasi_id, status_verifikasi
            FROM tindak_lanjut
-           WHERE id = $1 AND deleted_at IS NULL`,
+           WHERE id = $1 AND deleted_at IS NULL
+           FOR UPDATE`,
           [params.tlId]
         );
         if (curRes.rowCount === 0) {

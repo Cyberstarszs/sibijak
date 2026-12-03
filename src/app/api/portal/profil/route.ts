@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/auth";
 import { decryptSensitive } from "@/lib/crypto";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
 import { ok, parseJson, withApiHandler } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 function maskNpwp(raw: string | null): string | null {
   if (!raw) return null;
@@ -96,6 +97,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
     { role: "PUBLIK", userId: session.userId, pemohonId: session.pemohonId },
     async (client) => {
       if (body.new_password) {
+        checkRateLimit(`cred:${session.userId}`, 5, 15 * 60 * 1000);
         if (!body.current_password) {
           throw new UnauthorizedError("Kata sandi saat ini wajib diisi");
         }

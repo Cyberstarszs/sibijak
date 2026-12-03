@@ -96,10 +96,12 @@ export default function AdminAdministrasiPage() {
   const [mfaSetup, setMfaSetup] = useState<{ secretBase32: string; otpauthUri: string } | null>(null);
   const [mfaQrDataUrl, setMfaQrDataUrl] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  const [mfaPass, setMfaPass] = useState("");
   const [curPass, setCurPass] = useState("");
   const [newPass, setNewPass] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [resetMfa, setResetMfa] = useState(false);
+  const [resetMfaTotp, setResetMfaTotp] = useState("");
 
   const loadAkun = useCallback(async () => {
     const qs = new URLSearchParams({
@@ -932,6 +934,17 @@ export default function AdminAdministrasiPage() {
                   </div>
                 </div>
                 <div>
+                  <label className="label" htmlFor="mfa-pass">Kata Sandi Admin Saat Ini *</label>
+                  <input
+                    id="mfa-pass"
+                    type="password"
+                    className="input"
+                    placeholder="Kata sandi admin"
+                    value={mfaPass}
+                    onChange={(e) => setMfaPass(e.target.value)}
+                  />
+                </div>
+                <div>
                   <label className="label" htmlFor="mfa-code">Kode Verifikasi 6 Digit *</label>
                   <input
                     id="mfa-code"
@@ -951,9 +964,17 @@ export default function AdminAdministrasiPage() {
                       try {
                         await apiFetch("/api/auth/mfa", {
                           method: "POST",
-                          body: { action: "ENABLE", secret: mfaSetup.secretBase32, code: mfaCode },
+                          body: {
+                            action: "ENABLE",
+                            secret: mfaSetup.secretBase32,
+                            code: mfaCode,
+                            current_password: mfaPass,
+                          },
                         });
                         setMfaCode("");
+                        setMfaPass("");
+                        setMfaSetup(null);
+                        setMfaQrDataUrl(null);
                         await swalSuccess("MFA diaktifkan.");
                       } catch (e2) {
                         await swalError((e2 as Error).message);
@@ -978,11 +999,13 @@ export default function AdminAdministrasiPage() {
                     ...(newPass ? { new_password: newPass } : {}),
                     ...(newEmail ? { new_email: newEmail } : {}),
                     reset_mfa: resetMfa,
+                    ...(resetMfa && resetMfaTotp.trim() ? { totp_code: resetMfaTotp.trim() } : {}),
                   },
                 });
                 setCurPass("");
                 setNewPass("");
                 setResetMfa(false);
+                setResetMfaTotp("");
                 await swalSuccess("Kredensial admin diperbarui.");
               } catch (e2) {
                 await swalError((e2 as Error).message);
@@ -1031,6 +1054,20 @@ export default function AdminAdministrasiPage() {
               <input type="checkbox" checked={resetMfa} onChange={(e) => setResetMfa(e.target.checked)} />
               <span>Reset MFA bersamaan dengan perubahan kredensial</span>
             </label>
+            {resetMfa && (
+              <div>
+                <label className="label" htmlFor="reset-mfa-totp">Kode TOTP Aktif (jika MFA aktif)</label>
+                <input
+                  id="reset-mfa-totp"
+                  className="input mono"
+                  placeholder="123456"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={resetMfaTotp}
+                  onChange={(e) => setResetMfaTotp(e.target.value)}
+                />
+              </div>
+            )}
             <div>
               <button type="submit" className="btn btn-primary btn-sm">Perbarui Kredensial</button>
             </div>

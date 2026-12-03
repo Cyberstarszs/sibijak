@@ -110,7 +110,10 @@ export async function readStoredFileBuffer(
 ): Promise<Buffer> {
   const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, "");
   const fullPath = path.resolve(env.uploadStorageDir, normalized);
-  if (!fullPath.startsWith(env.uploadStorageDir)) {
+  const baseDir = env.uploadStorageDir.endsWith(path.sep)
+    ? env.uploadStorageDir
+    : `${env.uploadStorageDir}${path.sep}`;
+  if (!fullPath.startsWith(baseDir)) {
     throw new ValidationError("Path berkas tidak valid");
   }
   const raw = await fs.readFile(fullPath);

@@ -329,8 +329,8 @@ export async function importPaketExcel(params: {
       errors.push({ row: rowNumber, column: "nilai_kontrak", reason: "Harus >= 0" });
       return;
     }
-    if (!mulai || !selesai || selesai < mulai) {
-      errors.push({ row: rowNumber, column: "mulai/selesai", reason: "Tanggal selesai < mulai" });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai) || !/^\d{4}-\d{2}-\d{2}$/.test(selesai) || selesai < mulai) {
+      errors.push({ row: rowNumber, column: "mulai/selesai", reason: "Format tanggal wajib YYYY-MM-DD dan selesai >= mulai" });
       return;
     }
     if (!penyediaNib || !penyediaNama) {

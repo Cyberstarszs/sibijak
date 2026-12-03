@@ -43,7 +43,7 @@ export const GET = withParamApiHandler<{ id: string }>(
         "Content-Type": meta.mime,
         "Content-Disposition": `${disposition}; filename="${safeFilename}"`,
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'none'",
         "Cache-Control": "private, no-store",
       },
     });

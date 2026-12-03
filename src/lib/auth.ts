@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import * as OTPAuth from "otpauth";
 import { cookies } from "next/headers";
 import { env } from "./env";
-import { hashToken } from "./crypto";
+import { decryptSensitive, hashToken } from "./crypto";
 import { withTx } from "@/db/pool";
 import { ForbiddenError, UnauthorizedError } from "./errors";
 
@@ -264,7 +264,17 @@ export function generateTotpSecret(email: string): {
   };
 }
 
-export function verifyTotpCode(secretBase32: string, code: string): boolean {
+export function decodeStoredMfaSecret(stored: string): string {
+  if (stored.includes(":")) {
+    return decryptSensitive(stored);
+  }
+  return stored;
+}
+
+export function verifyTotpCodeWithStep(
+  secretBase32: string,
+  code: string
+): { valid: boolean; step: number | null } {
   try {
     const totp = new OTPAuth.TOTP({
       algorithm: "SHA1",
@@ -272,9 +282,18 @@ export function verifyTotpCode(secretBase32: string, code: string): boolean {
       period: 30,
       secret: OTPAuth.Secret.fromBase32(secretBase32),
     });
-    const delta = totp.validate({ token: code.trim(), window: 1 });
-    return delta !== null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const delta = totp.validate({ token: code.trim(), window: 1, timestamp: nowSec * 1000 });
+    if (delta === null) {
+      return { valid: false, step: null };
+    }
+    const step = Math.floor(nowSec / 30) + delta;
+    return { valid: true, step };
   } catch {
-    return false;
+    return { valid: false, step: null };
   }
+}
+
+export function verifyTotpCode(secretBase32: string, code: string): boolean {
+  return verifyTotpCodeWithStep(secretBase32, code).valid;
 }

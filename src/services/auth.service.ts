@@ -21,7 +21,11 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "@/lib/errors";
-import { signSessionToken, verifyTotpCode } from "@/lib/auth";
+import {
+  decodeStoredMfaSecret,
+  signSessionToken,
+  verifyTotpCodeWithStep,
+} from "@/lib/auth";
 import { verifyAndConsumeCaptcha } from "@/lib/captcha";
 import {
   validateAddress,
@@ -540,6 +544,9 @@ export async function verifyContactToken(token: string, ip: string): Promise<{ u
   });
 }
 
+const DUMMY_PASSWORD_HASH =
+  "$2a$10$7EqJtq98hPqEX7fNZaFWoO5r5v7e9P5e7J9fM8r3M4n2n5Z2tM6yK";
+
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
@@ -582,26 +589,31 @@ export async function loginUser(
       status_akun: string;
       session_version: number;
       mfa_secret: string | null;
+      last_totp_step: string | number | null;
       failed_attempts: number;
       locked_until: Date | null;
       pemohon_id: string | null;
       status_verifikasi: string | null;
     }>(
-      `SELECT u.id, u.role, u.email, u.password_hash, u.status_akun, u.session_version, u.mfa_secret,
+      `SELECT u.id, u.role, u.email, u.password_hash, u.status_akun, u.session_version,
+              u.mfa_secret, u.last_totp_step,
               u.failed_attempts, u.locked_until,
               p.id AS pemohon_id, p.status_verifikasi
        FROM users u
        LEFT JOIN pemohon p ON p.user_id = u.id AND p.deleted_at IS NULL
-       WHERE LOWER(u.email) = LOWER($1) AND u.deleted_at IS NULL`,
+       WHERE LOWER(u.email) = LOWER($1) AND u.deleted_at IS NULL
+       FOR UPDATE OF u`,
       [input.email]
     );
 
     if (res.rowCount === 0) {
+      await bcrypt.compare(input.password, DUMMY_PASSWORD_HASH);
       return { ok: false as const, err: new UnauthorizedError("Email atau kata sandi salah") };
     }
 
     const user = res.rows[0];
     if (user.status_akun === "NONAKTIF") {
+      await bcrypt.compare(input.password, user.password_hash);
       return { ok: false as const, err: new ForbiddenError("Akun dinonaktifkan") };
     }
     if (user.locked_until && new Date(user.locked_until) > new Date()) {
@@ -644,6 +656,7 @@ export async function loginUser(
       };
     }
 
+    let nextTotpStep: number | null = null;
     if (user.role === "ADMIN_DINAS" && user.mfa_secret) {
       if (!input.totpCode || !input.totpCode.trim()) {
         return {
@@ -651,7 +664,15 @@ export async function loginUser(
           err: new UnauthorizedError("Kode MFA (TOTP) diperlukan"),
         };
       }
-      if (!verifyTotpCode(user.mfa_secret, input.totpCode)) {
+      const secretBase32 = decodeStoredMfaSecret(user.mfa_secret);
+      const totpCheck = verifyTotpCodeWithStep(secretBase32, input.totpCode);
+      const isReplay =
+        totpCheck.valid &&
+        totpCheck.step !== null &&
+        user.last_totp_step !== null &&
+        totpCheck.step <= Number(user.last_totp_step);
+
+      if (!totpCheck.valid || totpCheck.step === null || isReplay) {
         const nextFailed = user.failed_attempts + 1;
         const shouldLock = nextFailed >= 5;
         await client.query(
@@ -667,17 +688,24 @@ export async function loginUser(
           err: new UnauthorizedError(
             shouldLock
               ? "Percobaan MFA gagal >= 5 kali. Akun dikunci selama 15 menit"
-              : "Kode MFA (TOTP) tidak valid"
+              : isReplay
+                ? "Kode MFA sudah digunakan, tunggu kode berikutnya"
+                : "Kode MFA (TOTP) tidak valid"
           ),
         };
       }
+      nextTotpStep = totpCheck.step;
     }
 
     await client.query(
       `UPDATE users
-       SET failed_attempts = 0, locked_until = NULL, last_login = NOW(), updated_at = NOW()
+       SET failed_attempts = 0,
+           locked_until = NULL,
+           last_totp_step = COALESCE($2, last_totp_step),
+           last_login = NOW(),
+           updated_at = NOW()
        WHERE id = $1`,
-      [user.id]
+      [user.id, nextTotpStep]
     );
 
     const sessionToken = await signSessionToken({

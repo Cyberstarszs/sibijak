@@ -41,10 +41,10 @@ export const GET = withApiHandler(async (req) => {
   const table = url.searchParams.get("table") ?? "";
   const format = url.searchParams.get("format") === "csv" ? "csv" : "xlsx";
 
-  const cfg = TABLE_QUERIES[table];
-  if (!cfg) {
+  if (!Object.hasOwn(TABLE_QUERIES, table)) {
     throw new ValidationError("Parameter 'table' tidak valid");
   }
+  const cfg = TABLE_QUERIES[table];
 
   const rows = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },

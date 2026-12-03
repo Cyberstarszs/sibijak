@@ -25,10 +25,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
       async (client) => {
         const cur = await client.query<{ id: string; status_verifikasi: string }>(
-          "SELECT id, status_verifikasi FROM pemohon_sdm WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, status_verifikasi FROM pemohon_sdm WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Data SDM tidak ditemukan");
+        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ForbiddenError(
+            "INV-02: Data SDM yang sudah terverifikasi terkunci dan hanya dapat diubah oleh Admin Dinas"
+          );
+        }
 
         const nextStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";
         await client.query(
@@ -89,10 +94,15 @@ export const DELETE = withParamApiHandler<{ id: string }>(
       { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
       async (client) => {
         const cur = await client.query<{ id: string; status_verifikasi: string }>(
-          "SELECT id, status_verifikasi FROM pemohon_sdm WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, status_verifikasi FROM pemohon_sdm WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Data SDM tidak ditemukan");
+        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ForbiddenError(
+            "INV-02: Data SDM yang sudah terverifikasi terkunci dan hanya dapat diubah oleh Admin Dinas"
+          );
+        }
         if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
           throw new ForbiddenError("Data SDM yang sudah terverifikasi hanya dapat dihapus oleh Admin Dinas");
         }

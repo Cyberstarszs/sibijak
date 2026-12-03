@@ -3,7 +3,7 @@ import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
-import { parseOptionalYearParam, stripDangerousKeys } from "@/lib/validation";
+import { httpUrlSchema, parseOptionalYearParam, stripDangerousKeys } from "@/lib/validation";
 
 export const GET = withApiHandler(async (req) => {
   const session = await requireAdmin(req);
@@ -35,7 +35,7 @@ const upsertSchema = z.object({
   alamat: z.string().trim().min(3),
   telepon: z.string().trim().min(5),
   email: z.string().email(),
-  website: z.string().optional().nullable(),
+  website: z.union([httpUrlSchema, z.literal("")]).optional().nullable(),
   jumlah_pns: z.coerce.number().int().min(0),
   pejabat_manajerial: z.coerce.number().int().min(0),
   pejabat_fungsional: z.coerce.number().int().min(0),

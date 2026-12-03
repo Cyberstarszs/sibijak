@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { withTx } from "@/db/pool";
-import { requireAdminOrVerifiedPublik, requireAuth } from "@/lib/auth";
+import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
 import { submitOrSaveSimakIsian } from "@/services/supervision.service";
 
 export const GET = withApiHandler(async (req) => {
-  const session = await requireAuth(req);
+  const session = await requireAdminOrVerifiedPublik(req);
   const url = new URL(req.url);
   const rawPermintaanId = url.searchParams.get("permintaan_id");
   const permintaanId = rawPermintaanId ? uuidSchema.parse(rawPermintaanId) : null;

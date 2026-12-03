@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 
 const schema = z.object({
@@ -20,10 +20,22 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ status: string }>(
-          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+
+        const currentStatus = cur.rows[0].status;
+        if (body.status === "AKTIF_DISAHKAN" && currentStatus !== "DRAFT") {
+          throw new ValidationError(
+            `Rencana berstatus ${currentStatus} tidak dapat disahkan ulang ke AKTIF_DISAHKAN`
+          );
+        }
+        if (body.status === "SELESAI" && currentStatus !== "AKTIF_DISAHKAN") {
+          throw new ValidationError(
+            "Rencana hanya dapat ditandai SELESAI setelah berstatus AKTIF_DISAHKAN"
+          );
+        }
 
         await client.query(
           "UPDATE rencana SET status = $1, updated_at = NOW(), updated_by = $2, version = version + 1 WHERE id = $3",

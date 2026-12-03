@@ -7,7 +7,7 @@ export function sanitizeSpreadsheetCell(value: unknown): string | number | boole
   if (value === null || value === undefined) return "";
   if (typeof value === "number" || typeof value === "boolean") return value;
   const str = String(value);
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^[\s\n\r\t]*[=+\-@]|^[\t\r\n]/.test(str)) {
     return `'${str}`;
   }
   return str;

@@ -32,10 +32,7 @@ export const GET = withParamApiHandler<{ id: string }>(
         if (res.rowCount === 0) throw new NotFoundError("Berita tidak ditemukan");
         // Counter dilihat tanpa audit log atau optimistic lock (9.3)
         if (res.rows[0].status === "PUBLISHED") {
-          await client.query(
-            "UPDATE berita SET dilihat = dilihat + 1 WHERE id = $1",
-            [params.id]
-          );
+          await client.query("SELECT fn_increment_berita_views($1)", [params.id]);
         }
         return res.rows[0];
       }

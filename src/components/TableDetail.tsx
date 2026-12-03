@@ -4,6 +4,22 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
+function sanitizeDetailHref(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export interface TableDetailField {
   label: string;
   value?: React.ReactNode;
@@ -165,7 +181,9 @@ export function DetailIconButton({
               lineHeight: 1.4,
             }}
           >
-            {visibleItems.map((it, idx) => (
+            {visibleItems.map((it, idx) => {
+              const safeHref = sanitizeDetailHref(it.href);
+              return (
               <div
                 key={`${it.label}-${idx}`}
                 style={{
@@ -181,11 +199,11 @@ export function DetailIconButton({
                     {it.label}
                   </span>
                 )}
-                {it.href ? (
+                {safeHref ? (
                   <a
-                    href={it.href}
+                    href={safeHref}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     style={{ fontSize: "12.5px", fontWeight: 500, wordBreak: "break-word" }}
                   >
                     {it.value}
@@ -204,7 +222,8 @@ export function DetailIconButton({
                   </span>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>,
           portalEl
         )}

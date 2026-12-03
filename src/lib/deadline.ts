@@ -68,6 +68,8 @@ export async function evaluateDeadlinesIdempotent(
   client: PoolClient,
   now: Date = new Date()
 ): Promise<DeadlineEvaluationResult> {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('evaluate_deadlines_idempotent'))");
+
   // 1. DIMINTA -> TIDAK_MENYAMPAIKAN (hanya jika belum ada isian MENUNGGU_VERIFIKASI / TERVERIFIKASI)
   const resTidak = await client.query<{ id: string }>(
     `UPDATE permintaan_simak ps

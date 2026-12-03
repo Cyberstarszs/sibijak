@@ -3,6 +3,7 @@ import { addWorkingDaysWib, toWibDateString } from "@/lib/deadline";
 import { blindIndex, decryptSensitive, encryptSensitive } from "@/lib/crypto";
 import { detectMimeFromMagicBytes } from "@/lib/storage";
 import { sanitizeSpreadsheetCell } from "@/lib/excel";
+import { safeVideoUrl } from "@/lib/public-defaults";
 import {
   validateAddress,
   validateCompanyName,
@@ -57,6 +58,14 @@ describe("Unit Tests - Tenggat, Kripto, MIME, Excel (T-03, T-04, T-21, T-22)", (
     expect(sanitizeSpreadsheetCell("-100")).toBe("'-100");
     expect(sanitizeSpreadsheetCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(sanitizeSpreadsheetCell("Normal Text")).toBe("Normal Text");
+    expect(sanitizeSpreadsheetCell("  =CMD()")).toBe("'  =CMD()");
+    expect(sanitizeSpreadsheetCell("\n+1")).toBe("'\n+1");
+    expect(safeVideoUrl("//evil.example/video.mp4", "/videos/VIDEO_1.mp4")).toBe(
+      "/videos/VIDEO_1.mp4"
+    );
+    expect(safeVideoUrl("/videos/VIDEO_2.mp4", "/videos/VIDEO_1.mp4")).toBe(
+      "/videos/VIDEO_2.mp4"
+    );
   });
 
   it("Filter cerdas registrasi menolak isian asal-asalan namun meloloskan data valid", () => {

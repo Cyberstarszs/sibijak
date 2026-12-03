@@ -165,6 +165,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
                updated_at = NOW()`,
           [body.kode, body.nama, body.dalam_kewenangan_kabupaten, body.aktif]
         );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPSERT_SUMBER_DANA",
+          entitas: "master_sumber_dana",
+          nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
+          ip,
+        });
         return { kode: body.kode };
       }
 
@@ -176,6 +185,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
            SET nama = EXCLUDED.nama, aktif = EXCLUDED.aktif, updated_at = NOW()`,
           [body.kode, body.nama, body.aktif]
         );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPSERT_JENIS_KONTRAK",
+          entitas: "master_jenis_kontrak",
+          nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
+          ip,
+        });
         return { kode: body.kode };
       }
 
@@ -189,6 +207,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
                aktif = EXCLUDED.aktif`,
           [body.kode, body.nama, body.dalam_kewenangan_kabupaten, body.aktif]
         );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPSERT_KUALIFIKASI",
+          entitas: "master_kualifikasi_usaha",
+          nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
+          ip,
+        });
         return { kode: body.kode };
       }
 
@@ -199,6 +226,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
            ON CONFLICT (kode) DO UPDATE SET nama = EXCLUDED.nama, aktif = EXCLUDED.aktif`,
           [body.kode, body.nama, body.aktif]
         );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPSERT_KATEGORI_PERATURAN",
+          entitas: "master_kategori_peraturan",
+          nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
+          ip,
+        });
         return { kode: body.kode };
       }
 
@@ -209,6 +245,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
            ON CONFLICT (kode) DO UPDATE SET nama = EXCLUDED.nama, aktif = EXCLUDED.aktif`,
           [body.kode, body.nama, body.aktif]
         );
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPSERT_METODE_PELATIHAN",
+          entitas: "master_metode_pelatihan",
+          nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
+          ip,
+        });
         return { kode: body.kode };
       }
 

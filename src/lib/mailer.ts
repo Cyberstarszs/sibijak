@@ -92,3 +92,42 @@ export async function sendAccountRejectedEmail(params: {
 
   return { sent: true };
 }
+
+export async function sendPasswordResetEmail(params: {
+  to: string;
+  resetToken: string;
+}): Promise<EmailSendResult> {
+  const transporter = createSmtpTransporter();
+  if (!transporter) {
+    return {
+      sent: false,
+      reason: "SMTP belum dikonfigurasi di environment (.env)",
+    };
+  }
+
+  const resetUrl = `${env.appBaseUrl}/lupa-sandi?token=${encodeURIComponent(params.resetToken)}`;
+  const lines = [
+    "Yth. Pengguna SIBIJAK Kabupaten Pamekasan,",
+    "",
+    "Kami menerima permintaan pengaturan ulang kata sandi untuk akun Anda.",
+    `Silakan buka tautan berikut (berlaku 1 jam, sekali pakai):`,
+    resetUrl,
+    "",
+    "Atau masukkan kode token berikut pada halaman Lupa Kata Sandi:",
+    params.resetToken,
+    "",
+    "Jika Anda tidak mengajukan permintaan ini, abaikan email ini.",
+    "",
+    "Hormat kami,",
+    "Admin SIBIJAK DPRKP Kabupaten Pamekasan",
+  ];
+
+  await transporter.sendMail({
+    from: env.smtpFrom,
+    to: params.to,
+    subject: "[SIBIJAK Pamekasan] Pengaturan Ulang Kata Sandi",
+    text: lines.join("\n"),
+  });
+
+  return { sent: true };
+}

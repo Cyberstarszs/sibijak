@@ -60,10 +60,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       },
       async (client) => {
         const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
-          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
+        if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ForbiddenError(
+            "INV-02: Paket yang sudah terverifikasi terkunci dan hanya dapat diubah oleh Admin Dinas"
+          );
+        }
 
         const nextStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";
         await client.query(

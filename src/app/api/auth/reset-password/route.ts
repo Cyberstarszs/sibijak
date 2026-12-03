@@ -43,6 +43,13 @@ export const POST = withApiHandler(async (req, { ip }) => {
     const passwordHash = await bcrypt.hash(newPassword, 10);
 
     await client.query(
+      `UPDATE auth_tokens
+       SET used_at = NOW()
+       WHERE user_id = $1 AND jenis = 'RESET_PASSWORD' AND used_at IS NULL`,
+      [userId]
+    );
+
+    await client.query(
       `UPDATE users
        SET password_hash = $1,
            failed_attempts = 0,

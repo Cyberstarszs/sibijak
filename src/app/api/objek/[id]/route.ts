@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
-import { requireAdminOrVerifiedPublik, requireAuth } from "@/lib/auth";
+import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 
 export const GET = withParamApiHandler<{ id: string }>(
   async (req, { params }) => {
-    const session = await requireAuth(req);
+    const session = await requireAdminOrVerifiedPublik(req);
     const data = await withTx(
       { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
       async (client) => {

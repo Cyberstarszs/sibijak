@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { withTx } from "@/db/pool";
-import { requireAdmin, requireAuth } from "@/lib/auth";
+import { requireAdmin, requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { evaluateDeadlinesIdempotent } from "@/lib/deadline";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { paginationSchema, parseOptionalYearParam, uuidSchema } from "@/lib/validation";
 import { createPermintaanSimak } from "@/services/supervision.service";
 
 export const GET = withApiHandler(async (req) => {
-  const session = await requireAuth(req);
+  const session = await requireAdminOrVerifiedPublik(req);
   const url = new URL(req.url);
   const { page, pageSize, search } = paginationSchema.parse(
     Object.fromEntries(url.searchParams)
