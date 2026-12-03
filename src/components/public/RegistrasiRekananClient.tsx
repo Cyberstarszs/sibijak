@@ -11,6 +11,16 @@ import { AppSelect } from "@/components/AppSelect";
 import { apiFetch } from "@/lib/api-client";
 import type { PublicProfilOpd } from "@/lib/public-data";
 import { DEFAULT_REGISTRASI_SUBJUDUL } from "@/lib/public-defaults";
+import {
+  validateAddress,
+  validateBusinessEmail,
+  validateCompanyName,
+  validateNib,
+  validateNpwp,
+  validatePersonName,
+  validatePhone,
+  validateRekananPayload,
+} from "@/lib/registration-validation";
 import { swalError, swalSuccess } from "@/lib/swal";
 
 export function RegistrasiRekananClient({
@@ -35,6 +45,7 @@ export function RegistrasiRekananClient({
   const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [profil, setProfil] = useState<PublicProfilOpd | null>(initialProfil);
 
   useEffect(() => {
@@ -56,8 +67,44 @@ export function RegistrasiRekananClient({
       ? dp.registrasi_panduan.trim()
       : "";
 
+  const fieldErrors = {
+    nama: touched.nama ? validateCompanyName(namaPerusahaan) : null,
+    npwp: touched.npwp ? validateNpwp(npwp) : null,
+    nib: touched.nib ? validateNib(nib) : null,
+    alamat: touched.alamat ? validateAddress(alamat) : null,
+    pemilik: touched.pemilik ? validatePersonName(namaPemilik) : null,
+    email: touched.email ? validateBusinessEmail(email) : null,
+    telepon: touched.telepon ? validatePhone(telepon) : null,
+  };
+
+  function markTouched(key: string) {
+    setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setTouched({
+      nama: true,
+      npwp: true,
+      nib: true,
+      alamat: true,
+      pemilik: true,
+      email: true,
+      telepon: true,
+    });
+    const validationErr = validateRekananPayload({
+      nama_perusahaan: namaPerusahaan,
+      npwp,
+      nib,
+      alamat,
+      nama_pemilik: namaPemilik,
+      email,
+      telepon,
+    });
+    if (validationErr) {
+      await swalError(validationErr, "Periksa Isian");
+      return;
+    }
     if (!kualifikasi || !klasifikasi || !asosiasi) {
       await swalError("Pilih kualifikasi, klasifikasi, dan asosiasi terlebih dahulu.");
       return;
@@ -181,11 +228,17 @@ export function RegistrasiRekananClient({
                   <input
                     id="reg-nama"
                     className="input"
-                    placeholder="Contoh: PT Maju Konstruksi"
+                    placeholder="PT / CV ..."
                     required
                     value={namaPerusahaan}
+                    onBlur={() => markTouched("nama")}
                     onChange={(e) => setNamaPerusahaan(e.target.value)}
                   />
+                  {fieldErrors.nama && (
+                    <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                      {fieldErrors.nama}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid-2">
@@ -194,24 +247,38 @@ export function RegistrasiRekananClient({
                     <input
                       id="reg-npwp"
                       className="input mono"
-                      placeholder="Nomor NPWP"
+                      inputMode="numeric"
+                      placeholder="15–16 digit"
                       required
-                      minLength={10}
+                      maxLength={20}
                       value={npwp}
-                      onChange={(e) => setNpwp(e.target.value)}
+                      onBlur={() => markTouched("npwp")}
+                      onChange={(e) => setNpwp(e.target.value.replace(/[^\d.-]/g, ""))}
                     />
+                    {fieldErrors.npwp && (
+                      <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                        {fieldErrors.npwp}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="label" htmlFor="reg-nib">NIB *</label>
                     <input
                       id="reg-nib"
                       className="input mono"
-                      placeholder="Nomor NIB"
+                      inputMode="numeric"
+                      placeholder="13 digit NIB"
                       required
-                      minLength={5}
+                      maxLength={20}
                       value={nib}
-                      onChange={(e) => setNib(e.target.value)}
+                      onBlur={() => markTouched("nib")}
+                      onChange={(e) => setNib(e.target.value.replace(/\D/g, ""))}
                     />
+                    {fieldErrors.nib && (
+                      <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                        {fieldErrors.nib}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -220,12 +287,17 @@ export function RegistrasiRekananClient({
                   <input
                     id="reg-alamat"
                     className="input"
-                    placeholder="Alamat lengkap kantor"
+                    placeholder="Jl. & wilayah"
                     required
-                    minLength={5}
                     value={alamat}
+                    onBlur={() => markTouched("alamat")}
                     onChange={(e) => setAlamat(e.target.value)}
                   />
+                  {fieldErrors.alamat && (
+                    <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                      {fieldErrors.alamat}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid-3">
@@ -234,11 +306,17 @@ export function RegistrasiRekananClient({
                     <input
                       id="reg-pemilik"
                       className="input"
-                      placeholder="Nama lengkap"
+                      placeholder="Nama direktur"
                       required
                       value={namaPemilik}
+                      onBlur={() => markTouched("pemilik")}
                       onChange={(e) => setNamaPemilik(e.target.value)}
                     />
+                    {fieldErrors.pemilik && (
+                      <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                        {fieldErrors.pemilik}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="label" htmlFor="reg-email">Email *</label>
@@ -247,24 +325,37 @@ export function RegistrasiRekananClient({
                       type="email"
                       spellCheck={false}
                       className="input"
-                      placeholder="nama@perusahaan.co.id"
+                      placeholder="email@usaha.co.id"
                       required
                       value={email}
+                      onBlur={() => markTouched("email")}
                       onChange={(e) => setEmail(e.target.value)}
                     />
+                    {fieldErrors.email && (
+                      <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="label" htmlFor="reg-telp">No. Telepon *</label>
                     <input
                       id="reg-telp"
                       type="tel"
+                      inputMode="tel"
                       className="input mono"
-                      placeholder="0812…"
+                      placeholder="08…"
                       required
-                      minLength={6}
+                      maxLength={16}
                       value={telepon}
-                      onChange={(e) => setTelepon(e.target.value)}
+                      onBlur={() => markTouched("telepon")}
+                      onChange={(e) => setTelepon(e.target.value.replace(/[^\d+\-\s]/g, ""))}
                     />
+                    {fieldErrors.telepon && (
+                      <p style={{ margin: "4px 0 0", fontSize: "11.5px", color: "var(--err-fg)" }}>
+                        {fieldErrors.telepon}
+                      </p>
+                    )}
                   </div>
                 </div>
 

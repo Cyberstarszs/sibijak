@@ -3,6 +3,15 @@ import { addWorkingDaysWib, toWibDateString } from "@/lib/deadline";
 import { blindIndex, decryptSensitive, encryptSensitive } from "@/lib/crypto";
 import { detectMimeFromMagicBytes } from "@/lib/storage";
 import { sanitizeSpreadsheetCell } from "@/lib/excel";
+import {
+  validateAddress,
+  validateCompanyName,
+  validateNib,
+  validateNpwp,
+  validatePersonName,
+  validatePhone,
+  validateRekananPayload,
+} from "@/lib/registration-validation";
 
 describe("Unit Tests - Tenggat, Kripto, MIME, Excel (T-03, T-04, T-21, T-22)", () => {
   it("T-03 / S-01: Selasa 1 Des 2026 + 14 hari kerja = Senin 21 Des 2026 23:59:59 WIB", () => {
@@ -48,5 +57,41 @@ describe("Unit Tests - Tenggat, Kripto, MIME, Excel (T-03, T-04, T-21, T-22)", (
     expect(sanitizeSpreadsheetCell("-100")).toBe("'-100");
     expect(sanitizeSpreadsheetCell("@SUM(A1:A2)")).toBe("'@SUM(A1:A2)");
     expect(sanitizeSpreadsheetCell("Normal Text")).toBe("Normal Text");
+  });
+
+  it("Filter cerdas registrasi menolak isian asal-asalan namun meloloskan data valid", () => {
+    expect(validateCompanyName("PT ganja David perkasa")).not.toBeNull();
+    expect(validateCompanyName("PT xkcdpqrst Karya")).not.toBeNull();
+    expect(validateCompanyName("PT Maju Jaya Konstruksi")).toBeNull();
+
+    expect(validateNib("Jajajwjaja")).not.toBeNull();
+    expect(validateNib("0000000000000")).not.toBeNull();
+    expect(validateNib("1234567890123")).not.toBeNull();
+    expect(validateNib("9120101234567")).toBeNull();
+
+    expect(validateNpwp("00.000.000.0-000.000")).not.toBeNull();
+    expect(validateNpwp("01.234.567.8-609.000")).toBeNull();
+
+    expect(validatePersonName("Budi123")).not.toBeNull();
+    expect(validatePersonName("Budi Santoso, S.T.")).toBeNull();
+
+    expect(validatePhone("081234567890")).not.toBeNull();
+    expect(validatePhone("081111111111")).not.toBeNull();
+    expect(validatePhone("081234112233")).toBeNull();
+
+    expect(validateAddress("asdfghjkl")).not.toBeNull();
+    expect(validateAddress("Jl. Kabupaten No. 12 Pamekasan")).toBeNull();
+
+    expect(
+      validateRekananPayload({
+        nama_perusahaan: "CV Sinar Madura",
+        npwp: "01.234.567.8-609.000",
+        nib: "9120101234567",
+        alamat: "Jl. Kabupaten No. 12 Pamekasan",
+        nama_pemilik: "Achmad Fauzi",
+        email: "admin@sinarmadura.co.id",
+        telepon: "085231445566",
+      })
+    ).toBeNull();
   });
 });

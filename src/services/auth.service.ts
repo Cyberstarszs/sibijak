@@ -23,6 +23,15 @@ import {
 } from "@/lib/errors";
 import { signSessionToken, verifyTotpCode } from "@/lib/auth";
 import { verifyAndConsumeCaptcha } from "@/lib/captcha";
+import {
+  validateAddress,
+  validateBusinessEmail,
+  validateCompanyName,
+  validateNib,
+  validateNpwp,
+  validatePersonName,
+  validatePhone,
+} from "@/lib/registration-validation";
 import { rejectReasonSchema, uuidSchema } from "@/lib/validation";
 import { env } from "@/lib/env";
 
@@ -331,6 +340,25 @@ export const registerRekananSchema = z.object({
   ]),
   captchaToken: z.string().optional(),
   hpTrap: z.string().optional(),
+}).superRefine((data, ctx) => {
+  const checks: Array<[keyof typeof data, string | null]> = [
+    ["nama_perusahaan", validateCompanyName(data.nama_perusahaan)],
+    ["npwp", validateNpwp(data.npwp)],
+    ["nib", validateNib(data.nib)],
+    ["alamat", validateAddress(data.alamat)],
+    ["nama_pemilik", validatePersonName(data.nama_pemilik)],
+    ["email", validateBusinessEmail(data.email)],
+    ["telepon", validatePhone(data.telepon)],
+  ];
+  for (const [field, msg] of checks) {
+    if (msg) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [field],
+        message: msg,
+      });
+    }
+  }
 });
 
 const KUALIFIKASI_MAP: Record<
