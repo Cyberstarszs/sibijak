@@ -18,8 +18,8 @@ import { EmptyState, StatCard, StatusBadge } from "@/components/ui";
 import { apiFetch, safeExternalHref } from "@/lib/api-client";
 import type { PublikSipjakiData } from "@/lib/public-data";
 import {
-  DEFAULT_HERO_JUDUL,
-  DEFAULT_HERO_SUBJUDUL,
+  resolveHeroJudul,
+  resolveHeroSubjudul,
 } from "@/lib/public-defaults";
 
 const formatRupiah = (nilai: string | number) =>
@@ -44,14 +44,8 @@ export function HomeClient({
   const dp = (profil?.data_pendukung ?? {}) as Record<string, unknown>;
   const pp = (profil?.pelaksanaan_pengawasan ?? {}) as Record<string, unknown>;
 
-  const heroJudul =
-    typeof dp.hero_judul === "string" && dp.hero_judul.trim()
-      ? dp.hero_judul.trim()
-      : DEFAULT_HERO_JUDUL;
-  const heroSubjudul =
-    typeof dp.hero_subjudul === "string" && dp.hero_subjudul.trim()
-      ? dp.hero_subjudul.trim()
-      : DEFAULT_HERO_SUBJUDUL;
+  const heroJudul = resolveHeroJudul(dp.hero_judul);
+  const heroSubjudul = resolveHeroSubjudul(dp.hero_subjudul);
   const tentangBidang =
     typeof dp.tentang_bidang === "string" ? dp.tentang_bidang.trim() : "";
   const catatanPendukung =

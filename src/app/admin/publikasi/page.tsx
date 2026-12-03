@@ -21,6 +21,8 @@ import {
   DEFAULT_SMAP_INTEGRITAS_TEXT,
   DEFAULT_STRUKTUR_TEXT,
   DEFAULT_TUPOKSI_TEXT,
+  resolveHeroJudul,
+  resolveHeroSubjudul,
 } from "@/lib/public-defaults";
 import { swalConfirm, swalError, swalSuccess } from "@/lib/swal";
 
@@ -179,35 +181,27 @@ export default function AdminPublikasiPage() {
         : null;
 
     setOpdPendukung(typeof dp.catatan === "string" ? dp.catatan : "");
-    setOpdHeroJudul(
-      typeof dp.hero_judul === "string" && dp.hero_judul
-        ? dp.hero_judul
-        : DEFAULT_HERO_JUDUL
-    );
-    setOpdHeroSubjudul(
-      typeof dp.hero_subjudul === "string" && dp.hero_subjudul
-        ? dp.hero_subjudul
-        : DEFAULT_HERO_SUBJUDUL
-    );
+    setOpdHeroJudul(resolveHeroJudul(dp.hero_judul));
+    setOpdHeroSubjudul(resolveHeroSubjudul(dp.hero_subjudul));
     setOpdTentangBidang(typeof dp.tentang_bidang === "string" ? dp.tentang_bidang : "");
-    setOpdBannerFile(readFileRef("banner_file_id", "banner_file_nama", "Gambar / Banner Beranda"));
+    setOpdBannerFile(readFileRef("banner_file_id", "banner_file_nama", "Gambar Utama Beranda"));
     setOpdDokumenFile(readFileRef("dokumen_file_id", "dokumen_file_nama", "Dokumen Pendukung OPD"));
     setOpdRenstra(typeof dp.renstra_teks === "string" ? dp.renstra_teks : "");
-    setOpdRenstraFile(readFileRef("renstra_file_id", "renstra_file_nama", "Banner Renstra DUKJK"));
+    setOpdRenstraFile(readFileRef("renstra_file_id", "renstra_file_nama", "Infografis Rencana Strategis"));
     setOpdTupoksi(typeof dp.tupoksi_teks === "string" ? dp.tupoksi_teks : "");
-    setOpdTupoksiFile(readFileRef("tupoksi_file_id", "tupoksi_file_nama", "Banner Tupoksi DUKJK"));
+    setOpdTupoksiFile(readFileRef("tupoksi_file_id", "tupoksi_file_nama", "Infografis Tugas & Fungsi"));
     setOpdStrukturTeks(typeof dp.struktur_teks === "string" ? dp.struktur_teks : "");
     setOpdStrukturFile(readFileRef("struktur_file_id", "struktur_file_nama", "Struktur Organisasi"));
     setOpdSekilas(typeof dp.sekilas_teks === "string" ? dp.sekilas_teks : "");
-    setOpdSekilasFile(readFileRef("sekilas_file_id", "sekilas_file_nama", "Banner Sekilas SIBIJAK"));
+    setOpdSekilasFile(readFileRef("sekilas_file_id", "sekilas_file_nama", "Infografis Tentang SIBIJAK"));
     setOpdFaq(typeof dp.faq_teks === "string" ? dp.faq_teks : "");
-    setOpdFaqFile(readFileRef("faq_file_id", "faq_file_nama", "Banner FAQ"));
+    setOpdFaqFile(readFileRef("faq_file_id", "faq_file_nama", "Infografis Tanya Jawab"));
     setOpdSmapEtikTeks(typeof dp.smap_etik_teks === "string" ? dp.smap_etik_teks : "");
-    setOpdSmapEtikFile(readFileRef("smap_etik_file_id", "smap_etik_file_nama", "Banner Kode Etik"));
+    setOpdSmapEtikFile(readFileRef("smap_etik_file_id", "smap_etik_file_nama", "Infografis Kode Etik"));
     setOpdSmapIntegritasTeks(typeof dp.smap_integritas_teks === "string" ? dp.smap_integritas_teks : "");
-    setOpdSmapIntegritasFile(readFileRef("smap_integritas_file_id", "smap_integritas_file_nama", "Banner Integritas"));
+    setOpdSmapIntegritasFile(readFileRef("smap_integritas_file_id", "smap_integritas_file_nama", "Infografis Integritas"));
     setOpdSmapAntisuapTeks(typeof dp.smap_antisuap_teks === "string" ? dp.smap_antisuap_teks : "");
-    setOpdSmapAntisuapFile(readFileRef("smap_antisuap_file_id", "smap_antisuap_file_nama", "Banner Anti Suap"));
+    setOpdSmapAntisuapFile(readFileRef("smap_antisuap_file_id", "smap_antisuap_file_nama", "Infografis Anti Penyuapan"));
     setOpdDataJakonTeks(typeof dp.data_jakon_teks === "string" ? dp.data_jakon_teks : "");
     setOpdPelatihanTeks(typeof dp.pelatihan_teks === "string" ? dp.pelatihan_teks : "");
     setOpdPengawasanTeks(typeof dp.pengawasan_teks === "string" ? dp.pengawasan_teks : "");

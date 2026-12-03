@@ -4,6 +4,26 @@ export const DEFAULT_HERO_JUDUL =
 export const DEFAULT_HERO_SUBJUDUL =
   "Akses informasi resmi paket pekerjaan konstruksi, daftar badan usaha, tenaga kerja bersertifikat, jadwal pelatihan, dan peraturan daerah dari Dinas Perumahan Rakyat dan Kawasan Permukiman Kabupaten Pamekasan.";
 
+const LEGACY_HERO_JUDUL =
+  "Portal Informasi Jasa Konstruksi Kabupaten Pamekasan";
+
+const LEGACY_HERO_SUBJUDUL =
+  "Dinas Perumahan Rakyat dan Kawasan Permukiman menyajikan data paket pekerjaan terverifikasi, badan usaha, tenaga kerja bersertifikat, pelatihan, serta peraturan konstruksi daerah.";
+
+export function resolveHeroJudul(raw: unknown): string {
+  if (typeof raw !== "string") return DEFAULT_HERO_JUDUL;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === LEGACY_HERO_JUDUL) return DEFAULT_HERO_JUDUL;
+  return trimmed;
+}
+
+export function resolveHeroSubjudul(raw: unknown): string {
+  if (typeof raw !== "string") return DEFAULT_HERO_SUBJUDUL;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === LEGACY_HERO_SUBJUDUL) return DEFAULT_HERO_SUBJUDUL;
+  return trimmed;
+}
+
 export const DEFAULT_RENSTRA_TEXT = [
   "Memperkuat tertib usaha jasa konstruksi melalui pendataan badan usaha, sertifikasi tenaga kerja, dan keterbukaan rantai pasok di Kabupaten Pamekasan.",
   "Mendorong pelaksanaan pekerjaan konstruksi yang memenuhi standar keamanan, keselamatan, kesehatan, dan keberlanjutan (K4).",
