@@ -3,9 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { MapPin, X } from "lucide-react";
-import { StatusBadge } from "@/components/ui";
+import { MapPin } from "lucide-react";
 import type { PublikSipjakiData } from "@/lib/public-data";
+import { KecamatanDetailModal } from "./KecamatanDetailModal";
 import type { PamekasanFeatureCollection } from "./PamekasanLeafletCanvas";
 import {
   computeMapOverview,
@@ -218,130 +218,11 @@ export function PamekasanMapSection({
       </div>
 
       {selected && (
-        <div
-          className="pub-map-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-kecamatan-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelected(null);
-          }}
-        >
-          <div className="pub-map-modal-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
-              <div>
-                <h3
-                  id="modal-kecamatan-title"
-                  style={{ margin: 0, fontSize: "18px", fontWeight: 600, color: "var(--ink)" }}
-                >
-                  Kecamatan {selected.kecamatan}
-                </h3>
-                <p className="tabular" style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--ink-secondary)" }}>
-                  {selected.desaCount} desa/kelurahan · Kode wilayah {selected.kode}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                aria-label="Tutup rincian kecamatan"
-                onClick={() => setSelected(null)}
-              >
-                <X size={16} strokeWidth={1.75} />
-                <span>Tutup</span>
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "10px" }}>
-              <div className="pub-staff-tile">
-                <div className="pub-staff-label">Paket Tercatat</div>
-                <div className="tabular pub-staff-value">{selected.paketMatches.length}</div>
-              </div>
-              <div className="pub-staff-tile">
-                <div className="pub-staff-label">Pelatihan</div>
-                <div className="tabular pub-staff-value">{selected.pelatihanMatches.length}</div>
-              </div>
-              <div className="pub-staff-tile">
-                <div className="pub-staff-label">Catatan K3</div>
-                <div className="tabular pub-staff-value">{selected.kecelakaanMatches.length}</div>
-              </div>
-            </div>
-
-            {selected.paketMatches.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                  Paket Pekerjaan Teridentifikasi
-                </h4>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {selected.paketMatches.slice(0, 6).map((p) => (
-                    <div
-                      key={p.id}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid var(--border)",
-                        background: "var(--surface-subtle)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "12px",
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: "13.5px", fontWeight: 500, color: "var(--ink)" }}>
-                          {p.nama}
-                        </div>
-                        <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-                          Tahun {p.tahun ?? "-"} · {p.sumber_dana_nama ?? "APBD/Umum"}
-                        </div>
-                      </div>
-                      <StatusBadge status={p.status} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {selected.pelatihanMatches.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                  Kegiatan Pelatihan Wilayah
-                </h4>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {selected.pelatihanMatches.slice(0, 4).map((pel) => (
-                    <div
-                      key={pel.id}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: "1px solid var(--border)",
-                        background: "var(--surface-subtle)",
-                      }}
-                    >
-                      <div style={{ fontSize: "13.5px", fontWeight: 500, color: "var(--ink)" }}>
-                        {pel.nama}
-                      </div>
-                      <div className="tabular" style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-                        {pel.lokasi || "Kabupaten Pamekasan"} · Tahun {pel.tahun ?? "-"}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {selected.paketMatches.length === 0 && selected.pelatihanMatches.length === 0 && (
-              <p style={{ margin: 0, fontSize: "13.5px", color: "var(--ink-secondary)", lineHeight: 1.55 }}>
-                Belum ada paket pekerjaan atau pelatihan yang mencantumkan nama Kecamatan {selected.kecamatan} pada judul atau lokasi kegiatan. Seluruh data kabupaten tetap tersedia pada halaman daftar paket dan pelatihan.
-              </p>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
-              <Link href="/paket" className="btn btn-primary btn-sm">
-                Buka Daftar Paket Pekerjaan
-              </Link>
-            </div>
-          </div>
-        </div>
+        <KecamatanDetailModal
+          summary={selected}
+          data={data}
+          onClose={() => setSelected(null)}
+        />
       )}
     </section>
   );
