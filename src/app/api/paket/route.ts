@@ -15,6 +15,11 @@ export const GET = withApiHandler(async (req) => {
   );
   const tahunNum = parseOptionalYearParam(url.searchParams.get("tahun"));
   const statusFilter = url.searchParams.get("status") || null;
+  const sumberDanaRaw = url.searchParams.get("sumber_dana_id");
+  const sumberDanaFilter = sumberDanaRaw ? uuidSchema.parse(sumberDanaRaw) : null;
+  const jenisKontrakRaw = url.searchParams.get("jenis_kontrak_id");
+  const jenisKontrakFilter = jenisKontrakRaw ? uuidSchema.parse(jenisKontrakRaw) : null;
+  const karakterFilter = url.searchParams.get("karakteristik") || null;
 
   const data = await withTx(
     {
@@ -30,8 +35,11 @@ export const GET = withApiHandler(async (req) => {
          FROM paket_pekerjaan
          WHERE deleted_at IS NULL
            AND ($1::int IS NULL OR tahun = $1 OR ($1 BETWEEN tahun_mulai AND tahun_selesai))
-           AND ($2::text IS NULL OR status_verifikasi = $2)`,
-        [tahunNum, statusFilter]
+           AND ($2::text IS NULL OR status_verifikasi = $2)
+           AND ($3::uuid IS NULL OR sumber_dana_id = $3)
+           AND ($4::uuid IS NULL OR jenis_kontrak_id = $4)
+           AND ($5::text IS NULL OR karakteristik = $5)`,
+        [tahunNum, statusFilter, sumberDanaFilter, jenisKontrakFilter, karakterFilter]
       );
       const items = await client.query(
         `SELECT pk.*, o.dalam_kewenangan, sd.nama AS sumber_dana_nama,
@@ -45,9 +53,12 @@ export const GET = withApiHandler(async (req) => {
            AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))
            AND ($2::text IS NULL OR pk.nama ILIKE '%' || $2 || '%' OR pk.nomor_kontrak ILIKE '%' || $2 || '%')
            AND ($3::text IS NULL OR pk.status_verifikasi = $3)
+           AND ($4::uuid IS NULL OR pk.sumber_dana_id = $4)
+           AND ($5::uuid IS NULL OR pk.jenis_kontrak_id = $5)
+           AND ($6::text IS NULL OR pk.karakteristik = $6)
          ORDER BY CASE WHEN pk.status_verifikasi = 'MENUNGGU_VERIFIKASI' THEN 0 ELSE 1 END, pk.tahun DESC, pk.created_at DESC
-         LIMIT $4 OFFSET $5`,
-        [tahunNum, search ?? null, statusFilter, pageSize, offset]
+         LIMIT $7 OFFSET $8`,
+        [tahunNum, search ?? null, statusFilter, sumberDanaFilter, jenisKontrakFilter, karakterFilter, pageSize, offset]
       );
       const countRes = await client.query<{ total: number }>(
         `SELECT COUNT(*)::int AS total
@@ -55,8 +66,11 @@ export const GET = withApiHandler(async (req) => {
          WHERE pk.deleted_at IS NULL
            AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))
            AND ($2::text IS NULL OR pk.nama ILIKE '%' || $2 || '%' OR pk.nomor_kontrak ILIKE '%' || $2 || '%')
-           AND ($3::text IS NULL OR pk.status_verifikasi = $3)`,
-        [tahunNum, search ?? null, statusFilter]
+           AND ($3::text IS NULL OR pk.status_verifikasi = $3)
+           AND ($4::uuid IS NULL OR pk.sumber_dana_id = $4)
+           AND ($5::uuid IS NULL OR pk.jenis_kontrak_id = $5)
+           AND ($6::text IS NULL OR pk.karakteristik = $6)`,
+        [tahunNum, search ?? null, statusFilter, sumberDanaFilter, jenisKontrakFilter, karakterFilter]
       );
       return { kartu: summary.rows[0], items: items.rows, total: countRes.rows[0]?.total ?? 0, page, pageSize };
     }

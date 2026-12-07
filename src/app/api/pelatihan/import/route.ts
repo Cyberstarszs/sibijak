@@ -1,0 +1,84 @@
+import ExcelJS from "exceljs";
+import { requireAdmin } from "@/lib/auth";
+import { ValidationError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, withApiHandler } from "@/lib/http";
+import { createPelatihanWithLaporan } from "@/services/sijaki.service";
+
+export const POST = withApiHandler(async (req, { ip }) => {
+  const session = await requireAdmin(req);
+  const formData = await req.formData();
+  const file = formData.get("file");
+  const petugasId = getPetugasIdFromReq(req) ?? (formData.get("petugas_id")?.toString() ?? "");
+
+  if (!(file instanceof File)) {
+    throw new ValidationError("Berkas Excel wajib diunggah");
+  }
+  if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+    throw new ValidationError("Ukuran berkas Excel harus antara 1 byte hingga 10 MB");
+  }
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b || buffer[2] !== 0x03 || buffer[3] !== 0x04) {
+    throw new ValidationError("Berkas harus berupa file .xlsx (ZIP) yang valid");
+  }
+
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+  const ws = wb.worksheets[0];
+  if (!ws) throw new ValidationError("Worksheet Excel tidak ditemukan");
+
+  const headers: string[] = [];
+  ws.getRow(1).eachCell((cell, col) => {
+    headers[col] = String(cell.value ?? "").trim().toLowerCase();
+  });
+
+  const errors: Array<{ row: number; column: string; reason: string }> = [];
+  let importedCount = 0;
+
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const rec: Record<string, string> = {};
+    let hasData = false;
+    headers.forEach((h, c) => {
+      if (!h) return;
+      const val = String(row.getCell(c).value ?? "").trim();
+      if (val) hasData = true;
+      rec[h] = val;
+    });
+    if (!hasData) continue;
+
+    const tahun = Number(rec.tahun || 0);
+    const nama = rec.nama || "";
+    const metode = rec.metode || "REGULER";
+    const katRaw = (rec.kategori_peserta || "UMUM").toUpperCase();
+    const kategoriPeserta =
+      katRaw === "TENAGA_AHLI" || katRaw === "TENAGA_TERAMPIL" ? katRaw : "UMUM";
+    const lokasi = rec.lokasi || "";
+    const mulai = (rec.tanggal_mulai || "").slice(0, 10);
+    const selesai = (rec.tanggal_selesai || "").slice(0, 10);
+
+    if (!tahun || nama.length < 3 || lokasi.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(mulai) || !/^\d{4}-\d{2}-\d{2}$/.test(selesai)) {
+      errors.push({ row: r, column: "tahun/nama/lokasi/tanggal", reason: "Format atau isi kolom wajib tidak valid (tanggal YYYY-MM-DD)" });
+      continue;
+    }
+
+    try {
+      await createPelatihanWithLaporan({
+        adminUserId: session.userId,
+        petugasId,
+        tahun,
+        nama,
+        metode,
+        kategoriPeserta,
+        lokasi,
+        tanggalMulai: mulai,
+        tanggalSelesai: selesai,
+        ip,
+      });
+      importedCount++;
+    } catch (err) {
+      errors.push({ row: r, column: "baris", reason: (err as Error).message });
+    }
+  }
+
+  return ok({ importedCount, errors });
+});

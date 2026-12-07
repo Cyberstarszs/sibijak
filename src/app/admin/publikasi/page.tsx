@@ -53,6 +53,7 @@ interface BeritaRow {
   isi?: string;
   status: string;
   dilihat: number;
+  tgl_publish?: string | null;
   file_id?: string | null;
   file_nama?: string | null;
   file_mime?: string | null;
@@ -74,6 +75,7 @@ export default function AdminPublikasiPage() {
   const [tab, setTab] = useTabQueryState("opd", ["opd", "halaman", "berita", "peraturan"] as const);
   const [selectedBerIds, setSelectedBerIds] = useState<string[]>([]);
   const [selectedPerIds, setSelectedPerIds] = useState<string[]>([]);
+  const [perTahunFilter, setPerTahunFilter] = useState("");
 
   // Profil OPD
   const [opdHistory, setOpdHistory] = useState<ProfilOpdRow[]>([]);
@@ -106,6 +108,8 @@ export default function AdminPublikasiPage() {
   const [opdTupoksiFile, setOpdTupoksiFile] = useState<{ id: string; nama_asli: string } | null>(null);
   const [opdStrukturTeks, setOpdStrukturTeks] = useState("");
   const [opdStrukturFile, setOpdStrukturFile] = useState<{ id: string; nama_asli: string } | null>(null);
+  const [opdSkAdminFile, setOpdSkAdminFile] = useState<{ id: string; nama_asli: string } | null>(null);
+  const [opdSkKadisFile, setOpdSkKadisFile] = useState<{ id: string; nama_asli: string } | null>(null);
   const [opdSekilas, setOpdSekilas] = useState("");
   const [opdSekilasFile, setOpdSekilasFile] = useState<{ id: string; nama_asli: string } | null>(null);
   const [opdFaq, setOpdFaq] = useState("");
@@ -195,6 +199,8 @@ export default function AdminPublikasiPage() {
     setOpdTupoksiFile(readFileRef("tupoksi_file_id", "tupoksi_file_nama", "Infografis Tugas & Fungsi"));
     setOpdStrukturTeks(typeof dp.struktur_teks === "string" ? dp.struktur_teks : "");
     setOpdStrukturFile(readFileRef("struktur_file_id", "struktur_file_nama", "Struktur Organisasi"));
+    setOpdSkAdminFile(readFileRef("sk_admin_file_id", "sk_admin_file_nama", "SK Admin SIPJAKI"));
+    setOpdSkKadisFile(readFileRef("sk_kadis_file_id", "sk_kadis_file_nama", "SPRINT / SK Kepala Dinas"));
     setOpdSekilas(typeof dp.sekilas_teks === "string" ? dp.sekilas_teks : "");
     setOpdSekilasFile(readFileRef("sekilas_file_id", "sekilas_file_nama", "Infografis Tentang SIBIJAK"));
     setOpdFaq(typeof dp.faq_teks === "string" ? dp.faq_teks : "");
@@ -322,6 +328,12 @@ export default function AdminPublikasiPage() {
             ...(opdStrukturTeks.trim() ? { struktur_teks: opdStrukturTeks.trim() } : {}),
             ...(opdStrukturFile
               ? { struktur_file_id: opdStrukturFile.id, struktur_file_nama: opdStrukturFile.nama_asli }
+              : {}),
+            ...(opdSkAdminFile
+              ? { sk_admin_file_id: opdSkAdminFile.id, sk_admin_file_nama: opdSkAdminFile.nama_asli }
+              : {}),
+            ...(opdSkKadisFile
+              ? { sk_kadis_file_id: opdSkKadisFile.id, sk_kadis_file_nama: opdSkKadisFile.nama_asli }
               : {}),
             ...(opdSekilas.trim() ? { sekilas_teks: opdSekilas.trim() } : {}),
             ...(opdSekilasFile
@@ -711,9 +723,50 @@ export default function AdminPublikasiPage() {
                     />
                   </div>
                   {opdStrukturFile && (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setOpdStrukturFile(null); setIsOpdDirty(true); }}>
-                      Hapus
-                    </button>
+                    <>
+                      <a href={`/api/files/${opdStrukturFile.id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Lihat</a>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setOpdStrukturFile(null); setIsOpdDirty(true); }}>
+                        Hapus
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="grid-2">
+                <div style={{ display: "flex", alignItems: "flex-end", gap: "8px" }}>
+                  <div style={{ flex: 1 }}>
+                    <FileUploadInput
+                      label="SK Admin SIPJAKI (PDF/JPG/PNG)"
+                      uploadedFile={opdSkAdminFile}
+                      onUploaded={(f) => { setOpdSkAdminFile(f); setIsOpdDirty(true); }}
+                      onUploadFn={uploadFile}
+                    />
+                  </div>
+                  {opdSkAdminFile && (
+                    <>
+                      <a href={`/api/files/${opdSkAdminFile.id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Lihat</a>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setOpdSkAdminFile(null); setIsOpdDirty(true); }}>
+                        Hapus
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: "8px" }}>
+                  <div style={{ flex: 1 }}>
+                    <FileUploadInput
+                      label="SPRINT / SK Kepala Dinas (PDF/JPG/PNG)"
+                      uploadedFile={opdSkKadisFile}
+                      onUploaded={(f) => { setOpdSkKadisFile(f); setIsOpdDirty(true); }}
+                      onUploadFn={uploadFile}
+                    />
+                  </div>
+                  {opdSkKadisFile && (
+                    <>
+                      <a href={`/api/files/${opdSkKadisFile.id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Lihat</a>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setOpdSkKadisFile(null); setIsOpdDirty(true); }}>
+                        Hapus
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -1105,7 +1158,7 @@ export default function AdminPublikasiPage() {
                     setBerStatusFilter("");
                   }}
                 >
-                  Atur Ulang
+                  Reset
                 </button>
               )}
             </div>
@@ -1135,13 +1188,15 @@ export default function AdminPublikasiPage() {
                   Hapus Terpilih ({selectedBerIds.length})
                 </button>
               )}
+              <a href="/api/export?table=berita&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+              <a href="/api/export?table=berita&format=csv" className="btn btn-secondary btn-sm">CSV</a>
               <a href="/berita" target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                 <ExternalLink size={14} strokeWidth={1.75} />
                 <span>Halaman Publik</span>
               </a>
               <button type="button" className="btn btn-primary btn-sm" onClick={openNewBerita}>
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Tambah Berita</span>
+                <span>Buat Berita</span>
               </button>
             </div>
           </div>
@@ -1161,7 +1216,7 @@ export default function AdminPublikasiPage() {
                         onChange={(e) => setSelectedBerIds(e.target.checked ? filteredBerita.map((b) => b.id) : [])}
                       />
                     </th>
-                    <th>Judul</th><th>Lampiran</th><th>Dilihat</th><th>Status</th><th>Aksi</th>
+                    <th>Judul</th><th>Lampiran</th><th>Dilihat</th><th>Tgl Publish</th><th>Status</th><th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1190,6 +1245,7 @@ export default function AdminPublikasiPage() {
                         )}
                       </td>
                       <td className="mono">{b.dilihat}</td>
+                      <td className="mono">{b.tgl_publish ? String(b.tgl_publish).slice(0, 10) : "-"}</td>
                       <td><StatusBadge status={b.status} /></td>
                       <td>
                         <div className="table-actions">
@@ -1341,7 +1397,16 @@ export default function AdminPublikasiPage() {
                 <option value="PUBLISHED">Terbit</option>
                 <option value="DRAFT">Draf</option>
               </AppSelect>
-              {(perSearch || perKatFilter || perStatusFilter) && (
+              <input
+                type="number"
+                className="input input-compact mono"
+                style={{ width: "105px" }}
+                placeholder="Tahun"
+                aria-label="Filter tahun peraturan"
+                value={perTahunFilter}
+                onChange={(e) => setPerTahunFilter(e.target.value)}
+              />
+              {(perSearch || perKatFilter || perStatusFilter || perTahunFilter) && (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -1349,9 +1414,10 @@ export default function AdminPublikasiPage() {
                     setPerSearch("");
                     setPerKatFilter("");
                     setPerStatusFilter("");
+                    setPerTahunFilter("");
                   }}
                 >
-                  Atur Ulang
+                  Reset
                 </button>
               )}
             </div>
@@ -1381,6 +1447,8 @@ export default function AdminPublikasiPage() {
                   Hapus Terpilih ({selectedPerIds.length})
                 </button>
               )}
+              <a href={`/api/export?table=peraturan&format=xlsx${perTahunFilter ? `&tahun=${perTahunFilter}` : ""}`} className="btn btn-secondary btn-sm">XLSX</a>
+              <a href={`/api/export?table=peraturan&format=csv${perTahunFilter ? `&tahun=${perTahunFilter}` : ""}`} className="btn btn-secondary btn-sm">CSV</a>
               <a href="/peraturan" target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                 <ExternalLink size={14} strokeWidth={1.75} />
                 <span>Halaman Publik</span>
@@ -1411,7 +1479,9 @@ export default function AdminPublikasiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredPeraturan.map((p) => (
+                  {filteredPeraturan
+                    .filter((p) => !perTahunFilter || String(p.tahun) === perTahunFilter)
+                    .map((p) => (
                     <tr key={p.id}>
                       <td>
                         <input

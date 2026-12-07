@@ -148,7 +148,7 @@ export function SimakDynamicFields({
               1. Data Utama &amp; Pemenuhan Persyaratan
             </div>
             <div style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-              Lengkapi seluruh kolom bertanda bintang (*) sesuai kondisi pengawasan di lapangan.
+              Lengkapi seluruh kolom bertanda (*) sesuai hasil pengawasan
             </div>
           </div>
           <div className="grid-2">
@@ -252,7 +252,7 @@ export function SimakDynamicFields({
           <div
             key={f.id}
             className="card card-pad"
-            style={{ display: "flex", flexDirection: "column", gap: "12px", background: "var(--bg-subtle, #f8fafc)" }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px", background: "var(--surface-subtle, #f8fafc)" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
               <div>
@@ -260,7 +260,7 @@ export function SimakDynamicFields({
                   {scalarFields.length > 0 ? `${tIdx + 2}. ` : ""}{f.label}{reqMark(f.wajib)}
                 </div>
                 <div style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-                  Klik &ldquo;+ Tambah Baris&rdquo; untuk menambah rincian. Berkas pendukung maksimal 5 MB atau tempel tautan Google Drive / OneDrive.
+                  Tambahkan baris rincian dan lampirkan dokumen (maks. 5 MB) atau tautan Drive/OneDrive
                 </div>
               </div>
               <button
@@ -335,7 +335,7 @@ export function SimakDynamicFields({
                                       </div>
                                     ) : (
                                       <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", justifyContent: "center" }}>
-                                        <span>{uploadingCell === cellKey ? "Mengunggah..." : "Pilih File (≤5MB)"}</span>
+                                        <span>{uploadingCell === cellKey ? "Mengunggah..." : "Unggah (≤5MB)"}</span>
                                         <input
                                           type="file"
                                           disabled={uploadingCell === cellKey}
@@ -372,7 +372,7 @@ export function SimakDynamicFields({
                                     <input
                                       type="url"
                                       className="input input-compact"
-                                      placeholder="Atau tautan Drive/OneDrive..."
+                                      placeholder="Tautan Drive / OneDrive"
                                       value={docObj.tautan ?? ""}
                                       onChange={(e) => {
                                         const val = e.target.value;

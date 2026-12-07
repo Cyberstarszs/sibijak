@@ -10,7 +10,14 @@ import {
   FileUploadInput,
   StatusBadge,
 } from "@/components/ui";
-import { apiFetch, safeExternalHref, uploadFile, useTabQueryState } from "@/lib/api-client";
+import {
+  apiFetch,
+  getActivePetugasId,
+  getCookieValue,
+  safeExternalHref,
+  uploadFile,
+  useTabQueryState,
+} from "@/lib/api-client";
 import { swalConfirm, swalError, swalPrompt, swalSuccess } from "@/lib/swal";
 
 export default function AdminPelatihanPage() {
@@ -62,6 +69,8 @@ export default function AdminPelatihanPage() {
   >([]);
   const [tahunOptions, setTahunOptions] = useState<string[]>(["2026", "2025", "2024"]);
   const [planSearch, setPlanSearch] = useState("");
+  const [planStatusFilter, setPlanStatusFilter] = useState("");
+  const [metodeFilter, setMetodeFilter] = useState("");
   const [rekap, setRekap] = useState<
     Array<{ tahun: number; target: number | null; total_tkk: number; terpenuhi: number; capaian_persen: number | null }>
   >([]);
@@ -146,6 +155,36 @@ export default function AdminPelatihanPage() {
       setDetailPel(res);
     } catch (e) {
       await swalError((e as Error).message);
+    }
+  }
+
+  async function handleImportPelatihan(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const pid = getActivePetugasId();
+    if (pid) fd.append("petugas_id", pid);
+    const headers: Record<string, string> = {};
+    const csrf = getCookieValue("sipjaki_csrf");
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    try {
+      const r = await fetch("/api/pelatihan/import", { method: "POST", headers, body: fd });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) {
+        await swalError(j?.error?.message ?? "Impor gagal");
+        return;
+      }
+      const errs = Array.isArray(j?.data?.errors) ? (j.data.errors as Array<{ row: number; reason: string }>) : [];
+      await load();
+      if (errs.length > 0) {
+        const detail = errs.slice(0, 3).map((x) => `Baris ${x.row}: ${x.reason}`).join("; ");
+        await swalError(`${j?.data?.importedCount ?? 0} masuk, ${errs.length} gagal. ${detail}`, "Sebagian Gagal Impor");
+      } else {
+        await swalSuccess(`Impor pelatihan: ${j?.data?.importedCount ?? 0} kegiatan berhasil masuk.`);
+      }
+    } finally {
+      e.target.value = "";
     }
   }
 
@@ -262,6 +301,7 @@ export default function AdminPelatihanPage() {
   }
 
   const filteredKegiatan = kegiatan.filter((k) => {
+    if (metodeFilter && k.metode !== metodeFilter) return false;
     if (!kegSearch.trim()) return true;
     const q = kegSearch.trim().toLowerCase();
     return k.nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q) || k.metode.toLowerCase().includes(q);
@@ -329,6 +369,31 @@ export default function AdminPelatihanPage() {
                   <option key={th} value={th}>{th}</option>
                 ))}
               </AppSelect>
+              <AppSelect
+                compact
+                style={{ width: "175px" }}
+                aria-label="Filter metode pelatihan"
+                value={metodeFilter}
+                onChange={(e) => setMetodeFilter(e.target.value)}
+              >
+                <option value="">Semua Metode</option>
+                {metodeList.map((m) => (
+                  <option key={m.kode} value={m.kode}>{m.nama}</option>
+                ))}
+              </AppSelect>
+              {(kegSearch || tahunFilter || metodeFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setKegSearch("");
+                    setTahunFilter("");
+                    setMetodeFilter("");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
             <div className="filter-toolbar-actions">
               {selectedIds.length > 0 && (
@@ -338,8 +403,13 @@ export default function AdminPelatihanPage() {
               )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPel(true)}>
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Tambah Kegiatan</span>
+                <span>Tambah Pelatihan</span>
               </button>
+              <a href="/api/pelatihan/template" className="btn btn-secondary btn-sm">Templat</a>
+              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                <span>Import Pelatihan</span>
+                <input type="file" accept=".xlsx" onChange={handleImportPelatihan} style={{ display: "none" }} />
+              </label>
               <a
                 href={`/api/export?table=pelatihan&format=xlsx${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
                 className="btn btn-secondary btn-sm"
@@ -387,8 +457,11 @@ export default function AdminPelatihanPage() {
                       />
                     </th>
                     <th>Tahun</th>
-                    <th>Kegiatan</th>
-                    <th>Peserta</th>
+                    <th>Nama Kegiatan</th>
+                    <th>Metode</th>
+                    <th>L</th>
+                    <th>P</th>
+                    <th>Total</th>
                     <th>Laporan</th>
                     <th>Aksi</th>
                   </tr>
@@ -433,7 +506,10 @@ export default function AdminPelatihanPage() {
                           ]}
                         />
                       </td>
-                      <td className="mono">{k.jumlah_peserta} ({k.peserta_l}L/{k.peserta_p}P)</td>
+                      <td className="mono">{k.metode}</td>
+                      <td className="mono">{k.peserta_l}</td>
+                      <td className="mono">{k.peserta_p}</td>
+                      <td className="mono">{k.jumlah_peserta}</td>
                       <td>
                         <div className="table-cell-row">
                           <StatusBadge status={k.status_verifikasi ?? "DRAFT"} />
@@ -546,6 +622,30 @@ export default function AdminPelatihanPage() {
                   onChange={(e) => setPlanSearch(e.target.value)}
                 />
               </div>
+              <AppSelect
+                compact
+                style={{ width: "185px" }}
+                aria-label="Filter status perencanaan"
+                value={planStatusFilter}
+                onChange={(e) => setPlanStatusFilter(e.target.value)}
+              >
+                <option value="">Semua status</option>
+                <option value="DRAFT">Draf</option>
+                <option value="TERVERIFIKASI">Terverifikasi</option>
+                <option value="DITOLAK">Ditolak</option>
+              </AppSelect>
+              {(planSearch || planStatusFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setPlanSearch("");
+                    setPlanStatusFilter("");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
             <div className="filter-toolbar-actions">
               <a
@@ -588,6 +688,7 @@ export default function AdminPelatihanPage() {
                 <tbody>
                   {perencanaan
                     .filter((p) => {
+                      if (planStatusFilter && p.status_verifikasi !== planStatusFilter) return false;
                       const q = planSearch.trim().toLowerCase();
                       if (!q) return true;
                       return String(p.tahun).includes(q) || p.status_verifikasi.toLowerCase().includes(q);

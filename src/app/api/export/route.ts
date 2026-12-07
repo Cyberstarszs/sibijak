@@ -107,6 +107,22 @@ const TABLE_QUERIES: Record<
           FROM pemohon WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000`,
     mapRow: (r) => [r.nama, r.jenis_pemohon, r.sub_jenis ?? "-", r.nib ?? "-", r.email ?? "-", r.status_registrasi, r.status_verifikasi],
   },
+  berita: {
+    sheet: "Berita Publik",
+    headers: ["Judul", "Status", "Dilihat", "Tgl Publish", "Dibuat"],
+    sql: `SELECT judul, status, dilihat, tgl_publish, created_at
+          FROM berita WHERE deleted_at IS NULL ORDER BY COALESCE(tgl_publish, created_at) DESC LIMIT 5000`,
+    mapRow: (r) => [r.judul, r.status, r.dilihat, r.tgl_publish ? String(r.tgl_publish).slice(0, 10) : "-", String(r.created_at).slice(0, 10)],
+  },
+  peraturan: {
+    sheet: "Data Peraturan",
+    headers: ["Kategori", "Nomor", "Tahun", "Judul", "Status", "Tautan"],
+    sql: `SELECT kategori, nomor, tahun, judul, status, tautan_eksternal
+          FROM peraturan WHERE deleted_at IS NULL ORDER BY tahun DESC, created_at DESC LIMIT 5000`,
+    filterTahunSql: `SELECT kategori, nomor, tahun, judul, status, tautan_eksternal
+          FROM peraturan WHERE deleted_at IS NULL AND tahun = $1 ORDER BY tahun DESC, created_at DESC LIMIT 5000`,
+    mapRow: (r) => [r.kategori, r.nomor, r.tahun, r.judul, r.status, r.tautan_eksternal ?? "-"],
+  },
 };
 
 export const GET = withApiHandler(async (req) => {

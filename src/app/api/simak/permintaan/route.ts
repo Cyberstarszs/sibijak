@@ -64,7 +64,7 @@ export const GET = withApiHandler(async (req) => {
                 sd.kode AS kode_simak, sd.judul AS judul_simak, sd.jenis_tertib,
                 o.id AS objek_id, o.nama AS objek_nama, o.tipe AS objek_tipe,
                 si.id AS isian_id, si.versi, si.status_verifikasi, si.tenggat_perbaikan,
-                si.alasan_tolak, si.skor_total, si.kesimpulan
+                si.alasan_tolak, si.skor_total, si.kesimpulan, si.tanggal_pengawasan, si.jawaban
          FROM permintaan_simak ps
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          JOIN objek o ON o.id = ps.objek_id

@@ -205,6 +205,10 @@ export default function AdminSijakiPage() {
   const [epFisikBulan, setEpFisikBulan] = useState<Record<string, number>>({});
   const [epKeuBulan, setEpKeuBulan] = useState<Record<string, number>>({});
   const [paketStatusFilter, setPaketStatusFilter] = useState("");
+  const [paketSumberFilter, setPaketSumberFilter] = useState("");
+  const [paketJenisFilter, setPaketJenisFilter] = useState("");
+  const [paketKarakterFilter, setPaketKarakterFilter] = useState("");
+  const [kecTahunFilter, setKecTahunFilter] = useState("");
   const [allPaketOptions, setAllPaketOptions] = useState<Array<{ id: string; nama: string }>>([]);
   const [selectedPaketIds, setSelectedPaketIds] = useState<string[]>([]);
   const [selectedSdmIds, setSelectedSdmIds] = useState<string[]>([]);
@@ -280,13 +284,19 @@ export default function AdminSijakiPage() {
     tahunFilter = paketTahunFilter,
     searchFilter = paketSearch,
     pageNum = paketPage,
-    statusFilter = paketStatusFilter
+    statusFilter = paketStatusFilter,
+    sumberFilter = paketSumberFilter,
+    jenisFilter = paketJenisFilter,
+    karakterFilter = paketKarakterFilter
   ) {
     try {
       const qs = new URLSearchParams({ page: String(pageNum), pageSize: String(paketPageSize) });
       if (tahunFilter) qs.set("tahun", tahunFilter);
       if (searchFilter.trim()) qs.set("search", searchFilter.trim());
       if (statusFilter) qs.set("status", statusFilter);
+      if (sumberFilter) qs.set("sumber_dana_id", sumberFilter);
+      if (jenisFilter) qs.set("jenis_kontrak_id", jenisFilter);
+      if (karakterFilter) qs.set("karakteristik", karakterFilter);
 
       const [pk, pkAll, kec, ms, sdmRes, rekRes] = await Promise.all([
         apiFetch<typeof paketData>(`/api/paket?${qs.toString()}`),
@@ -445,6 +455,36 @@ export default function AdminSijakiPage() {
     }
   }
 
+  async function handleImportKecelakaan(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    const pid = getActivePetugasId();
+    if (pid) fd.append("petugas_id", pid);
+    const headers: Record<string, string> = {};
+    const csrf = getCookieValue("sipjaki_csrf");
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    try {
+      const r = await fetch("/api/kecelakaan/import", { method: "POST", headers, body: fd });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) {
+        await swalError(j?.error?.message ?? "Impor gagal");
+        return;
+      }
+      const errs = Array.isArray(j?.data?.errors) ? (j.data.errors as Array<{ row: number; reason: string }>) : [];
+      await load();
+      if (errs.length > 0) {
+        const detail = errs.slice(0, 3).map((x) => `Baris ${x.row}: ${x.reason}`).join("; ");
+        await swalError(`${j?.data?.importedCount ?? 0} masuk, ${errs.length} gagal. ${detail}`, "Sebagian Gagal Impor");
+      } else {
+        await swalSuccess(`Impor kecelakaan: ${j?.data?.importedCount ?? 0} data berhasil masuk.`);
+      }
+    } finally {
+      e.target.value = "";
+    }
+  }
+
   async function updateKecelakaanNihil(nihilVal: boolean) {
     const ok = await swalConfirm(
       nihilVal
@@ -595,7 +635,7 @@ export default function AdminSijakiPage() {
                   const v = e.target.value;
                   setPaketStatusFilter(v);
                   setPaketPage(1);
-                  load(paketTahunFilter, paketSearch, 1, v);
+                  load(paketTahunFilter, paketSearch, 1, v, paketSumberFilter, paketJenisFilter, paketKarakterFilter);
                 }}
               >
                 <option value="">Semua status</option>
@@ -603,6 +643,74 @@ export default function AdminSijakiPage() {
                 <option value="TERVERIFIKASI">Terverifikasi</option>
                 <option value="DITOLAK">Ditolak</option>
               </AppSelect>
+              <AppSelect
+                compact
+                style={{ width: "175px" }}
+                aria-label="Filter sumber dana paket"
+                value={paketSumberFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPaketSumberFilter(v);
+                  setPaketPage(1);
+                  load(paketTahunFilter, paketSearch, 1, paketStatusFilter, v, paketJenisFilter, paketKarakterFilter);
+                }}
+              >
+                <option value="">Semua Sumber Dana</option>
+                {sumberDanaList.map((sd) => (
+                  <option key={sd.id} value={sd.id}>{sd.nama}</option>
+                ))}
+              </AppSelect>
+              <AppSelect
+                compact
+                style={{ width: "175px" }}
+                aria-label="Filter jenis kontrak paket"
+                value={paketJenisFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPaketJenisFilter(v);
+                  setPaketPage(1);
+                  load(paketTahunFilter, paketSearch, 1, paketStatusFilter, paketSumberFilter, v, paketKarakterFilter);
+                }}
+              >
+                <option value="">Semua Jenis Kontrak</option>
+                {jenisKontrakList.map((jk) => (
+                  <option key={jk.id} value={jk.id}>{jk.nama}</option>
+                ))}
+              </AppSelect>
+              <AppSelect
+                compact
+                style={{ width: "165px" }}
+                aria-label="Filter karakteristik paket"
+                value={paketKarakterFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPaketKarakterFilter(v);
+                  setPaketPage(1);
+                  load(paketTahunFilter, paketSearch, 1, paketStatusFilter, paketSumberFilter, paketJenisFilter, v);
+                }}
+              >
+                <option value="">Semua Karakteristik</option>
+                <option value="TAHUN_TUNGGAL">Tahun Tunggal</option>
+                <option value="TAHUN_JAMAK">Tahun Jamak</option>
+              </AppSelect>
+              {(paketSearch || paketTahunFilter || paketStatusFilter || paketSumberFilter || paketJenisFilter || paketKarakterFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setPaketSearch("");
+                    setPaketTahunFilter("");
+                    setPaketStatusFilter("");
+                    setPaketSumberFilter("");
+                    setPaketJenisFilter("");
+                    setPaketKarakterFilter("");
+                    setPaketPage(1);
+                    load("", "", 1, "", "", "", "");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
             <div className="filter-toolbar-actions">
               {selectedPaketIds.length > 0 && (
@@ -1514,6 +1622,30 @@ export default function AdminSijakiPage() {
                   onChange={(e) => setKecSearch(e.target.value)}
                 />
               </div>
+              <AppSelect
+                compact
+                style={{ width: "130px" }}
+                aria-label="Filter tahun kecelakaan"
+                value={kecTahunFilter}
+                onChange={(e) => setKecTahunFilter(e.target.value)}
+              >
+                <option value="">Semua tahun</option>
+                {(tahunList.length > 0 ? tahunList.map((t) => String(t.tahun)) : ["2026", "2025", "2024"]).map((th) => (
+                  <option key={th} value={th}>{th}</option>
+                ))}
+              </AppSelect>
+              {(kecSearch || kecTahunFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setKecSearch("");
+                    setKecTahunFilter("");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1531,8 +1663,13 @@ export default function AdminSijakiPage() {
                 }}
               >
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Catat Kecelakaan</span>
+                <span>Tambah Data Kecelakaan</span>
               </button>
+              <a href="/api/kecelakaan/template" className="btn btn-secondary btn-sm">Templat</a>
+              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                <span>Import Excel</span>
+                <input type="file" accept=".xlsx" onChange={handleImportKecelakaan} style={{ display: "none" }} />
+              </label>
               <a href="/api/export?table=kecelakaan&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
               <a href="/api/export?table=kecelakaan&format=csv" className="btn btn-secondary btn-sm">CSV</a>
             </div>
@@ -1555,6 +1692,7 @@ export default function AdminSijakiPage() {
                 <tbody>
                   {kecData.items
                     .filter((k) => {
+                      if (kecTahunFilter && !k.waktu.startsWith(kecTahunFilter)) return false;
                       const q = kecSearch.trim().toLowerCase();
                       if (!q) return true;
                       return k.paket_nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q);

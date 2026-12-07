@@ -172,6 +172,8 @@ export default function AdminPengawasanTertibPage() {
       status_verifikasi: string | null;
       skor_total?: string | number | null;
       alasan_tolak?: string | null;
+      tanggal_pengawasan?: string | null;
+      jawaban?: Record<string, unknown> | null;
     }>;
   } | null>(null);
   const [filterTahun, setFilterTahun] = useState<string>("");
@@ -2091,7 +2093,7 @@ export default function AdminPengawasanTertibPage() {
                 }}
               >
                 <RotateCcw size={13} strokeWidth={1.75} />
-                <span>Atur Ulang</span>
+                <span>Reset</span>
               </button>
               <a href="/api/export?table=simak&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
               <a href="/api/export?table=simak&format=csv" className="btn btn-secondary btn-sm">CSV</a>
@@ -2185,48 +2187,99 @@ export default function AdminPengawasanTertibPage() {
             );
           })()}
 
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Kode</th>
-                  <th>Objek &amp; Sasaran</th>
-                  <th>Tenggat</th>
-                  <th>Permintaan</th>
-                  <th>Isian</th>
-                  <th>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!simakData || simakData.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: "center", padding: "20px", color: "var(--ink-muted)", fontSize: "13px" }}>
-                      Tidak ada data yang tersedia pada tabel ini.
-                    </td>
-                  </tr>
-                ) : (
-                  simakData.items.map((r) => (
-                    <tr key={r.id}>
-                      <td className="mono">{r.kode_simak}</td>
-                      <td>
-                        <CompactCell
-                          text={r.objek_nama}
-                          bold
-                          title="Detail Simak"
-                          details={[
-                            { label: "Objek", value: r.objek_nama },
-                            { label: "Judul Simak", value: r.judul_simak },
-                            { label: "Sasaran", value: SASARAN_LABELS[r.sasaran_peran] ?? r.sasaran_peran },
-                            { label: "Jenis", value: r.jenis_pengawasan },
-                            { label: "Versi", value: r.versi ? `v${r.versi}` : null, mono: true },
-                            { label: "Skor", value: r.skor_total != null ? String(r.skor_total) : null, mono: true },
-                            { label: "Alasan Tolak", value: r.alasan_tolak },
-                          ]}
-                        />
-                      </td>
-                      <td className="mono">{r.tenggat.slice(0, 10)}</td>
-                      <td><StatusBadge status={r.status_permintaan} /></td>
-                      <td><StatusBadge status={r.status_verifikasi ?? "DRAFT"} /></td>
+          {(() => {
+            const activeSimakDef = activeKode ? simakDefs.find((d) => d.kode === activeKode) : null;
+            const dynamicScalarCols = activeSimakDef
+              ? activeSimakDef.fields.filter((f) => f.tipe !== "TABLE" && f.tipe !== "TEXTAREA").slice(0, 6)
+              : [];
+            const colCount = dynamicScalarCols.length > 0 ? dynamicScalarCols.length + 4 : 6;
+            return (
+              <div className="table-wrap" style={{ overflowX: "auto" }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      {dynamicScalarCols.length > 0 ? (
+                        <>
+                          <th>Objek</th>
+                          {dynamicScalarCols.map((col) => (
+                            <th key={col.kunci}>{col.label}</th>
+                          ))}
+                          <th>Tanggal</th>
+                          <th>Status</th>
+                          <th>Aksi</th>
+                        </>
+                      ) : (
+                        <>
+                          <th>Kode</th>
+                          <th>Objek &amp; Sasaran</th>
+                          <th>Tenggat</th>
+                          <th>Permintaan</th>
+                          <th>Isian</th>
+                          <th>Aksi</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {!simakData || simakData.items.length === 0 ? (
+                      <tr>
+                        <td colSpan={colCount} style={{ textAlign: "center", padding: "20px", color: "var(--ink-muted)", fontSize: "13px" }}>
+                          Tidak ada data yang tersedia pada tabel ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      simakData.items.map((r) => (
+                        <tr key={r.id}>
+                          {dynamicScalarCols.length > 0 ? (
+                            <>
+                              <td>
+                                <CompactCell
+                                  text={r.objek_nama}
+                                  bold
+                                  title={`Detail Simak ${r.kode_simak}`}
+                                  details={[
+                                    { label: "Kode Simak", value: r.kode_simak, mono: true },
+                                    { label: "Objek", value: r.objek_nama },
+                                    { label: "Judul Simak", value: r.judul_simak },
+                                    { label: "Sasaran", value: SASARAN_LABELS[r.sasaran_peran] ?? r.sasaran_peran },
+                                    { label: "Jenis", value: r.jenis_pengawasan },
+                                    { label: "Versi", value: r.versi ? `v${r.versi}` : null, mono: true },
+                                    { label: "Alasan Tolak", value: r.alasan_tolak },
+                                  ]}
+                                />
+                              </td>
+                              {dynamicScalarCols.map((col) => {
+                                const v = r.jawaban?.[col.kunci];
+                                const txt = typeof v === "boolean" ? (v ? "Ya" : "Tidak") : v != null && String(v).trim() !== "" ? String(v) : "-";
+                                return <td key={col.kunci}><CompactCell text={txt} maxWidth="160px" title={col.label} /></td>;
+                              })}
+                              <td className="mono">{r.tanggal_pengawasan ? String(r.tanggal_pengawasan).slice(0, 10) : r.tenggat.slice(0, 10)}</td>
+                              <td><StatusBadge status={r.status_verifikasi ?? r.status_permintaan} /></td>
+                            </>
+                          ) : (
+                            <>
+                              <td className="mono">{r.kode_simak}</td>
+                              <td>
+                                <CompactCell
+                                  text={r.objek_nama}
+                                  bold
+                                  title="Detail Simak"
+                                  details={[
+                                    { label: "Objek", value: r.objek_nama },
+                                    { label: "Judul Simak", value: r.judul_simak },
+                                    { label: "Sasaran", value: SASARAN_LABELS[r.sasaran_peran] ?? r.sasaran_peran },
+                                    { label: "Jenis", value: r.jenis_pengawasan },
+                                    { label: "Versi", value: r.versi ? `v${r.versi}` : null, mono: true },
+                                    { label: "Skor", value: r.skor_total != null ? String(r.skor_total) : null, mono: true },
+                                    { label: "Alasan Tolak", value: r.alasan_tolak },
+                                  ]}
+                                />
+                              </td>
+                              <td className="mono">{r.tenggat.slice(0, 10)}</td>
+                              <td><StatusBadge status={r.status_permintaan} /></td>
+                              <td><StatusBadge status={r.status_verifikasi ?? "DRAFT"} /></td>
+                            </>
+                          )}
                       <td>
                         <div className="table-actions">
                         <button
@@ -2374,11 +2427,13 @@ export default function AdminPengawasanTertibPage() {
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
 
           {totalRows > 0 && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "12.5px", color: "var(--ink-muted)" }}>
@@ -2414,7 +2469,7 @@ export default function AdminPengawasanTertibPage() {
               <HeroModal
                 isOpen={showCreateSimakModal}
                 onOpenChange={setShowCreateSimakModal}
-                title={createDef ? `TAMBAH SIMAK ${createDef.kode.toUpperCase()}` : "TAMBAH SIMAK"}
+                title={createDef ? `Tambah Simak ${createDef.kode.toUpperCase()}` : "Tambah Simak"}
                 subtitle={createDef?.judul}
                 icon={<ClipboardList size={18} strokeWidth={1.75} />}
                 size="lg"
@@ -2424,10 +2479,10 @@ export default function AdminPengawasanTertibPage() {
                   <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                     <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
                       <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                        0. Identitas Pengawasan &amp; Objek
+                        Identitas Pengawasan &amp; Objek
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-                        Pilih objek konstruksi terverifikasi, tanggal pengawasan, dan jenis pengawasan.
+                        Pilih objek terverifikasi, tanggal pengawasan, dan jenis pengawasan
                       </div>
                     </div>
                   <div className="grid-3">
@@ -2531,13 +2586,13 @@ export default function AdminPengawasanTertibPage() {
                     </div>
                   )}
 
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "8px 12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "8px 12px", background: "var(--surface-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
                     <input
                       type="checkbox"
                       checked={reqFillNow}
                       onChange={(e) => setReqFillNow(e.target.checked)}
                     />
-                    <span>Langsung isi formulir Daftar Simak sekarang (jika tidak dicentang, hanya kirim permintaan ke Pelaku Usaha)</span>
+                    <span>Langsung isi formulir Simak sekarang (kosongkan untuk kirim permintaan ke Pelaku Usaha)</span>
                   </label>
                   </div>
 
@@ -2975,6 +3030,18 @@ export default function AdminPengawasanTertibPage() {
                   value={rekTahunFilter}
                   onChange={(e) => setRekTahunFilter(e.target.value)}
                 />
+                {(rekStatusFilter || rekTahunFilter) && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setRekStatusFilter("");
+                      setRekTahunFilter("");
+                    }}
+                  >
+                    Reset
+                  </button>
+                )}
                 <span className="mono" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
                   {rekData?.items.length ?? 0} rekomendasi
                 </span>
@@ -2988,7 +3055,7 @@ export default function AdminPengawasanTertibPage() {
                   onClick={() => setShowCreateRekModal(true)}
                 >
                   <Plus size={15} strokeWidth={1.75} />
-                  <span>Terbitkan Rekomendasi</span>
+                  <span>Tambah Rekomendasi</span>
                 </button>
               </div>
             </div>
@@ -3640,7 +3707,7 @@ export default function AdminPengawasanTertibPage() {
               </a>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreateLapModal(true)}>
                 <Plus size={15} strokeWidth={1.75} />
-                <span>Buat Draf</span>
+                <span>Tambah Laporan</span>
               </button>
             </div>
           </div>
