@@ -328,7 +328,7 @@ export default function PortalSimakPage() {
         subtitle={activeItem?.judul_simak}
         icon={<ClipboardList size={18} strokeWidth={1.75} />}
         size="lg"
-        maxWidth="760px"
+        maxWidth="920px"
         footer={
           isEditable ? (
             <>
@@ -369,7 +369,7 @@ export default function PortalSimakPage() {
             Memuat formulir...
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, width: "100%" }}>
             {activeItem?.alasan_tolak && (
               <AlertBanner tone="error" message={`Ditolak: ${activeItem.alasan_tolak}`} />
             )}
@@ -413,7 +413,7 @@ export default function PortalSimakPage() {
               />
             </div>
 
-            <fieldset disabled={!isEditable} style={{ border: "none", padding: 0, margin: 0 }}>
+            <fieldset disabled={!isEditable} style={{ border: "none", padding: 0, margin: 0, minWidth: 0, width: "100%" }}>
               <SimakDynamicFields
                 fields={activeDef?.fields ?? []}
                 value={jawaban}

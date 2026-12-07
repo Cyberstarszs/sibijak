@@ -151,9 +151,9 @@ export function SimakDynamicFields({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, width: "100%" }}>
       {scalarFields.length > 0 && (
-        <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0, width: "100%" }}>
           <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
             <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
               1. Data Utama &amp; Pemenuhan Persyaratan
@@ -279,7 +279,7 @@ export function SimakDynamicFields({
           <div
             key={f.id}
             className="card card-pad"
-            style={{ display: "flex", flexDirection: "column", gap: "12px", background: "var(--surface-subtle, #f8fafc)" }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px", background: "var(--surface-subtle, #f8fafc)", minWidth: 0, width: "100%", overflow: "hidden" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
               <div>
@@ -305,7 +305,7 @@ export function SimakDynamicFields({
                 <span>Tambah Baris</span>
               </button>
             </div>
-            <div className="table-wrap" style={{ overflowX: "auto" }}>
+            <div className="table-wrap" style={{ overflowX: "auto", maxWidth: "100%", width: "100%" }}>
               <table className="table" style={{ minWidth: `${Math.max(680, cols.length * 165)}px` }}>
                 <thead>
                   <tr>

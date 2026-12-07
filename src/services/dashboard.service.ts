@@ -122,7 +122,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
         kode,
         label,
         persen,
-        tampilan: persen === null ? "n/a" : `${persen}%`,
+        tampilan: `${persen ?? 0}%`,
         pembilang,
         penyebut,
         detail: objekList.rows,
@@ -234,7 +234,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
       kode: "PELATIHAN",
       label: "Pelatihan",
       persen: pelPersen,
-      tampilan: pelPersen === null ? "n/a" : `${pelPersen}%`,
+      tampilan: `${pelPersen ?? 0}%`,
       pembilang: pelTerpenuhi,
       penyebut: pelTarget,
       detail: {

@@ -1,9 +1,64 @@
 "use client";
 
-import Swal from "sweetalert2";
+import Swal, { type SweetAlertOptions, type SweetAlertResult } from "sweetalert2";
+
+function getSwalTarget(): HTMLElement | string {
+  if (typeof document === "undefined") return "body";
+  const containers = document.querySelectorAll<HTMLElement>(
+    '[data-slot="modal-container"], [role="dialog"][aria-modal="true"]'
+  );
+  if (containers.length > 0) {
+    return containers[containers.length - 1];
+  }
+  return document.body;
+}
+
+function fireSwal<T = unknown>(options: SweetAlertOptions) {
+  if (typeof document !== "undefined" && Swal.isVisible()) {
+    Swal.close();
+  }
+
+  const target = getSwalTarget();
+  const userDidOpen = options.didOpen;
+  const userDidClose = options.didClose;
+
+  return Swal.fire<T>({
+    heightAuto: false,
+    returnFocus: false,
+    allowOutsideClick: true,
+    allowEscapeKey: true,
+    target,
+    ...options,
+    didOpen: (popup) => {
+      const container = popup.closest(".swal2-container") as HTMLElement | null;
+      if (container) {
+        container.removeAttribute("inert");
+        container.removeAttribute("aria-hidden");
+        container.style.pointerEvents = "auto";
+        container.addEventListener(
+          "keydown",
+          (ev) => {
+            if (ev.key === "Escape") {
+              ev.stopPropagation();
+            }
+          },
+          { capture: true }
+        );
+      }
+      userDidOpen?.(popup);
+    },
+    didClose: () => {
+      if (typeof document !== "undefined" && !Swal.isVisible()) {
+        document.body.classList.remove("swal2-shown", "swal2-height-auto", "swal2-no-backdrop");
+        document.documentElement.classList.remove("swal2-shown", "swal2-height-auto");
+      }
+      userDidClose?.();
+    },
+  });
+}
 
 export function swalSuccess(message: string, title = "Berhasil") {
-  return Swal.fire({
+  return fireSwal({
     icon: "success",
     title,
     text: message,
@@ -15,7 +70,7 @@ export function swalSuccess(message: string, title = "Berhasil") {
 }
 
 export function swalError(message: string, title = "Gagal") {
-  return Swal.fire({
+  return fireSwal({
     icon: "error",
     title,
     text: message,
@@ -25,7 +80,7 @@ export function swalError(message: string, title = "Gagal") {
 }
 
 export function swalInfo(message: string, title = "Informasi") {
-  return Swal.fire({
+  return fireSwal({
     icon: "info",
     title,
     text: message,
@@ -38,7 +93,7 @@ export async function swalConfirm(
   message: string,
   options?: { title?: string; confirmText?: string; danger?: boolean }
 ): Promise<boolean> {
-  const res = await Swal.fire({
+  const res = await fireSwal({
     icon: options?.danger ? "warning" : "question",
     title: options?.title ?? "Konfirmasi",
     text: message,
@@ -62,7 +117,7 @@ export async function swalPrompt(options: {
   confirmText?: string;
   input?: "text" | "textarea" | "password";
 }): Promise<string | null> {
-  const res = await Swal.fire({
+  const res = await fireSwal<string>({
     title: options.title,
     input: options.input ?? "text",
     inputLabel: options.inputLabel,

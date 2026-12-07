@@ -146,7 +146,7 @@ export function RadarChart({ data }: { data: RadarPoint[] }) {
                 fill={d.nilai >= 100 ? "#17603A" : "#525E6E"}
                 className="mono"
               >
-                {d.isNa ? "Belum" : `${d.nilai}%`}
+                {`${d.isNa ? 0 : d.nilai}%`}
               </text>
             </g>
           );
