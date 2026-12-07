@@ -2180,22 +2180,26 @@ export default function AdminPengawasanTertibPage() {
           })()}
 
           <div className="table-wrap">
-            {!simakData || simakData.items.length === 0 ? (
-              <EmptyState text="Belum ada permintaan simak." />
-            ) : (
-              <table className="table">
-                <thead>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Objek &amp; Sasaran</th>
+                  <th>Tenggat</th>
+                  <th>Permintaan</th>
+                  <th>Isian</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!simakData || simakData.items.length === 0 ? (
                   <tr>
-                    <th>Kode</th>
-                    <th>Objek & Sasaran</th>
-                    <th>Tenggat</th>
-                    <th>Permintaan</th>
-                    <th>Isian</th>
-                    <th>Aksi</th>
+                    <td colSpan={6} style={{ textAlign: "center", padding: "20px", color: "var(--ink-muted)", fontSize: "13px" }}>
+                      Tidak ada data yang tersedia pada tabel ini.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {simakData.items.map((r) => (
+                ) : (
+                  simakData.items.map((r) => (
                     <tr key={r.id}>
                       <td className="mono">{r.kode_simak}</td>
                       <td>
@@ -2364,10 +2368,10 @@ export default function AdminPengawasanTertibPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
           {totalRows > 0 && (
@@ -2410,7 +2414,16 @@ export default function AdminPengawasanTertibPage() {
                 size="lg"
                 maxWidth="960px"
               >
-                <form onSubmit={(e) => createPermintaan(e, true)} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <form onSubmit={(e) => createPermintaan(e, true)} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
+                      <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
+                        0. Identitas Pengawasan &amp; Objek
+                      </div>
+                      <div style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
+                        Pilih objek konstruksi terverifikasi, tanggal pengawasan, dan jenis pengawasan.
+                      </div>
+                    </div>
                   <div className="grid-3">
                     <div>
                       <label className="label" htmlFor="ps-obj">Objek Pengawasan *</label>
@@ -2512,7 +2525,7 @@ export default function AdminPengawasanTertibPage() {
                     </div>
                   )}
 
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "6px 10px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "8px 12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
                     <input
                       type="checkbox"
                       checked={reqFillNow}
@@ -2520,16 +2533,15 @@ export default function AdminPengawasanTertibPage() {
                     />
                     <span>Langsung isi formulir Daftar Simak sekarang (jika tidak dicentang, hanya kirim permintaan ke Pelaku Usaha)</span>
                   </label>
+                  </div>
 
                   {reqFillNow && createDef && (
-                    <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
-                      <SimakDynamicFields
-                        fields={createDef.fields}
-                        value={reqJawaban}
-                        onChange={setReqJawaban}
-                        idPrefix="add-simak"
-                      />
-                    </div>
+                    <SimakDynamicFields
+                      fields={createDef.fields}
+                      value={reqJawaban}
+                      onChange={setReqJawaban}
+                      idPrefix="add-simak"
+                    />
                   )}
 
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
