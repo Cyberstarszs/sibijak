@@ -369,16 +369,46 @@ export async function submitOrSaveSimakIsian(params: {
         label: string;
         tipe: string;
         wajib: boolean;
+        opsi: unknown;
       }>(
-        `SELECT kunci, label, tipe, wajib
+        `SELECT kunci, label, tipe, wajib, opsi
          FROM simak_field
          WHERE simak_definisi_id = $1
          ORDER BY urutan ASC`,
         [curPermintaan.simak_definisi_id]
       );
       for (const f of fieldsRes.rows) {
-        if (!f.wajib) continue;
         const val = safeJawaban[f.kunci];
+        if (f.tipe === "TABLE") {
+          const rows = Array.isArray(val) ? (val as Array<Record<string, unknown>>) : [];
+          if (f.wajib && rows.length === 0) {
+            throw new ValidationError(`Tabel "${f.label}" minimal harus memiliki 1 baris`);
+          }
+          const cols =
+            f.opsi && typeof f.opsi === "object" && Array.isArray((f.opsi as { columns?: unknown }).columns)
+              ? ((f.opsi as { columns: Array<{ kunci: string; label: string; tipe?: string; wajib?: boolean }> }).columns)
+              : [];
+          for (let i = 0; i < rows.length; i++) {
+            for (const col of cols) {
+              const cellVal = rows[i]?.[col.kunci];
+              if (col.tipe === "FILE_OR_LINK" && cellVal && typeof cellVal === "object") {
+                const link = String((cellVal as { tautan?: unknown }).tautan ?? "").trim();
+                if (link && !/^https?:\/\//i.test(link)) {
+                  throw new ValidationError(
+                    `Tautan pada baris ${i + 1} (${col.label}) harus diawali http:// atau https://`
+                  );
+                }
+              }
+              if (col.wajib && (cellVal === undefined || cellVal === null || String(cellVal).trim().length === 0)) {
+                throw new ValidationError(
+                  `Kolom "${col.label}" pada baris ${i + 1} (${f.label}) belum diisi`
+                );
+              }
+            }
+          }
+          continue;
+        }
+        if (!f.wajib) continue;
         const validVal =
           f.tipe === "BOOLEAN"
             ? typeof val === "boolean"

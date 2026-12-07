@@ -693,15 +693,21 @@ export default function AdminPengawasanTertibPage() {
         },
       });
       if (reqFillNow && created?.id) {
-        await apiFetch("/api/simak/isian", {
-          method: "POST",
-          body: {
-            permintaan_id: created.id,
-            tanggal_pengawasan: reqTglPengawasan,
-            jawaban: reqJawaban,
-            submit: submitIsian,
-          },
-        });
+        try {
+          await apiFetch("/api/simak/isian", {
+            method: "POST",
+            body: {
+              permintaan_id: created.id,
+              tanggal_pengawasan: reqTglPengawasan,
+              jawaban: reqJawaban,
+              submit: submitIsian,
+            },
+          });
+        } catch (isianErr) {
+          // Rollback permintaan agar tidak meninggalkan permintaan yatim jika isian gagal disimpan
+          await apiFetch(`/api/simak/permintaan/${created.id}`, { method: "DELETE" }).catch(() => undefined);
+          throw isianErr;
+        }
       }
       setShowCreateSimakModal(false);
       setReqJudulInsidental("");
@@ -2599,14 +2605,78 @@ export default function AdminPengawasanTertibPage() {
                           borderRadius: "var(--radius-control)",
                         }}
                       >
-                        {Object.entries(verifyDetail.jawaban).map(([k, val]) => (
-                          <div key={k} style={{ fontSize: "12.5px" }}>
-                            <div style={{ color: "var(--ink-muted)", fontSize: "11px" }}>{fieldLabels[k] ?? k}</div>
-                            <div style={{ fontWeight: 500, wordBreak: "break-word" }}>
-                              {typeof val === "boolean" ? (val ? "Ya" : "Tidak") : String(val ?? "-")}
+                        {Object.entries(verifyDetail.jawaban).map(([k, val]) => {
+                          if (Array.isArray(val)) {
+                            const rows = val as Array<Record<string, unknown>>;
+                            const colKeys = rows.length > 0 ? Object.keys(rows[0] ?? {}) : [];
+                            return (
+                              <div key={k} style={{ gridColumn: "1 / -1", fontSize: "12.5px" }}>
+                                <div style={{ color: "var(--ink-muted)", fontSize: "11px", marginBottom: "4px" }}>
+                                  {fieldLabels[k] ?? k} ({rows.length} baris)
+                                </div>
+                                {rows.length === 0 ? (
+                                  <div>-</div>
+                                ) : (
+                                  <div className="table-wrap" style={{ overflowX: "auto" }}>
+                                    <table className="table" style={{ fontSize: "12px" }}>
+                                      <thead>
+                                        <tr>
+                                          <th>No</th>
+                                          {colKeys.map((ck) => (
+                                            <th key={ck} style={{ textTransform: "capitalize" }}>{ck.replace(/_/g, " ")}</th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {rows.map((row, rIdx) => (
+                                          <tr key={rIdx}>
+                                            <td className="mono">{rIdx + 1}</td>
+                                            {colKeys.map((ck) => {
+                                              const cv = row[ck];
+                                              if (cv && typeof cv === "object") {
+                                                const doc = cv as { file_id?: string; file_nama?: string; tautan?: string };
+                                                return (
+                                                  <td key={ck}>
+                                                    <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                                                      {doc.file_id && (
+                                                        <a href={`/api/files/${doc.file_id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                                                          {doc.file_nama || "Berkas"}
+                                                        </a>
+                                                      )}
+                                                      {doc.tautan && /^https?:\/\//i.test(doc.tautan) && (
+                                                        <a href={doc.tautan} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                                                          Tautan
+                                                        </a>
+                                                      )}
+                                                      {!doc.file_id && !doc.tautan && "-"}
+                                                    </div>
+                                                  </td>
+                                                );
+                                              }
+                                              return <td key={ck}>{String(cv ?? "-")}</td>;
+                                            })}
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={k} style={{ fontSize: "12.5px" }}>
+                              <div style={{ color: "var(--ink-muted)", fontSize: "11px" }}>{fieldLabels[k] ?? k}</div>
+                              <div style={{ fontWeight: 500, wordBreak: "break-word" }}>
+                                {typeof val === "boolean"
+                                  ? val ? "Ya" : "Tidak"
+                                  : val && typeof val === "object"
+                                    ? JSON.stringify(val)
+                                    : String(val ?? "-")}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
 
