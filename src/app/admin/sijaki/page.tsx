@@ -1639,9 +1639,10 @@ export default function AdminSijakiPage() {
         onOpenChange={setShowAddPaket}
         title="Tambah Paket Pekerjaan"
         subtitle="Masukkan kontrak baru secara manual. Gunakan Impor Excel di toolbar untuk unggah massal."
-        size="md"
+        size="lg"
+        maxWidth="820px"
       >
-        <form onSubmit={createPaketManual} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <form onSubmit={createPaketManual} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div className="grid-2">
             <div>
               <label className="label" htmlFor="pk-nama">Nama Paket *</label>
@@ -1655,7 +1656,7 @@ export default function AdminSijakiPage() {
               <label className="label" htmlFor="pk-skpd">SKPD *</label>
               <input id="pk-skpd" className="input" required value={pkSkpd} onChange={(e) => setPkSkpd(e.target.value)} />
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "90px 1fr", gap: "8px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: "10px" }}>
               <div>
                 <label className="label" htmlFor="pk-thn">Tahun *</label>
                 <input id="pk-thn" type="number" className="input mono" required value={pkTahun} onChange={(e) => setPkTahun(Number(e.target.value))} />
@@ -1672,7 +1673,7 @@ export default function AdminSijakiPage() {
                 <option value="TAHUN_JAMAK">Tahun Jamak</option>
               </AppSelect>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
               <div>
                 <label className="label" htmlFor="pk-mulai">Tanggal Mulai *</label>
                 <input id="pk-mulai" type="date" className="input mono" required value={pkMulai} onChange={(e) => setPkMulai(e.target.value)} />
@@ -1746,6 +1747,7 @@ export default function AdminSijakiPage() {
             : undefined
         }
         size="lg"
+        maxWidth="860px"
       >
         {editPaket && (
           <form onSubmit={savePaketEdit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -1876,7 +1878,8 @@ export default function AdminSijakiPage() {
         onOpenChange={setShowAddSdm}
         title="Tambah Tenaga Konstruksi (SDM)"
         subtitle="SDM yang ditambahkan oleh Admin langsung berstatus Terverifikasi."
-        size="md"
+        size="lg"
+        maxWidth="720px"
       >
         <form
           onSubmit={async (e) => {
@@ -2396,7 +2399,8 @@ export default function AdminSijakiPage() {
         }}
         title={editKecId ? "Ubah Catatan Kecelakaan" : "Catat Kecelakaan Konstruksi"}
         subtitle="Rekam atau perbarui kejadian kecelakaan kerja pada paket konstruksi yang sedang berjalan."
-        size="md"
+        size="lg"
+        maxWidth="720px"
       >
         <form
           onSubmit={async (e) => {
