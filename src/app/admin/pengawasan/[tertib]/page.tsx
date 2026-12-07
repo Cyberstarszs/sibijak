@@ -899,10 +899,10 @@ export default function AdminPengawasanTertibPage() {
     <>
       <div className="tabs" role="tablist" aria-label="Tahapan Pengawasan">
         {[
-          { key: "perencanaan" as const, label: "1. Perencanaan" },
-          { key: "simak" as const, label: "2. Daftar Simak" },
-          { key: "rekomendasi" as const, label: "3. Rekomendasi" },
-          { key: "pelaporan" as const, label: "4. Pelaporan" },
+          { key: "perencanaan" as const, label: "1. Perencanaan Pengawasan" },
+          { key: "simak" as const, label: "2. Pelaksanaan Pengawasan" },
+          { key: "rekomendasi" as const, label: "3. Rekomendasi & Tindak Lanjut" },
+          { key: "pelaporan" as const, label: "4. Pelaporan Pengawasan" },
         ].map((st) => (
           <button
             key={st.key}
@@ -2031,8 +2031,8 @@ export default function AdminPengawasanTertibPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           {simakData && (
             <div className="grid-cards">
-              <StatCard label="Total" value={simakData.kartu.total} />
-              <StatCard label="Antrean" value={simakData.kartu.antrean_verifikasi} />
+              <StatCard label="Total Dokumen" value={simakData.kartu.total} />
+              <StatCard label="Antrean Verifikasi" value={simakData.kartu.antrean_verifikasi} />
               <StatCard label="Terverifikasi" value={simakData.kartu.terverifikasi} />
               <StatCard label="Ditolak" value={simakData.kartu.ditolak} />
             </div>

@@ -1022,17 +1022,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   const pengawasanChildren: NavChild[] = [
-    { tab: "perencanaan", label: "Perencanaan", Icon: CalendarRange },
-    { tab: "simak", label: "Daftar Simak", Icon: ClipboardList },
-    { tab: "rekomendasi", label: "Rekomendasi", Icon: ListChecks },
-    { tab: "pelaporan", label: "Pelaporan", Icon: FileCheck2 },
+    { tab: "perencanaan", label: "Perencanaan Pengawasan", Icon: CalendarRange },
+    { tab: "simak", label: "Pelaksanaan Pengawasan", Icon: ClipboardList },
+    { tab: "rekomendasi", label: "Rekomendasi & Tindak Lanjut", Icon: ListChecks },
+    { tab: "pelaporan", label: "Pelaporan Pengawasan", Icon: FileCheck2 },
   ];
 
   const navGroups: Array<{ title: string; items: NavItem[] }> = [
     {
       title: "Ringkasan",
       items: [
-        { href: "/admin", label: "Dasbor", Icon: LayoutDashboard },
+        { href: "/admin", label: "Beranda", Icon: LayoutDashboard },
       ],
     },
     {
@@ -1040,21 +1040,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       items: [
         {
           href: "/admin/pengawasan/usaha",
-          label: "Tertib Usaha",
+          label: "Tertib Usaha Jasa Konstruksi",
           Icon: BriefcaseBusiness,
           defaultTab: "perencanaan",
           children: pengawasanChildren,
         },
         {
           href: "/admin/pengawasan/penyelenggaraan",
-          label: "Tertib Penyelenggaraan",
+          label: "Tertib Penyelenggaraan Jasa Konstruksi",
           Icon: HardHat,
           defaultTab: "perencanaan",
           children: pengawasanChildren,
         },
         {
           href: "/admin/pengawasan/pemanfaatan",
-          label: "Tertib Pemanfaatan",
+          label: "Tertib Pemanfaatan Produk Konstruksi",
           Icon: Building2,
           defaultTab: "perencanaan",
           children: pengawasanChildren,
@@ -1066,25 +1066,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       items: [
         {
           href: "/admin/sijaki",
-          label: "Data Konstruksi",
+          label: "Data Konstruksi (SIPJAKI)",
           Icon: Database,
           defaultTab: "paket",
           children: [
             { tab: "paket", label: "Paket Pekerjaan", Icon: FolderKanban },
             { tab: "sdm", label: "SDM & Sertifikasi", Icon: Users },
             { tab: "objek", label: "Objek Pengawasan", Icon: MapPin },
-            { tab: "kecelakaan", label: "Kecelakaan Kerja", Icon: ShieldAlert },
+            { tab: "kecelakaan", label: "Kecelakaan Konstruksi", Icon: ShieldAlert },
           ],
         },
         {
           href: "/admin/pelatihan",
-          label: "Pelatihan TKK",
+          label: "Pembinaan & Pelatihan TKK",
           Icon: GraduationCap,
           defaultTab: "perencanaan",
           children: [
-            { tab: "perencanaan", label: "Perencanaan", Icon: Target },
-            { tab: "kegiatan", label: "Kegiatan & Peserta", Icon: Users },
-            { tab: "rekap", label: "Rekapitulasi", Icon: BarChart3 },
+            { tab: "perencanaan", label: "Perencanaan Target TKK", Icon: Target },
+            { tab: "kegiatan", label: "Kegiatan & Peserta Pelatihan", Icon: Users },
+            { tab: "rekap", label: "Rekapitulasi Capaian", Icon: BarChart3 },
           ],
         },
       ],
@@ -1094,26 +1094,26 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       items: [
         {
           href: "/admin/publikasi",
-          label: "Publikasi Web",
+          label: "Publikasi & Profil OPD",
           Icon: Newspaper,
           defaultTab: "opd",
           children: [
-            { tab: "opd", label: "Profil & Beranda", Icon: Landmark },
-            { tab: "halaman", label: "Halaman & SMAP", Icon: FileCheck2 },
-            { tab: "berita", label: "Berita Publik", Icon: Newspaper },
-            { tab: "peraturan", label: "Peraturan", Icon: Scale },
+            { tab: "opd", label: "Profil OPD & Beranda", Icon: Landmark },
+            { tab: "halaman", label: "Halaman Layanan & SMAP", Icon: FileCheck2 },
+            { tab: "berita", label: "Berita & Informasi", Icon: Newspaper },
+            { tab: "peraturan", label: "Peraturan Jasa Konstruksi", Icon: Scale },
           ],
         },
         {
           href: "/admin/administrasi",
-          label: "Administrasi",
+          label: "Administrasi & Pengaturan",
           Icon: SlidersHorizontal,
           defaultTab: "akun",
           children: [
-            { tab: "akun", label: "Verifikasi Rekanan", Icon: UserPlus },
+            { tab: "akun", label: "Verifikasi Akun Rekanan", Icon: UserPlus },
             { tab: "personalia", label: "Petugas Pengawas", Icon: UserCheck },
-            { tab: "master", label: "Tahun & Referensi", Icon: CalendarDays },
-            { tab: "keamanan", label: "Keamanan & Akun", Icon: KeyRound },
+            { tab: "master", label: "Tahun & Referensi Master", Icon: CalendarDays },
+            { tab: "keamanan", label: "Keamanan & Kredensial", Icon: KeyRound },
           ],
         },
       ],
