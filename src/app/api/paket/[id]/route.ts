@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
-import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { stripDangerousKeys } from "@/lib/validation";
 
@@ -34,6 +34,8 @@ export const GET = withParamApiHandler<{ id: string }>(
 );
 
 const patchSchema = z.object({
+  tahun: z.coerce.number().int().min(2000).max(2100).optional(),
+  nomor_kontrak: z.string().trim().min(1).optional(),
   nama: z.string().trim().min(2).optional(),
   nilai_kontrak: z.coerce.number().min(0).optional(),
   progres_fisik: z.coerce.number().min(0).max(100).optional(),
@@ -42,6 +44,12 @@ const patchSchema = z.object({
   keuangan_bulan: z.record(z.coerce.number().min(0).max(100)).optional(),
   status: z.string().optional(),
   skpd: z.string().optional(),
+  mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  selesai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  sumber_dana_id: z.string().uuid().optional().nullable(),
+  jenis_kontrak_id: z.string().uuid().optional().nullable(),
+  karakteristik: z.string().optional().nullable(),
+  penyedia: z.string().optional().nullable(),
   petugas_id: z.string().uuid().optional(),
 });
 
@@ -59,8 +67,17 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         pemohonId: session.pemohonId,
       },
       async (client) => {
-        const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
-          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        const cur = await client.query<{
+          id: string;
+          objek_id: string;
+          status_verifikasi: string;
+          mulai: string;
+          selesai: string;
+        }>(
+          `SELECT id, objek_id, status_verifikasi,
+                  to_char(mulai, 'YYYY-MM-DD') AS mulai,
+                  to_char(selesai, 'YYYY-MM-DD') AS selesai
+           FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
@@ -68,6 +85,11 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           throw new ForbiddenError(
             "INV-02: Paket yang sudah terverifikasi terkunci dan hanya dapat diubah oleh Admin Dinas"
           );
+        }
+        const finalMulai = body.mulai ?? cur.rows[0].mulai;
+        const finalSelesai = body.selesai ?? cur.rows[0].selesai;
+        if (finalMulai && finalSelesai && finalSelesai < finalMulai) {
+          throw new ValidationError("Tanggal selesai tidak boleh lebih awal dari tanggal mulai");
         }
 
         const nextStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";
@@ -81,6 +103,14 @@ export const PATCH = withParamApiHandler<{ id: string }>(
                keuangan_bulan = COALESCE($6::jsonb, keuangan_bulan),
                status = COALESCE($7, status),
                skpd = COALESCE($8, skpd),
+               tahun = COALESCE($14, tahun),
+               nomor_kontrak = COALESCE($15, nomor_kontrak),
+               mulai = COALESCE($16::date, mulai),
+               selesai = COALESCE($17::date, selesai),
+               sumber_dana_id = CASE WHEN $18::boolean THEN $19::uuid ELSE sumber_dana_id END,
+               jenis_kontrak_id = CASE WHEN $20::boolean THEN $21::uuid ELSE jenis_kontrak_id END,
+               karakteristik = CASE WHEN $22::boolean THEN $23 ELSE karakteristik END,
+               penyedia = CASE WHEN $24::boolean THEN $25 ELSE penyedia END,
                status_verifikasi = $9,
                alasan_tolak = NULL,
                diverifikasi_oleh_petugas_id = CASE WHEN $10 THEN COALESCE($11, diverifikasi_oleh_petugas_id) ELSE diverifikasi_oleh_petugas_id END,
@@ -103,6 +133,18 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             petugasId,
             session.userId,
             params.id,
+            body.tahun ?? null,
+            body.nomor_kontrak ?? null,
+            body.mulai ?? null,
+            body.selesai ?? null,
+            body.sumber_dana_id !== undefined,
+            body.sumber_dana_id ?? null,
+            body.jenis_kontrak_id !== undefined,
+            body.jenis_kontrak_id ?? null,
+            body.karakteristik !== undefined,
+            body.karakteristik ?? null,
+            body.penyedia !== undefined,
+            body.penyedia ?? null,
           ]
         );
 

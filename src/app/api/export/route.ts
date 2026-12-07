@@ -38,6 +38,75 @@ const TABLE_QUERIES: Record<
       "SELECT tahun, nama, metode, lokasi, tanggal_mulai, tanggal_selesai FROM pelatihan WHERE deleted_at IS NULL AND tahun = $1 ORDER BY tahun DESC LIMIT 5000",
     mapRow: (r) => [r.tahun, r.nama, r.metode, r.lokasi, String(r.tanggal_mulai), String(r.tanggal_selesai)],
   },
+  sdm: {
+    sheet: "Data SDM Konstruksi",
+    headers: ["Nama", "Jenis Kelamin", "Jabatan Kerja", "Pendidikan", "Status Verifikasi"],
+    sql: "SELECT nama, jenis_kelamin, jabatan_kerja, pendidikan, status_verifikasi FROM sdm_konstruksi WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000",
+    mapRow: (r) => [r.nama, r.jenis_kelamin ?? "-", r.jabatan_kerja ?? "-", r.pendidikan ?? "-", r.status_verifikasi],
+  },
+  perencanaan_pelatihan: {
+    sheet: "Perencanaan Pelatihan",
+    headers: ["Tahun", "Judul", "Target Kegiatan", "Target Peserta", "Status Verifikasi"],
+    sql: "SELECT tahun, judul, target_kegiatan, target_peserta, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL ORDER BY tahun DESC LIMIT 5000",
+    filterTahunSql:
+      "SELECT tahun, judul, target_kegiatan, target_peserta, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL AND tahun = $1 ORDER BY tahun DESC LIMIT 5000",
+    mapRow: (r) => [r.tahun, r.judul, r.target_kegiatan, r.target_peserta, r.status_verifikasi],
+  },
+  rekap_pelatihan: {
+    sheet: "Rekap Pelatihan",
+    headers: ["Tahun", "Metode", "Kategori Peserta", "Jumlah Kegiatan", "Jumlah Peserta", "Laki-laki", "Perempuan"],
+    sql: `SELECT p.tahun, p.metode, p.kategori_peserta,
+                 COUNT(DISTINCT p.id)::int AS jumlah_kegiatan,
+                 COUNT(pp.id)::int AS jumlah_peserta,
+                 COUNT(pp.id) FILTER (WHERE pp.jenis_kelamin = 'L')::int AS laki_laki,
+                 COUNT(pp.id) FILTER (WHERE pp.jenis_kelamin = 'P')::int AS perempuan
+          FROM pelatihan p
+          LEFT JOIN pelatihan_peserta pp ON pp.pelatihan_id = p.id AND pp.deleted_at IS NULL
+          WHERE p.deleted_at IS NULL
+          GROUP BY p.tahun, p.metode, p.kategori_peserta
+          ORDER BY p.tahun DESC, p.metode`,
+    filterTahunSql: `SELECT p.tahun, p.metode, p.kategori_peserta,
+                 COUNT(DISTINCT p.id)::int AS jumlah_kegiatan,
+                 COUNT(pp.id)::int AS jumlah_peserta,
+                 COUNT(pp.id) FILTER (WHERE pp.jenis_kelamin = 'L')::int AS laki_laki,
+                 COUNT(pp.id) FILTER (WHERE pp.jenis_kelamin = 'P')::int AS perempuan
+          FROM pelatihan p
+          LEFT JOIN pelatihan_peserta pp ON pp.pelatihan_id = p.id AND pp.deleted_at IS NULL
+          WHERE p.deleted_at IS NULL AND p.tahun = $1
+          GROUP BY p.tahun, p.metode, p.kategori_peserta
+          ORDER BY p.tahun DESC, p.metode`,
+    mapRow: (r) => [r.tahun, r.metode, r.kategori_peserta, r.jumlah_kegiatan, r.jumlah_peserta, r.laki_laki, r.perempuan],
+  },
+  simak: {
+    sheet: "Daftar Simak",
+    headers: ["Kode Simak", "Objek", "Jenis Pengawasan", "Sasaran", "Tenggat", "Status Permintaan", "Status Isian", "Skor Total"],
+    sql: `SELECT sd.kode AS kode_simak, o.nama AS objek_nama, ps.jenis_pengawasan, ps.sasaran_peran,
+                 ps.tenggat, ps.status AS status_permintaan, si.status_verifikasi, si.skor_total
+          FROM permintaan_simak ps
+          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
+          JOIN objek o ON o.id = ps.objek_id
+          LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
+          WHERE ps.deleted_at IS NULL
+          ORDER BY ps.created_at DESC LIMIT 5000`,
+    mapRow: (r) => [r.kode_simak, r.objek_nama, r.jenis_pengawasan, r.sasaran_peran, String(r.tenggat).slice(0, 10), r.status_permintaan, r.status_verifikasi ?? "-", r.skor_total ?? "-"],
+  },
+  rekomendasi: {
+    sheet: "Rekomendasi Pengawasan",
+    headers: ["Jenis Tertib", "Objek", "Uraian", "Tindakan", "Tenggat", "Status"],
+    sql: `SELECT r.jenis_tertib, o.nama AS objek_nama, r.uraian, r.tindakan, r.tenggat, r.status
+          FROM rekomendasi r
+          JOIN objek o ON o.id = r.objek_id
+          WHERE r.deleted_at IS NULL
+          ORDER BY r.created_at DESC LIMIT 5000`,
+    mapRow: (r) => [r.jenis_tertib, r.objek_nama, r.uraian, r.tindakan, String(r.tenggat).slice(0, 10), r.status],
+  },
+  akun: {
+    sheet: "Akun Rekanan",
+    headers: ["Nama", "Jenis Pemohon", "Sub Jenis", "NIB", "Email", "Status Registrasi", "Status Verifikasi"],
+    sql: `SELECT nama, jenis_pemohon, sub_jenis, nib, email, status_registrasi, status_verifikasi
+          FROM pemohon WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000`,
+    mapRow: (r) => [r.nama, r.jenis_pemohon, r.sub_jenis ?? "-", r.nib ?? "-", r.email ?? "-", r.status_registrasi, r.status_verifikasi],
+  },
 };
 
 export const GET = withApiHandler(async (req) => {

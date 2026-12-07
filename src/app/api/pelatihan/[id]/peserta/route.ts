@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
+import { blindIndex, encryptSensitive } from "@/lib/crypto";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { normalizeDigitsId, validateNikDigits } from "@/lib/registration-validation";
@@ -46,6 +47,16 @@ const patchPesertaSchema = z.object({
   peserta_id: uuidSchema,
   nama: z.string().trim().min(2).optional(),
   jenis_kelamin: z.enum(["L", "P"]).optional(),
+  nik: z
+    .string()
+    .trim()
+    .transform((v) => normalizeDigitsId(v))
+    .superRefine((val, ctx) => {
+      if (!val) return;
+      const err = validateNikDigits(val);
+      if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+    })
+    .optional(),
   petugas_id: z.string().uuid().optional(),
 });
 
@@ -66,13 +77,17 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         if (lap.rows[0]?.status_verifikasi === "TERVERIFIKASI") {
           throw new ConflictError("Peserta pada laporan TERVERIFIKASI tidak dapat diubah");
         }
+        const nikEnc = body.nik ? encryptSensitive(body.nik) : null;
+        const nikHash = body.nik ? blindIndex(body.nik) : null;
         const upd = await client.query(
           `UPDATE pelatihan_peserta
            SET nama = COALESCE($1, nama),
-               jenis_kelamin = COALESCE($2, jenis_kelamin)
-           WHERE id = $3 AND pelatihan_id = $4 AND deleted_at IS NULL
+               jenis_kelamin = COALESCE($2, jenis_kelamin),
+               nik_encrypted = COALESCE($3, nik_encrypted),
+               nik_hash = COALESCE($4, nik_hash)
+           WHERE id = $5 AND pelatihan_id = $6 AND deleted_at IS NULL
            RETURNING id`,
-          [body.nama ?? null, body.jenis_kelamin ?? null, body.peserta_id, pelatihanId]
+          [body.nama ?? null, body.jenis_kelamin ?? null, nikEnc, nikHash, body.peserta_id, pelatihanId]
         );
         if (upd.rowCount === 0) throw new NotFoundError("Peserta pelatihan tidak ditemukan");
         await writeAuditLog(client, {

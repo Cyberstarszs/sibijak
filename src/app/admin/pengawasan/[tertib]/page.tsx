@@ -230,6 +230,48 @@ export default function AdminPengawasanTertibPage() {
   const [renTahunFilter, setRenTahunFilter] = useState("");
   const [lapTahunFilter, setLapTahunFilter] = useState("");
   const [showCreateLapModal, setShowCreateLapModal] = useState(false);
+  const [lapJenis, setLapJenis] = useState<"RUTIN" | "INSIDENTAL" | "TAHUNAN">("RUTIN");
+  const [editLapTarget, setEditLapTarget] = useState<{
+    id: string;
+    judul: string;
+    jenis: "RUTIN" | "INSIDENTAL" | "TAHUNAN";
+    catatan: string;
+    file: { id: string; nama_asli: string } | null;
+  } | null>(null);
+  const [selectedLapIds, setSelectedLapIds] = useState<string[]>([]);
+  const [editPenugasanTarget, setEditPenugasanTarget] = useState<{
+    id: string;
+    no_sk: string;
+    tanggal_sk: string;
+  } | null>(null);
+  const [editSimakTarget, setEditSimakTarget] = useState<{
+    id: string;
+    objek_nama: string;
+    tenggat: string;
+    sasaran_peran: "PENYEDIA" | "PENGGUNA" | "MASYARAKAT";
+    jenis_pengawasan: "RUTIN" | "INSIDENTAL";
+  } | null>(null);
+  const [simakHistoryTarget, setSimakHistoryTarget] = useState<{
+    kode: string;
+    objek_nama: string;
+    versions: Array<{
+      id: string;
+      versi: number;
+      status_verifikasi: string;
+      tanggal_pengawasan: string | null;
+      skor_total: string | number | null;
+      kesimpulan: string | null;
+      alasan_tolak: string | null;
+    }>;
+  } | null>(null);
+  const [editRekTarget, setEditRekTarget] = useState<{
+    id: string;
+    objek_nama: string;
+    uraian: string;
+    tindakan: string;
+    tenggat: string;
+  } | null>(null);
+  const [rekTahunFilter, setRekTahunFilter] = useState("");
   const [lapData, setLapData] = useState<{
     kartu: { semua: number; rutin: number; tahunan: number; uji_petik: number };
     items: Array<{ id: string; jenis: string; jenis_tertib: string | null; tahun: number; periode: string | null; judul: string; status: string; alasan_tolak?: string | null; file_id?: string | null; dihasilkan_otomatis: boolean }>;
@@ -296,6 +338,7 @@ export default function AdminPengawasanTertibPage() {
   const loadRekomendasi = useCallback(async () => {
     const qs = new URLSearchParams({ jenis_tertib: cfg.enumVal });
     if (rekStatusFilter) qs.set("status", rekStatusFilter);
+    if (rekTahunFilter) qs.set("tahun", rekTahunFilter);
     const [res, verRes] = await Promise.all([
       apiFetch<NonNullable<typeof rekData>>(`/api/rekomendasi?${qs.toString()}`),
       apiFetch<{
@@ -316,7 +359,7 @@ export default function AdminPengawasanTertibPage() {
     if (opts[0] && !rekSimakIsianId) {
       setRekSimakIsianId(opts[0].isian_id);
     }
-  }, [cfg.enumVal, rekSimakIsianId, rekStatusFilter]);
+  }, [cfg.enumVal, rekSimakIsianId, rekStatusFilter, rekTahunFilter]);
 
   const loadSimak = useCallback(async () => {
     const qs = new URLSearchParams({
@@ -365,7 +408,7 @@ export default function AdminPengawasanTertibPage() {
 
       const [ren, obj, pet, defs, lap, master] = await Promise.all([
         apiFetch<{ items: typeof rencanaList }>(`/api/rencana?${renQs.toString()}`),
-        apiFetch<{ items: typeof objekVerified }>("/api/objek?page=1&pageSize=100"),
+        apiFetch<{ items: typeof objekVerified }>("/api/objek?page=1&pageSize=200"),
         apiFetch<{ items: typeof petugasList }>("/api/admin/personalia"),
         apiFetch<{ items: typeof simakDefs }>(`/api/simak/definisi?jenis_tertib=${cfg.enumVal}`),
         apiFetch<typeof lapData>(`/api/laporan-pengawasan?${lapQs.toString()}`),
@@ -529,14 +572,37 @@ export default function AdminPengawasanTertibPage() {
     }
   }
 
-  async function sahkanRencana(id: string, status: "AKTIF_DISAHKAN" | "SELESAI" = "AKTIF_DISAHKAN") {
+  async function sahkanRencana(id: string, status: "AKTIF_DISAHKAN" | "SELESAI" | "DRAFT" = "AKTIF_DISAHKAN") {
+    const msg =
+      status === "AKTIF_DISAHKAN"
+        ? "Sahkan rencana pengawasan ini menjadi AKTIF_DISAHKAN?"
+        : status === "SELESAI"
+          ? "Tandai rencana pengawasan ini sebagai SELESAI?"
+          : "Batalkan pengesahan dan kembalikan rencana ke status DRAFT?";
+    const ok = await swalConfirm(msg, {
+      title:
+        status === "AKTIF_DISAHKAN"
+          ? "Sahkan Rencana"
+          : status === "SELESAI"
+            ? "Selesaikan Rencana"
+            : "Batal Pengesahan",
+      confirmText: status === "DRAFT" ? "Ya, Batalkan" : "Ya, Lanjutkan",
+      danger: status === "DRAFT",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/rencana/${id}/sahkan`, {
         method: "POST",
         body: { status },
       });
       await loadAll();
-      await swalSuccess(status === "SELESAI" ? "Rencana ditandai selesai." : "Rencana disahkan.");
+      await swalSuccess(
+        status === "SELESAI"
+          ? "Rencana ditandai selesai."
+          : status === "DRAFT"
+            ? "Pengesahan rencana dibatalkan."
+            : "Rencana disahkan."
+      );
     } catch (e) {
       await swalError((e as Error).message);
     }
@@ -650,6 +716,14 @@ export default function AdminPengawasanTertibPage() {
   async function submitVerifySimak(e: React.FormEvent) {
     e.preventDefault();
     if (!verifyTarget) return;
+    if (verifyDecision === "BATAL_VERIFIKASI") {
+      const ok = await swalConfirm(`Batalkan verifikasi simak ${verifyTarget.kode}?`, {
+        title: "Batal Verifikasi",
+        confirmText: "Ya, Batalkan",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     const kodeSimak = verifyTarget.kode;
     try {
       const def = simakDefs.find((d) => d.kode === verifyTarget.kode);
@@ -696,7 +770,7 @@ export default function AdminPengawasanTertibPage() {
       await apiFetch("/api/laporan-pengawasan", {
         method: "POST",
         body: {
-          jenis: "RUTIN",
+          jenis: lapJenis,
           jenis_tertib: cfg.enumVal,
           tahun: lapTahun,
           periode: lapPeriode,
@@ -705,6 +779,7 @@ export default function AdminPengawasanTertibPage() {
           ...(lapFile ? { file_id: lapFile.id } : {}),
         },
       });
+      setLapJenis("RUTIN");
       setLapJudul("");
       setLapCatatan("");
       setLapFile(null);
@@ -944,6 +1019,24 @@ export default function AdminPengawasanTertibPage() {
                           Sahkan Rencana
                         </button>
                       )}
+                      {activePlan.status === "AKTIF_DISAHKAN" && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => sahkanRencana(activePlan.id, "SELESAI")}
+                          >
+                            Tandai Selesai
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => sahkanRencana(activePlan.id, "DRAFT")}
+                          >
+                            Batal Pengesahan
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -1141,8 +1234,27 @@ export default function AdminPengawasanTertibPage() {
                                         <div className="table-actions">
                                           <button
                                             type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() =>
+                                              setEditPenugasanTarget({
+                                                id: pg.id,
+                                                no_sk: pg.no_sk,
+                                                tanggal_sk: String(pg.tanggal_sk).slice(0, 10),
+                                              })
+                                            }
+                                          >
+                                            Ubah SK
+                                          </button>
+                                          <button
+                                            type="button"
                                             className="btn btn-danger btn-sm"
                                             onClick={async () => {
+                                              const ok = await swalConfirm("Lepas personil ini dari rencana?", {
+                                                title: "Lepas Personil",
+                                                confirmText: "Ya, Lepas",
+                                                danger: true,
+                                              });
+                                              if (!ok) return;
                                               try {
                                                 await apiFetch(`/api/rencana/${selectedRencanaId}/penugasan?penugasan_id=${pg.id}`, {
                                                   method: "DELETE",
@@ -1330,6 +1442,12 @@ export default function AdminPengawasanTertibPage() {
                                             type="button"
                                             className="btn btn-danger btn-sm"
                                             onClick={async () => {
+                                              const ok = await swalConfirm(`Hapus objek "${o.nama}" dari rencana ini?`, {
+                                                title: "Hapus Pemetaan Objek",
+                                                confirmText: "Ya, Hapus",
+                                                danger: true,
+                                              });
+                                              if (!ok) return;
                                               try {
                                                 await apiFetch(`/api/rencana/${selectedRencanaId}/objek?rencana_objek_id=${o.id}`, {
                                                   method: "DELETE",
@@ -1914,6 +2032,8 @@ export default function AdminPengawasanTertibPage() {
                 <RotateCcw size={13} strokeWidth={1.75} />
                 <span>Atur Ulang</span>
               </button>
+              <a href="/api/export?table=simak&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+              <a href="/api/export?table=simak&format=csv" className="btn btn-secondary btn-sm">CSV</a>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -2018,6 +2138,98 @@ export default function AdminPengawasanTertibPage() {
                             Periksa
                           </button>
                         )}
+                        {r.isian_id && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={async () => {
+                              try {
+                                const det = await apiFetch<{
+                                  items: Array<{
+                                    id: string;
+                                    versi: number;
+                                    status_verifikasi: string;
+                                    tanggal_pengawasan: string | null;
+                                    skor_total: string | number | null;
+                                    kesimpulan: string | null;
+                                    alasan_tolak: string | null;
+                                  }>;
+                                }>(`/api/simak/isian?permintaan_id=${r.id}`);
+                                setSimakHistoryTarget({
+                                  kode: r.kode_simak,
+                                  objek_nama: r.objek_nama,
+                                  versions: det.items,
+                                });
+                              } catch (err) {
+                                await swalError((err as Error).message);
+                              }
+                            }}
+                          >
+                            Riwayat
+                          </button>
+                        )}
+                        {r.isian_id && r.status_verifikasi === "TERVERIFIKASI" && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={async () => {
+                              const ok = await swalConfirm(`Batalkan verifikasi simak ${r.kode_simak} (${r.objek_nama})?`, {
+                                title: "Batal Verifikasi",
+                                confirmText: "Ya, Batalkan",
+                                danger: true,
+                              });
+                              if (!ok) return;
+                              try {
+                                await apiFetch(`/api/simak/isian/${r.isian_id}/verify`, {
+                                  method: "POST",
+                                  body: { keputusan: "BATAL_VERIFIKASI" },
+                                });
+                                await loadAll();
+                                await swalSuccess("Verifikasi simak dibatalkan.");
+                              } catch (err) {
+                                await swalError((err as Error).message);
+                              }
+                            }}
+                          >
+                            Batal Verifikasi
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            setEditSimakTarget({
+                              id: r.id,
+                              objek_nama: r.objek_nama,
+                              tenggat: r.tenggat.slice(0, 10),
+                              sasaran_peran: (r.sasaran_peran as "PENYEDIA" | "PENGGUNA" | "MASYARAKAT") || "PENYEDIA",
+                              jenis_pengawasan: (r.jenis_pengawasan as "RUTIN" | "INSIDENTAL") || "RUTIN",
+                            })
+                          }
+                        >
+                          Ubah
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={async () => {
+                            const ok = await swalConfirm(`Hapus permintaan simak ${r.kode_simak} untuk "${r.objek_nama}"?`, {
+                              title: "Hapus Permintaan Simak",
+                              confirmText: "Ya, Hapus",
+                              danger: true,
+                            });
+                            if (!ok) return;
+                            try {
+                              await apiFetch(`/api/simak/permintaan/${r.id}`, { method: "DELETE" });
+                              await loadAll();
+                              await swalSuccess("Permintaan simak dihapus.");
+                            } catch (err) {
+                              await swalError((err as Error).message);
+                            }
+                          }}
+                        >
+                          Hapus
+                        </button>
                         </div>
                       </td>
                     </tr>
@@ -2482,18 +2694,31 @@ export default function AdminPengawasanTertibPage() {
                   <option value="LEWAT_TENGGAT">Lewat Tenggat</option>
                   <option value="SELESAI">Selesai</option>
                 </AppSelect>
+                <input
+                  type="number"
+                  className="input input-compact mono"
+                  style={{ width: "110px" }}
+                  placeholder="Tahun"
+                  aria-label="Filter tahun rekomendasi"
+                  value={rekTahunFilter}
+                  onChange={(e) => setRekTahunFilter(e.target.value)}
+                />
                 <span className="mono" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
                   {rekData?.items.length ?? 0} rekomendasi
                 </span>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setShowCreateRekModal(true)}
-              >
-                <Plus size={15} strokeWidth={1.75} />
-                <span>Terbitkan Rekomendasi</span>
-              </button>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <a href="/api/export?table=rekomendasi&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+                <a href="/api/export?table=rekomendasi&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setShowCreateRekModal(true)}
+                >
+                  <Plus size={15} strokeWidth={1.75} />
+                  <span>Terbitkan Rekomendasi</span>
+                </button>
+              </div>
             </div>
 
             <div className="table-wrap">
@@ -2556,11 +2781,33 @@ export default function AdminPengawasanTertibPage() {
                               >
                                 Bukti ({r.tindak_lanjut.length})
                               </button>
+                              {r.status !== "SELESAI" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() =>
+                                    setEditRekTarget({
+                                      id: r.id,
+                                      objek_nama: r.objek_nama,
+                                      uraian: r.uraian,
+                                      tindakan: r.tindakan,
+                                      tenggat: r.tenggat.slice(0, 10),
+                                    })
+                                  }
+                                >
+                                  Ubah
+                                </button>
+                              )}
                               {r.status === "DRAFT" && (
                                 <button
                                   type="button"
                                   className="btn btn-primary btn-sm"
                                   onClick={async () => {
+                                    const ok = await swalConfirm(`Sampaikan rekomendasi untuk "${r.objek_nama}" ke pihak diawasi?`, {
+                                      title: "Sampaikan Rekomendasi",
+                                      confirmText: "Ya, Sampaikan",
+                                    });
+                                    if (!ok) return;
                                     try {
                                       await apiFetch(`/api/rekomendasi/${r.id}`, {
                                         method: "PATCH",
@@ -2581,6 +2828,11 @@ export default function AdminPengawasanTertibPage() {
                                   type="button"
                                   className="btn btn-primary btn-sm"
                                   onClick={async () => {
+                                    const ok = await swalConfirm(`Tandai rekomendasi untuk "${r.objek_nama}" sebagai SELESAI?`, {
+                                      title: "Selesaikan Rekomendasi",
+                                      confirmText: "Ya, Selesaikan",
+                                    });
+                                    if (!ok) return;
                                     try {
                                       await apiFetch(`/api/rekomendasi/${r.id}`, {
                                         method: "PATCH",
@@ -2976,7 +3228,53 @@ export default function AdminPengawasanTertibPage() {
                                         </button>
                                       </>
                                     ) : (
-                                      <span style={{ fontSize: "12px", color: "var(--ink-muted)" }}>Sudah diproses</span>
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="btn btn-secondary btn-sm"
+                                          onClick={async () => {
+                                            const ok = await swalConfirm(`Batalkan verifikasi bukti v${tl.versi}?`, {
+                                              title: "Batal Verifikasi Bukti",
+                                              confirmText: "Ya, Batalkan",
+                                              danger: true,
+                                            });
+                                            if (!ok) return;
+                                            try {
+                                              await apiFetch(`/api/rekomendasi/tindak-lanjut/${tl.id}/verify`, {
+                                                method: "POST",
+                                                body: { keputusan: "BATAL_VERIFIKASI" },
+                                              });
+                                              await loadRekomendasi();
+                                              await swalSuccess("Verifikasi bukti dibatalkan.");
+                                            } catch (err) {
+                                              await swalError((err as Error).message);
+                                            }
+                                          }}
+                                        >
+                                          Batal Verifikasi
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="btn btn-danger btn-sm"
+                                          onClick={async () => {
+                                            const ok = await swalConfirm(`Hapus bukti tindak lanjut v${tl.versi}?`, {
+                                              title: "Hapus Bukti",
+                                              confirmText: "Ya, Hapus",
+                                              danger: true,
+                                            });
+                                            if (!ok) return;
+                                            try {
+                                              await apiFetch(`/api/rekomendasi/tindak-lanjut/${tl.id}`, { method: "DELETE" });
+                                              await loadRekomendasi();
+                                              await swalSuccess("Bukti tindak lanjut dihapus.");
+                                            } catch (err) {
+                                              await swalError((err as Error).message);
+                                            }
+                                          }}
+                                        >
+                                          Hapus
+                                        </button>
+                                      </>
                                     )}
                                   </div>
                                 </td>
@@ -3034,6 +3332,31 @@ export default function AdminPengawasanTertibPage() {
               </AppSelect>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {selectedLapIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedLapIds.length} laporan pengawasan terpilih?`, {
+                      title: "Hapus Laporan Terpilih",
+                      confirmText: "Ya, Hapus",
+                      danger: true,
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedLapIds.map((id) => apiFetch(`/api/laporan-pengawasan/${id}`, { method: "DELETE" })));
+                      const count = selectedLapIds.length;
+                      setSelectedLapIds([]);
+                      await loadAll();
+                      await swalSuccess(`${count} laporan dihapus.`);
+                    } catch (e) {
+                      await swalError((e as Error).message);
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedLapIds.length})
+                </button>
+              )}
               <button type="button" className="btn btn-secondary btn-sm" onClick={generateTahunan}>
                 Buat Tahunan ({activeLapTahun})
               </button>
@@ -3057,6 +3380,14 @@ export default function AdminPengawasanTertibPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua laporan"
+                        checked={lapItems.length > 0 && lapItems.every((l) => selectedLapIds.includes(l.id))}
+                        onChange={(e) => setSelectedLapIds(e.target.checked ? lapItems.map((l) => l.id) : [])}
+                      />
+                    </th>
                     <th>Jenis</th>
                     <th>Periode</th>
                     <th>Judul</th>
@@ -3067,6 +3398,18 @@ export default function AdminPengawasanTertibPage() {
                 <tbody>
                   {lapItems.map((l) => (
                     <tr key={l.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${l.judul}`}
+                          checked={selectedLapIds.includes(l.id)}
+                          onChange={(e) =>
+                            setSelectedLapIds((prev) =>
+                              e.target.checked ? [...prev, l.id] : prev.filter((x) => x !== l.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td className="mono">{l.jenis}</td>
                       <td className="mono">{l.tahun} / {l.periode ?? "-"}</td>
                       <td>
@@ -3093,12 +3436,32 @@ export default function AdminPengawasanTertibPage() {
                           >
                             Hapus
                           </button>
-                          {l.status === "DRAFT" && (
+                          {l.status !== "TERVERIFIKASI" && (
                             <>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() =>
+                                  setEditLapTarget({
+                                    id: l.id,
+                                    judul: l.judul,
+                                    jenis: (l.jenis as "RUTIN" | "INSIDENTAL" | "TAHUNAN") || "RUTIN",
+                                    catatan: "",
+                                    file: l.file_id ? { id: l.file_id, nama_asli: "Berkas Terlampir" } : null,
+                                  })
+                                }
+                              >
+                                Ubah
+                              </button>
                               <button
                                 type="button"
                                 className="btn btn-primary btn-sm"
                                 onClick={async () => {
+                                  const ok = await swalConfirm(`Verifikasi laporan "${l.judul}" menjadi TERVERIFIKASI?`, {
+                                    title: "Verifikasi Laporan",
+                                    confirmText: "Ya, Verifikasi",
+                                  });
+                                  if (!ok) return;
                                   try {
                                     await apiFetch(`/api/laporan-pengawasan/${l.id}/verify`, {
                                       method: "POST",
@@ -3160,6 +3523,14 @@ export default function AdminPengawasanTertibPage() {
             maxWidth="620px"
           >
             <form onSubmit={createLap} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div>
+                <label className="label" htmlFor="lp-jns">Jenis Laporan *</label>
+                <AppSelect id="lp-jns" value={lapJenis} onChange={(e) => setLapJenis(e.target.value as "RUTIN" | "INSIDENTAL" | "TAHUNAN")}>
+                  <option value="RUTIN">Rutin</option>
+                  <option value="INSIDENTAL">Insidental / Uji Petik</option>
+                  <option value="TAHUNAN">Tahunan</option>
+                </AppSelect>
+              </div>
               <div className="grid-2">
                 <div>
                   <label className="label" htmlFor="lp-thn">Tahun *</label>
@@ -3257,6 +3628,264 @@ export default function AdminPengawasanTertibPage() {
         </div>
         );
       })()}
+
+      {/* Modal Ubah SK Penugasan */}
+      <HeroModal
+        isOpen={Boolean(editPenugasanTarget)}
+        onOpenChange={(open) => { if (!open) setEditPenugasanTarget(null); }}
+        title="Ubah Penugasan Personil"
+        size="sm"
+        maxWidth="440px"
+      >
+        {editPenugasanTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/rencana/${selectedRencanaId}/penugasan`, {
+                  method: "PATCH",
+                  body: {
+                    penugasan_id: editPenugasanTarget.id,
+                    no_sk: editPenugasanTarget.no_sk,
+                    tanggal_sk: editPenugasanTarget.tanggal_sk,
+                  },
+                });
+                setEditPenugasanTarget(null);
+                await loadAll();
+                await swalSuccess("Penugasan diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Nomor SK *</label>
+              <input className="input mono" required value={editPenugasanTarget.no_sk} onChange={(e) => setEditPenugasanTarget({ ...editPenugasanTarget, no_sk: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Tanggal SK *</label>
+              <input type="date" className="input mono" required value={editPenugasanTarget.tanggal_sk} onChange={(e) => setEditPenugasanTarget({ ...editPenugasanTarget, tanggal_sk: e.target.value })} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditPenugasanTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm">Simpan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
+
+      {/* Modal Ubah Permintaan Simak */}
+      <HeroModal
+        isOpen={Boolean(editSimakTarget)}
+        onOpenChange={(open) => { if (!open) setEditSimakTarget(null); }}
+        title="Ubah Permintaan Simak"
+        subtitle={editSimakTarget?.objek_nama}
+        size="sm"
+        maxWidth="460px"
+      >
+        {editSimakTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/simak/permintaan/${editSimakTarget.id}`, {
+                  method: "PATCH",
+                  body: {
+                    tenggat: editSimakTarget.tenggat,
+                    sasaran_peran: editSimakTarget.sasaran_peran,
+                    jenis_pengawasan: editSimakTarget.jenis_pengawasan,
+                  },
+                });
+                setEditSimakTarget(null);
+                await loadAll();
+                await swalSuccess("Permintaan simak diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Tenggat *</label>
+              <input type="date" className="input mono" required value={editSimakTarget.tenggat} onChange={(e) => setEditSimakTarget({ ...editSimakTarget, tenggat: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Sasaran *</label>
+              <AppSelect value={editSimakTarget.sasaran_peran} onChange={(e) => setEditSimakTarget({ ...editSimakTarget, sasaran_peran: e.target.value as "PENYEDIA" | "PENGGUNA" | "MASYARAKAT" })}>
+                <option value="PENYEDIA">Penyedia Jasa</option>
+                <option value="PENGGUNA">Pengguna Jasa</option>
+                <option value="MASYARAKAT">Masyarakat</option>
+              </AppSelect>
+            </div>
+            <div>
+              <label className="label">Jenis Pengawasan *</label>
+              <AppSelect value={editSimakTarget.jenis_pengawasan} onChange={(e) => setEditSimakTarget({ ...editSimakTarget, jenis_pengawasan: e.target.value as "RUTIN" | "INSIDENTAL" })}>
+                <option value="RUTIN">Rutin</option>
+                <option value="INSIDENTAL">Insidental</option>
+              </AppSelect>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditSimakTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm">Simpan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
+
+      {/* Modal Riwayat Versi Simak */}
+      <HeroModal
+        isOpen={Boolean(simakHistoryTarget)}
+        onOpenChange={(open) => { if (!open) setSimakHistoryTarget(null); }}
+        title={`Riwayat Isian ${simakHistoryTarget?.kode ?? ""}`}
+        subtitle={simakHistoryTarget?.objek_nama}
+        size="lg"
+        maxWidth="640px"
+      >
+        {simakHistoryTarget && (
+          <div className="table-wrap">
+            {simakHistoryTarget.versions.length === 0 ? (
+              <EmptyState text="Belum ada riwayat isian." />
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Versi</th>
+                    <th>Tanggal</th>
+                    <th>Skor</th>
+                    <th>Status</th>
+                    <th>Kesimpulan / Alasan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {simakHistoryTarget.versions.map((v) => (
+                    <tr key={v.id}>
+                      <td className="mono">v{v.versi}</td>
+                      <td className="mono">{v.tanggal_pengawasan ? String(v.tanggal_pengawasan).slice(0, 10) : "-"}</td>
+                      <td className="mono">{v.skor_total ?? "-"}</td>
+                      <td><StatusBadge status={v.status_verifikasi} /></td>
+                      <td>{v.alasan_tolak || v.kesimpulan || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </HeroModal>
+
+      {/* Modal Ubah Rekomendasi */}
+      <HeroModal
+        isOpen={Boolean(editRekTarget)}
+        onOpenChange={(open) => { if (!open) setEditRekTarget(null); }}
+        title="Ubah Rekomendasi"
+        subtitle={editRekTarget?.objek_nama}
+        size="md"
+        maxWidth="540px"
+      >
+        {editRekTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/rekomendasi/${editRekTarget.id}`, {
+                  method: "PATCH",
+                  body: {
+                    aksi: "EDIT",
+                    uraian: editRekTarget.uraian,
+                    tindakan: editRekTarget.tindakan,
+                    tenggat: editRekTarget.tenggat,
+                  },
+                });
+                setEditRekTarget(null);
+                await loadRekomendasi();
+                await swalSuccess("Rekomendasi diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Uraian Temuan *</label>
+              <textarea className="textarea" rows={3} required value={editRekTarget.uraian} onChange={(e) => setEditRekTarget({ ...editRekTarget, uraian: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Tindakan Perbaikan *</label>
+              <textarea className="textarea" rows={3} required value={editRekTarget.tindakan} onChange={(e) => setEditRekTarget({ ...editRekTarget, tindakan: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Tenggat *</label>
+              <input type="date" className="input mono" required value={editRekTarget.tenggat} onChange={(e) => setEditRekTarget({ ...editRekTarget, tenggat: e.target.value })} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditRekTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm">Simpan Perubahan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
+
+      {/* Modal Ubah Laporan Pengawasan */}
+      <HeroModal
+        isOpen={Boolean(editLapTarget)}
+        onOpenChange={(open) => { if (!open) setEditLapTarget(null); }}
+        title="Ubah Laporan Pengawasan"
+        size="md"
+        maxWidth="540px"
+      >
+        {editLapTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/laporan-pengawasan/${editLapTarget.id}`, {
+                  method: "PATCH",
+                  body: {
+                    judul: editLapTarget.judul,
+                    jenis: editLapTarget.jenis,
+                    ...(editLapTarget.catatan.trim() ? { ringkasan_json: { catatan: editLapTarget.catatan.trim() } } : {}),
+                    file_id: editLapTarget.file ? editLapTarget.file.id : null,
+                  },
+                });
+                setEditLapTarget(null);
+                await loadAll();
+                await swalSuccess("Laporan pengawasan diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Jenis *</label>
+              <AppSelect value={editLapTarget.jenis} onChange={(e) => setEditLapTarget({ ...editLapTarget, jenis: e.target.value as "RUTIN" | "INSIDENTAL" | "TAHUNAN" })}>
+                <option value="RUTIN">Rutin</option>
+                <option value="INSIDENTAL">Insidental / Uji Petik</option>
+                <option value="TAHUNAN">Tahunan</option>
+              </AppSelect>
+            </div>
+            <div>
+              <label className="label">Judul *</label>
+              <input className="input" required value={editLapTarget.judul} onChange={(e) => setEditLapTarget({ ...editLapTarget, judul: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Catatan Tambahan</label>
+              <input className="input" value={editLapTarget.catatan} onChange={(e) => setEditLapTarget({ ...editLapTarget, catatan: e.target.value })} />
+            </div>
+            <FileUploadInput
+              label="Berkas Laporan"
+              uploadedFile={editLapTarget.file}
+              onUploaded={(f) => setEditLapTarget({ ...editLapTarget, file: f })}
+              onUploadFn={uploadFile}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditLapTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm">Simpan Perubahan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
     </>
   );
 }

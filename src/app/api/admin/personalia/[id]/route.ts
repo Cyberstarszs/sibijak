@@ -65,3 +65,38 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     return ok(updated);
   }
 );
+
+export const DELETE = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const petugasId = getPetugasIdFromReq(req);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const del = await client.query<{ id: string; nama: string }>(
+          `UPDATE petugas
+           SET deleted_at = NOW(), aktif = FALSE, updated_at = NOW(), updated_by = $1
+           WHERE id = $2 AND deleted_at IS NULL
+           RETURNING id, nama`,
+          [session.userId, params.id]
+        );
+        if (del.rowCount === 0) throw new NotFoundError("Petugas tidak ditemukan");
+
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "SOFT_DELETE_PETUGAS",
+          entitas: "petugas",
+          entitasId: params.id,
+          nilaiLama: { nama: del.rows[0].nama },
+          ip,
+        });
+        return { deleted: true };
+      }
+    );
+
+    return ok(res);
+  }
+);

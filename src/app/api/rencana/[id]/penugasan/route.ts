@@ -66,6 +66,47 @@ export const POST = withParamApiHandler<{ id: string }>(
   }
 );
 
+const patchSchema = z.object({
+  penugasan_id: uuidSchema,
+  no_sk: z.string().trim().min(2),
+  tanggal_sk: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  petugas_id: uuidSchema.optional(),
+});
+
+export const PATCH = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const body = patchSchema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const upd = await client.query<{ id: string }>(
+          `UPDATE penugasan
+           SET no_sk = $1, tanggal_sk = $2::date, updated_at = NOW(), updated_by = $3
+           WHERE id = $4 AND rencana_id = $5 AND deleted_at IS NULL
+           RETURNING id`,
+          [body.no_sk, body.tanggal_sk, session.userId, body.penugasan_id, params.id]
+        );
+        if (upd.rowCount === 0) throw new NotFoundError("Penugasan tidak ditemukan");
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPDATE_PENUGASAN_RENCANA",
+          entitas: "penugasan",
+          entitasId: body.penugasan_id,
+          nilaiBaru: { no_sk: body.no_sk, tanggal_sk: body.tanggal_sk },
+          ip,
+        });
+        return { id: body.penugasan_id };
+      }
+    );
+    return ok(res);
+  }
+);
+
 export const DELETE = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {
     const session = await requireAdmin(req);

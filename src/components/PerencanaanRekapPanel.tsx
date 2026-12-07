@@ -612,6 +612,7 @@ export function PerencanaanRekapPanel({
                   <td><StatusBadge status={row.status_verifikasi} /></td>
                   <td>
                     <div className="table-actions">
+                    {row.status_verifikasi !== "TERVERIFIKASI" && (
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -631,12 +632,23 @@ export function PerencanaanRekapPanel({
                     >
                       Ubah
                     </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
                       onClick={async () => {
+                        const next = row.status_verifikasi === "TERVERIFIKASI" ? "DRAFT" : "TERVERIFIKASI";
+                        const ok = await swalConfirm(
+                          next === "TERVERIFIKASI"
+                            ? `Verifikasi rekap tahun ${row.tahun}?`
+                            : `Buka kembali rekap tahun ${row.tahun} ke status DRAFT?`,
+                          {
+                            title: next === "TERVERIFIKASI" ? "Verifikasi Rekap" : "Buka Draf",
+                            confirmText: next === "TERVERIFIKASI" ? "Ya, Verifikasi" : "Ya, Buka Draf",
+                          }
+                        );
+                        if (!ok) return;
                         try {
-                          const next = row.status_verifikasi === "TERVERIFIKASI" ? "DRAFT" : "TERVERIFIKASI";
                           await apiFetch("/api/rencana/rekap", {
                             method: "PATCH",
                             body: { id: row.id, status_verifikasi: next },

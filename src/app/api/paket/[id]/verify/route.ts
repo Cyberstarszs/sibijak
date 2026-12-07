@@ -7,7 +7,7 @@ import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/h
 import { rejectReasonSchema } from "@/lib/validation";
 
 const verifySchema = z.object({
-  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]),
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK", "BATAL_VERIFIKASI"]),
   alasan: z.string().optional(),
   petugas_id: z.string().uuid().optional(),
 });
@@ -30,18 +30,27 @@ export const POST = withParamApiHandler<{ id: string }>(
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
 
+        const isBatal = body.keputusan === "BATAL_VERIFIKASI";
+        const nextStatus = isBatal ? "MENUNGGU_VERIFIKASI" : body.keputusan;
         const alasanTolak = body.keputusan === "DITOLAK" ? body.alasan!.trim() : null;
         await client.query(
           `UPDATE paket_pekerjaan
            SET status_verifikasi = $1,
                alasan_tolak = $2,
                diverifikasi_oleh_petugas_id = $3,
-               diverifikasi_at = NOW(),
+               diverifikasi_at = $4,
                updated_at = NOW(),
-               updated_by = $4,
+               updated_by = $5,
                version = version + 1
-           WHERE id = $5`,
-          [body.keputusan, alasanTolak, petugasId, session.userId, params.id]
+           WHERE id = $6`,
+          [
+            nextStatus,
+            alasanTolak,
+            isBatal ? null : petugasId,
+            isBatal ? null : new Date(),
+            session.userId,
+            params.id,
+          ]
         );
 
         await client.query(
@@ -52,7 +61,7 @@ export const POST = withParamApiHandler<{ id: string }>(
                updated_by = $3,
                version = version + 1
            WHERE id = $4`,
-          [body.keputusan, alasanTolak, session.userId, cur.rows[0].objek_id]
+          [nextStatus, alasanTolak, session.userId, cur.rows[0].objek_id]
         );
 
         await writeAuditLog(client, {
@@ -63,11 +72,11 @@ export const POST = withParamApiHandler<{ id: string }>(
           entitas: "paket_pekerjaan",
           entitasId: params.id,
           nilaiLama: { status_verifikasi: cur.rows[0].status_verifikasi },
-          nilaiBaru: { status_verifikasi: body.keputusan, alasan: alasanTolak },
+          nilaiBaru: { status_verifikasi: nextStatus, alasan: alasanTolak },
           ip,
         });
 
-        return { id: params.id, status_verifikasi: body.keputusan };
+        return { id: params.id, status_verifikasi: nextStatus };
       }
     );
 

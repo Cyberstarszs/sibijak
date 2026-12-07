@@ -55,10 +55,13 @@ export default function AdminPelatihanPage() {
       target: number;
       tautan_dokumen?: string | null;
       file_id?: string | null;
+      file_nama?: string | null;
       status_verifikasi: string;
       alasan_tolak?: string | null;
     }>
   >([]);
+  const [tahunOptions, setTahunOptions] = useState<string[]>(["2026", "2025", "2024"]);
+  const [planSearch, setPlanSearch] = useState("");
   const [rekap, setRekap] = useState<
     Array<{ tahun: number; target: number | null; total_tkk: number; terpenuhi: number; capaian_persen: number | null }>
   >([]);
@@ -90,6 +93,7 @@ export default function AdminPelatihanPage() {
   const [editPesId, setEditPesId] = useState<string | null>(null);
   const [editPesNama, setEditPesNama] = useState("");
   const [editPesJk, setEditPesJk] = useState<"L" | "P">("L");
+  const [editPesNik, setEditPesNik] = useState("");
 
   // Form Perencanaan
   const [showAddPlan, setShowAddPlan] = useState(false);
@@ -107,13 +111,22 @@ export default function AdminPelatihanPage() {
         apiFetch<{ items: typeof kegiatan }>(`/api/pelatihan${qs}`),
         apiFetch<{ items: typeof perencanaan }>("/api/perencanaan-pelatihan"),
         apiFetch<{ items: typeof rekap }>(`/api/rekap-pelatihan${qs}`),
-        apiFetch<{ metode_pelatihan?: Array<{ kode: string; nama: string; aktif: boolean }> }>("/api/admin/master").catch(
-          () => ({ metode_pelatihan: [] as Array<{ kode: string; nama: string; aktif: boolean }> })
+        apiFetch<{
+          tahun?: Array<{ tahun: number }>;
+          metode_pelatihan?: Array<{ kode: string; nama: string; aktif: boolean }>;
+        }>("/api/admin/master").catch(
+          () => ({
+            tahun: [] as Array<{ tahun: number }>,
+            metode_pelatihan: [] as Array<{ kode: string; nama: string; aktif: boolean }>,
+          })
         ),
       ]);
       setKegiatan(keg.items);
       setPerencanaan(per.items);
       setRekap(rek.items);
+      if (master.tahun && master.tahun.length > 0) {
+        setTahunOptions(master.tahun.map((t) => String(t.tahun)));
+      }
       if (master.metode_pelatihan) {
         setMetodeList(master.metode_pelatihan.filter((m) => m.aktif !== false));
       }
@@ -178,7 +191,13 @@ export default function AdminPelatihanPage() {
 
   async function verifyLaporan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI") {
     let alasan: string | undefined;
-    if (keputusan !== "TERVERIFIKASI") {
+    if (keputusan === "TERVERIFIKASI") {
+      const ok = await swalConfirm("Sahkan laporan kegiatan pelatihan ini?", {
+        title: "Sahkan Laporan",
+        confirmText: "Ya, Sahkan",
+      });
+      if (!ok) return;
+    } else {
       const promptVal = await swalPrompt({
         title: keputusan === "DITOLAK" ? "Tolak Laporan" : "Batal Verifikasi",
         inputLabel: "Alasan",
@@ -202,8 +221,22 @@ export default function AdminPelatihanPage() {
     }
   }
 
-  async function verifyPerencanaan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK") {
+  async function verifyPerencanaan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI") {
     let alasan: string | undefined;
+    if (keputusan === "TERVERIFIKASI") {
+      const ok = await swalConfirm("Verifikasi target perencanaan pelatihan ini?", {
+        title: "Verifikasi Target",
+        confirmText: "Ya, Verifikasi",
+      });
+      if (!ok) return;
+    } else if (keputusan === "BATAL_VERIFIKASI") {
+      const ok = await swalConfirm("Batalkan verifikasi target perencanaan ini?", {
+        title: "Batal Verifikasi Target",
+        confirmText: "Ya, Batalkan",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     if (keputusan === "DITOLAK") {
       const promptVal = await swalPrompt({
         title: "Tolak Target",
@@ -234,8 +267,9 @@ export default function AdminPelatihanPage() {
     return k.nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q) || k.metode.toLowerCase().includes(q);
   });
 
+  const selectableKegiatan = filteredKegiatan.filter((k) => k.status_verifikasi !== "TERVERIFIKASI");
   const allSelected =
-    filteredKegiatan.length > 0 && filteredKegiatan.every((k) => selectedIds.includes(k.id));
+    selectableKegiatan.length > 0 && selectableKegiatan.every((k) => selectedIds.includes(k.id));
 
   return (
     <>
@@ -291,9 +325,9 @@ export default function AdminPelatihanPage() {
                 onChange={(e) => setTahunFilter(e.target.value)}
               >
                 <option value="">Semua tahun</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
+                {tahunOptions.map((th) => (
+                  <option key={th} value={th}>{th}</option>
+                ))}
               </AppSelect>
             </div>
             <div className="filter-toolbar-actions">
@@ -345,7 +379,7 @@ export default function AdminPelatihanPage() {
                         checked={allSelected}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedIds(filteredKegiatan.map((k) => k.id));
+                            setSelectedIds(selectableKegiatan.map((k) => k.id));
                           } else {
                             setSelectedIds([]);
                           }
@@ -365,6 +399,7 @@ export default function AdminPelatihanPage() {
                       <td>
                         <input
                           type="checkbox"
+                          disabled={k.status_verifikasi === "TERVERIFIKASI"}
                           aria-label={`Pilih ${k.nama}`}
                           checked={selectedIds.includes(k.id)}
                           onChange={(e) =>
@@ -500,25 +535,48 @@ export default function AdminPelatihanPage() {
       {tab === "perencanaan" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div className="filter-toolbar">
-            <div style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
-              Target peserta TKK tahunan.
+            <div className="filter-toolbar-controls">
+              <div className="filter-search-wrap">
+                <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
+                <input
+                  className="input"
+                  placeholder="Cari tahun atau status..."
+                  aria-label="Cari target perencanaan"
+                  value={planSearch}
+                  onChange={(e) => setPlanSearch(e.target.value)}
+                />
+              </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                setEditPlanId(null);
-                setPlanTahun(new Date().getFullYear());
-                setPlanTarget(100);
-                setPlanTautan("");
-                setPlanFile(null);
-                setPlanDirect(false);
-                setShowAddPlan(true);
-              }}
-            >
-              <Plus size={14} strokeWidth={1.75} />
-              <span>Tambah Target</span>
-            </button>
+            <div className="filter-toolbar-actions">
+              <a
+                href={`/api/export?table=perencanaan_pelatihan&format=xlsx${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                XLSX
+              </a>
+              <a
+                href={`/api/export?table=perencanaan_pelatihan&format=csv${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                CSV
+              </a>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setEditPlanId(null);
+                  setPlanTahun(new Date().getFullYear());
+                  setPlanTarget(100);
+                  setPlanTautan("");
+                  setPlanFile(null);
+                  setPlanDirect(false);
+                  setShowAddPlan(true);
+                }}
+              >
+                <Plus size={14} strokeWidth={1.75} />
+                <span>Tambah Target</span>
+              </button>
+            </div>
           </div>
 
           <div className="table-wrap">
@@ -528,7 +586,13 @@ export default function AdminPelatihanPage() {
               <table className="table">
                 <thead><tr><th>Tahun</th><th>Target TKK</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
-                  {perencanaan.map((p) => (
+                  {perencanaan
+                    .filter((p) => {
+                      const q = planSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return String(p.tahun).includes(q) || p.status_verifikasi.toLowerCase().includes(q);
+                    })
+                    .map((p) => (
                     <tr key={p.id}>
                       <td className="mono">{p.tahun}</td>
                       <td className="mono">{p.target}</td>
@@ -573,7 +637,7 @@ export default function AdminPelatihanPage() {
                                 setPlanTarget(p.target);
                                 setPlanTautan(p.tautan_dokumen ?? "");
                                 setPlanFile(
-                                  p.file_id ? { id: p.file_id, nama_asli: "Dokumen Rencana" } : null
+                                  p.file_id ? { id: p.file_id, nama_asli: p.file_nama ?? "Dokumen Rencana" } : null
                                 );
                                 setPlanDirect(false);
                                 setShowAddPlan(true);
@@ -582,7 +646,7 @@ export default function AdminPelatihanPage() {
                               Ubah
                             </button>
                           )}
-                          {p.status_verifikasi === "DRAFT" && (
+                          {p.status_verifikasi !== "TERVERIFIKASI" && (
                             <>
                               <button type="button" className="btn btn-primary btn-sm" onClick={() => verifyPerencanaan(p.id, "TERVERIFIKASI")}>
                                 Verifikasi
@@ -591,6 +655,11 @@ export default function AdminPelatihanPage() {
                                 Tolak
                               </button>
                             </>
+                          )}
+                          {p.status_verifikasi === "TERVERIFIKASI" && (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => verifyPerencanaan(p.id, "BATAL_VERIFIKASI")}>
+                              Batal Verifikasi
+                            </button>
                           )}
                           {p.status_verifikasi !== "TERVERIFIKASI" && (
                             <button
@@ -639,10 +708,28 @@ export default function AdminPelatihanPage() {
                 onChange={(e) => setTahunFilter(e.target.value)}
               >
                 <option value="">Semua tahun</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
+                {tahunOptions.map((th) => (
+                  <option key={th} value={th}>{th}</option>
+                ))}
               </AppSelect>
+            </div>
+            <div className="filter-toolbar-actions">
+              <a
+                href={`/api/export?table=rekap_pelatihan&format=xlsx${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                XLSX
+              </a>
+              <a
+                href={`/api/export?table=rekap_pelatihan&format=csv${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                CSV
+              </a>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                <Printer size={14} strokeWidth={1.75} />
+                <span>Cetak</span>
+              </button>
             </div>
           </div>
 
@@ -988,7 +1075,20 @@ export default function AdminPelatihanPage() {
                             p.jenis_kelamin
                           )}
                         </td>
-                        <td className="mono">{p.nik_masked}</td>
+                        <td className="mono">
+                          {editPesId === p.id ? (
+                            <input
+                              className="input mono"
+                              style={{ minWidth: "145px" }}
+                              placeholder="NIK baru (opsional)"
+                              aria-label="Ubah NIK peserta"
+                              value={editPesNik}
+                              onChange={(e) => setEditPesNik(e.target.value)}
+                            />
+                          ) : (
+                            p.nik_masked
+                          )}
+                        </td>
                         {detailPel.pelatihan.status_verifikasi !== "TERVERIFIKASI" && (
                           <td>
                             <div className="table-actions">
@@ -1001,9 +1101,15 @@ export default function AdminPelatihanPage() {
                                       try {
                                         await apiFetch(`/api/pelatihan/${detailPel.pelatihan.id}/peserta`, {
                                           method: "PATCH",
-                                          body: { peserta_id: p.id, nama: editPesNama, jenis_kelamin: editPesJk },
+                                          body: {
+                                            peserta_id: p.id,
+                                            nama: editPesNama,
+                                            jenis_kelamin: editPesJk,
+                                            ...(editPesNik.trim() ? { nik: editPesNik.trim() } : {}),
+                                          },
                                         });
                                         setEditPesId(null);
+                                        setEditPesNik("");
                                         await openDetail(detailPel.pelatihan.id);
                                         await load();
                                         await swalSuccess("Data peserta diperbarui.");
@@ -1027,6 +1133,7 @@ export default function AdminPelatihanPage() {
                                       setEditPesId(p.id);
                                       setEditPesNama(p.nama);
                                       setEditPesJk(p.jenis_kelamin === "P" ? "P" : "L");
+                                      setEditPesNik("");
                                     }}
                                   >
                                     Ubah

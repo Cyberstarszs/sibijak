@@ -36,6 +36,7 @@ interface PaketDetail {
   mulai: string;
   selesai: string;
   karakteristik: string;
+  penyedia?: string | null;
   sumber_dana_nama: string;
   jenis_kontrak_nama: string;
 }
@@ -191,12 +192,26 @@ export default function AdminSijakiPage() {
   const [editPaket, setEditPaket] = useState<PaketDetail | null>(null);
   const [epNama, setEpNama] = useState("");
   const [epSkpd, setEpSkpd] = useState("");
+  const [epNoKontrak, setEpNoKontrak] = useState("");
+  const [epTahun, setEpTahun] = useState("2026");
+  const [epMulai, setEpMulai] = useState("");
+  const [epSelesai, setEpSelesai] = useState("");
+  const [epKarakter, setEpKarakter] = useState("");
+  const [epPenyedia, setEpPenyedia] = useState("");
   const [epNilai, setEpNilai] = useState("0");
   const [epFisik, setEpFisik] = useState("0");
   const [epKeu, setEpKeu] = useState("0");
   const [epStatus, setEpStatus] = useState("BERJALAN");
   const [epFisikBulan, setEpFisikBulan] = useState<Record<string, number>>({});
   const [epKeuBulan, setEpKeuBulan] = useState<Record<string, number>>({});
+  const [paketStatusFilter, setPaketStatusFilter] = useState("");
+  const [allPaketOptions, setAllPaketOptions] = useState<Array<{ id: string; nama: string }>>([]);
+  const [selectedPaketIds, setSelectedPaketIds] = useState<string[]>([]);
+  const [selectedSdmIds, setSelectedSdmIds] = useState<string[]>([]);
+  const [editSdmTarget, setEditSdmTarget] = useState<SdmRow | null>(null);
+  const [editCertTarget, setEditCertTarget] = useState<SdmRow["sertifikat"][0] | null>(null);
+  const [objekStatusFilter, setObjekStatusFilter] = useState("");
+  const [kecSearch, setKecSearch] = useState("");
 
   // Objek Pengawasan
   const [objekList, setObjekList] = useState<ObjekRow[]>([]);
@@ -261,14 +276,21 @@ export default function AdminSijakiPage() {
     [objekPage, objekPageSize, objekSearch, objekTipe]
   );
 
-  async function load(tahunFilter = paketTahunFilter, searchFilter = paketSearch, pageNum = paketPage) {
+  async function load(
+    tahunFilter = paketTahunFilter,
+    searchFilter = paketSearch,
+    pageNum = paketPage,
+    statusFilter = paketStatusFilter
+  ) {
     try {
       const qs = new URLSearchParams({ page: String(pageNum), pageSize: String(paketPageSize) });
       if (tahunFilter) qs.set("tahun", tahunFilter);
       if (searchFilter.trim()) qs.set("search", searchFilter.trim());
+      if (statusFilter) qs.set("status", statusFilter);
 
-      const [pk, kec, ms, sdmRes, rekRes] = await Promise.all([
+      const [pk, pkAll, kec, ms, sdmRes, rekRes] = await Promise.all([
         apiFetch<typeof paketData>(`/api/paket?${qs.toString()}`),
+        apiFetch<{ items: Array<{ id: string; nama: string }> }>("/api/paket?page=1&pageSize=200").catch(() => ({ items: [] })),
         apiFetch<typeof kecData>("/api/kecelakaan"),
         apiFetch<{
           tahun: typeof tahunList;
@@ -280,6 +302,7 @@ export default function AdminSijakiPage() {
       ]);
 
       setPaketData(pk);
+      setAllPaketOptions(pkAll.items);
       setKecData(kec);
       setTahunList(ms.tahun ?? []);
       setSumberDanaList(ms.sumber_dana);
@@ -344,6 +367,12 @@ export default function AdminSijakiPage() {
       setEditPaket(det);
       setEpNama(det.nama);
       setEpSkpd(det.skpd);
+      setEpNoKontrak(det.nomor_kontrak ?? "");
+      setEpTahun(String(det.tahun ?? 2026));
+      setEpMulai(det.mulai ? String(det.mulai).slice(0, 10) : "");
+      setEpSelesai(det.selesai ? String(det.selesai).slice(0, 10) : "");
+      setEpKarakter(det.karakteristik ?? "");
+      setEpPenyedia(det.penyedia ?? "");
       setEpNilai(String(Number(det.nilai_kontrak)));
       setEpFisik(String(Number(det.progres_fisik ?? 0)));
       setEpKeu(String(Number(det.progres_keuangan ?? 0)));
@@ -364,6 +393,12 @@ export default function AdminSijakiPage() {
         body: {
           nama: epNama,
           skpd: epSkpd,
+          nomor_kontrak: epNoKontrak || undefined,
+          tahun: epTahun ? Number(epTahun) : undefined,
+          mulai: epMulai || undefined,
+          selesai: epSelesai || undefined,
+          karakteristik: epKarakter.trim() || null,
+          penyedia: epPenyedia.trim() || null,
           nilai_kontrak: Number(epNilai),
           progres_fisik: Number(epFisik),
           progres_keuangan: Number(epKeu),
@@ -411,6 +446,17 @@ export default function AdminSijakiPage() {
   }
 
   async function updateKecelakaanNihil(nihilVal: boolean) {
+    const ok = await swalConfirm(
+      nihilVal
+        ? `Deklarasikan Kecelakaan Nihil untuk tahun ${nihilTahun}?`
+        : `Batalkan status Kecelakaan Nihil tahun ${nihilTahun}?`,
+      {
+        title: nihilVal ? "Deklarasi Kecelakaan Nihil" : "Batalkan Status Nihil",
+        confirmText: nihilVal ? "Ya, Deklarasikan" : "Ya, Batalkan",
+        danger: !nihilVal,
+      }
+    );
+    if (!ok) return;
     try {
       await apiFetch("/api/admin/master", {
         method: "POST",
@@ -540,8 +586,50 @@ export default function AdminSijakiPage() {
                   <option key={th} value={th}>{th}</option>
                 ))}
               </AppSelect>
+              <AppSelect
+                compact
+                style={{ width: "185px" }}
+                aria-label="Filter status paket"
+                value={paketStatusFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPaketStatusFilter(v);
+                  setPaketPage(1);
+                  load(paketTahunFilter, paketSearch, 1, v);
+                }}
+              >
+                <option value="">Semua status</option>
+                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
+                <option value="TERVERIFIKASI">Terverifikasi</option>
+                <option value="DITOLAK">Ditolak</option>
+              </AppSelect>
             </div>
             <div className="filter-toolbar-actions">
+              {selectedPaketIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedPaketIds.length} paket pekerjaan terpilih?`, {
+                      title: "Hapus Paket Terpilih",
+                      danger: true,
+                      confirmText: "Ya, Hapus",
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedPaketIds.map((id) => apiFetch(`/api/paket/${id}`, { method: "DELETE" })));
+                      const cnt = selectedPaketIds.length;
+                      setSelectedPaketIds([]);
+                      await load();
+                      await swalSuccess(`${cnt} paket dihapus.`);
+                    } catch (err) {
+                      await swalError((err as Error).message);
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedPaketIds.length})
+                </button>
+              )}
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPaket(true)}>
                 <Plus size={14} strokeWidth={1.75} />
                 <span>Tambah Paket</span>
@@ -558,8 +646,8 @@ export default function AdminSijakiPage() {
                 <input type="checkbox" checked={importStrict} onChange={(e) => setImportStrict(e.target.checked)} />
                 <span>Ketat</span>
               </label>
-              <a href="/api/export?table=paket&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
-              <a href="/api/export?table=paket&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+              <a href={`/api/export?table=paket&format=xlsx${paketTahunFilter ? `&tahun=${paketTahunFilter}` : ""}`} className="btn btn-secondary btn-sm">XLSX</a>
+              <a href={`/api/export?table=paket&format=csv${paketTahunFilter ? `&tahun=${paketTahunFilter}` : ""}`} className="btn btn-secondary btn-sm">CSV</a>
             </div>
           </div>
 
@@ -593,6 +681,27 @@ export default function AdminSijakiPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua paket non-terverifikasi"
+                        checked={
+                          paketData.items.some((p) => (p.status_verifikasi ?? "TERVERIFIKASI") !== "TERVERIFIKASI") &&
+                          paketData.items
+                            .filter((p) => (p.status_verifikasi ?? "TERVERIFIKASI") !== "TERVERIFIKASI")
+                            .every((p) => selectedPaketIds.includes(p.id))
+                        }
+                        onChange={(e) =>
+                          setSelectedPaketIds(
+                            e.target.checked
+                              ? paketData.items
+                                  .filter((p) => (p.status_verifikasi ?? "TERVERIFIKASI") !== "TERVERIFIKASI")
+                                  .map((p) => p.id)
+                              : []
+                          )
+                        }
+                      />
+                    </th>
                     <th>Tahun</th>
                     <th>Paket</th>
                     <th>SKPD</th>
@@ -605,6 +714,19 @@ export default function AdminSijakiPage() {
                 <tbody>
                   {paketData.items.map((p) => (
                     <tr key={p.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          disabled={(p.status_verifikasi ?? "TERVERIFIKASI") === "TERVERIFIKASI"}
+                          aria-label={`Pilih ${p.nama}`}
+                          checked={selectedPaketIds.includes(p.id)}
+                          onChange={(e) =>
+                            setSelectedPaketIds((prev) =>
+                              e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td className="mono">{p.tahun}</td>
                       <td>
                         <CompactCell
@@ -645,6 +767,11 @@ export default function AdminSijakiPage() {
                               type="button"
                               className="btn btn-primary btn-sm"
                               onClick={async () => {
+                                const ok = await swalConfirm(`Verifikasi paket "${p.nama}"?`, {
+                                  title: "Verifikasi Paket",
+                                  confirmText: "Ya, Verifikasi",
+                                });
+                                if (!ok) return;
                                 try {
                                   await apiFetch(`/api/paket/${p.id}/verify`, {
                                     method: "POST",
@@ -658,6 +785,32 @@ export default function AdminSijakiPage() {
                               }}
                             >
                               Verifikasi
+                            </button>
+                          )}
+                          {(p.status_verifikasi ?? "TERVERIFIKASI") === "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Batalkan verifikasi paket "${p.nama}"?`, {
+                                  title: "Batal Verifikasi Paket",
+                                  confirmText: "Ya, Batalkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/paket/${p.id}/verify`, {
+                                    method: "POST",
+                                    body: { keputusan: "BATAL_VERIFIKASI" },
+                                  });
+                                  await load();
+                                  await swalSuccess("Verifikasi paket dibatalkan.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Batal Verifikasi
                             </button>
                           )}
                           {p.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
@@ -787,6 +940,33 @@ export default function AdminSijakiPage() {
               <span className="mono" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
                 {filteredSdm.length} SDM
               </span>
+              {selectedSdmIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedSdmIds.length} data SDM terpilih?`, {
+                      title: "Hapus SDM Terpilih",
+                      danger: true,
+                      confirmText: "Ya, Hapus",
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedSdmIds.map((id) => apiFetch(`/api/sdm/${id}`, { method: "DELETE" })));
+                      const cnt = selectedSdmIds.length;
+                      setSelectedSdmIds([]);
+                      await load();
+                      await swalSuccess(`${cnt} data SDM dihapus.`);
+                    } catch (err) {
+                      await swalError((err as Error).message);
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedSdmIds.length})
+                </button>
+              )}
+              <a href="/api/export?table=sdm&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+              <a href="/api/export?table=sdm&format=csv" className="btn btn-secondary btn-sm">CSV</a>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddSdm(true)}>
                 <Plus size={14} strokeWidth={1.75} />
                 <span>Tambah SDM</span>
@@ -801,6 +981,14 @@ export default function AdminSijakiPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua SDM"
+                        checked={filteredSdm.length > 0 && filteredSdm.every((s) => selectedSdmIds.includes(s.id))}
+                        onChange={(e) => setSelectedSdmIds(e.target.checked ? filteredSdm.map((s) => s.id) : [])}
+                      />
+                    </th>
                     <th>Nama SDM</th>
                     <th>Perusahaan</th>
                     <th>Jabatan</th>
@@ -812,6 +1000,18 @@ export default function AdminSijakiPage() {
                 <tbody>
                   {filteredSdm.map((s) => (
                     <tr key={s.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${s.nama}`}
+                          checked={selectedSdmIds.includes(s.id)}
+                          onChange={(e) =>
+                            setSelectedSdmIds((prev) =>
+                              e.target.checked ? [...prev, s.id] : prev.filter((x) => x !== s.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td>
                         <CompactCell
                           text={s.nama}
@@ -851,11 +1051,23 @@ export default function AdminSijakiPage() {
                           >
                             Sertifikat
                           </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setEditSdmTarget(s)}
+                          >
+                            Ubah
+                          </button>
                           {s.status_verifikasi !== "TERVERIFIKASI" && (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
                               onClick={async () => {
+                                const ok = await swalConfirm(`Verifikasi data SDM "${s.nama}"?`, {
+                                  title: "Verifikasi SDM",
+                                  confirmText: "Ya, Verifikasi",
+                                });
+                                if (!ok) return;
                                 try {
                                   await apiFetch(`/api/sdm/${s.id}/verify`, {
                                     method: "POST",
@@ -869,6 +1081,32 @@ export default function AdminSijakiPage() {
                               }}
                             >
                               Verifikasi
+                            </button>
+                          )}
+                          {s.status_verifikasi === "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Batalkan verifikasi SDM "${s.nama}"?`, {
+                                  title: "Batal Verifikasi SDM",
+                                  confirmText: "Ya, Batalkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/sdm/${s.id}/verify`, {
+                                    method: "POST",
+                                    body: { keputusan: "BATAL_VERIFIKASI" },
+                                  });
+                                  await load();
+                                  await swalSuccess(`Verifikasi SDM ${s.nama} dibatalkan.`);
+                                } catch (err) {
+                                  await swalError((err as Error).message);
+                                }
+                              }}
+                            >
+                              Batal Verifikasi
                             </button>
                           )}
                           {s.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
@@ -900,6 +1138,27 @@ export default function AdminSijakiPage() {
                               Tolak
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                              const ok = await swalConfirm(`Hapus data SDM "${s.nama}" beserta sertifikatnya?`, {
+                                title: "Hapus Data SDM",
+                                danger: true,
+                                confirmText: "Ya, Hapus",
+                              });
+                              if (!ok) return;
+                              try {
+                                await apiFetch(`/api/sdm/${s.id}`, { method: "DELETE" });
+                                await load();
+                                await swalSuccess(`SDM ${s.nama} dihapus.`);
+                              } catch (err) {
+                                await swalError((err as Error).message);
+                              }
+                            }}
+                          >
+                            Hapus
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -947,6 +1206,19 @@ export default function AdminSijakiPage() {
                 <option value="PAKET">Paket</option>
                 <option value="BANGUNAN">Bangunan</option>
               </AppSelect>
+              <AppSelect
+                compact
+                aria-label="Filter status objek"
+                style={{ width: "185px" }}
+                value={objekStatusFilter}
+                onChange={(e) => setObjekStatusFilter(e.target.value)}
+              >
+                <option value="">Semua status</option>
+                <option value="DRAFT">Draf</option>
+                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
+                <option value="TERVERIFIKASI">Terverifikasi</option>
+                <option value="DITOLAK">Ditolak</option>
+              </AppSelect>
             </div>
             <div className="filter-toolbar-actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowNewObjek(true)}>
@@ -967,7 +1239,9 @@ export default function AdminSijakiPage() {
                   <tr><th>Tipe</th><th>Nama</th><th>Kewenangan</th><th>Status</th><th>Aksi</th></tr>
                 </thead>
                 <tbody>
-                  {objekList.map((o) => (
+                  {objekList
+                    .filter((o) => !objekStatusFilter || o.status_verifikasi === objekStatusFilter)
+                    .map((o) => (
                     <tr key={o.id}>
                       <td className="mono">{o.tipe}</td>
                       <td>
@@ -1030,12 +1304,17 @@ export default function AdminSijakiPage() {
                           >
                             Kewenangan
                           </button>
-                          {o.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
+                          {o.status_verifikasi !== "TERVERIFIKASI" && (
                             <>
                               <button
                                 type="button"
                                 className="btn btn-primary btn-sm"
                                 onClick={async () => {
+                                  const ok = await swalConfirm(`Verifikasi objek "${o.nama}"?`, {
+                                    title: "Verifikasi Objek",
+                                    confirmText: "Ya, Verifikasi",
+                                  });
+                                  if (!ok) return;
                                   try {
                                     await apiFetch(`/api/objek/${o.id}/verify`, {
                                       method: "POST",
@@ -1050,34 +1329,62 @@ export default function AdminSijakiPage() {
                               >
                                 Verifikasi
                               </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={async () => {
-                                  const alasan = await swalPrompt({
-                                    title: "Tolak Objek",
-                                    inputLabel: "Alasan",
-                                    input: "textarea",
-                                    minLength: 10,
-                                    required: true,
-                                    confirmText: "Tolak",
-                                  });
-                                  if (!alasan) return;
-                                  try {
-                                    await apiFetch(`/api/objek/${o.id}/verify`, {
-                                      method: "POST",
-                                      body: { keputusan: "DITOLAK", alasan },
+                              {o.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={async () => {
+                                    const alasan = await swalPrompt({
+                                      title: "Tolak Objek",
+                                      inputLabel: "Alasan",
+                                      input: "textarea",
+                                      minLength: 10,
+                                      required: true,
+                                      confirmText: "Tolak",
                                     });
-                                    await loadObjek();
-                                    await swalSuccess("Objek ditolak.");
-                                  } catch (e2) {
-                                    await swalError((e2 as Error).message);
-                                  }
-                                }}
-                              >
-                                Tolak
-                              </button>
+                                    if (!alasan) return;
+                                    try {
+                                      await apiFetch(`/api/objek/${o.id}/verify`, {
+                                        method: "POST",
+                                        body: { keputusan: "DITOLAK", alasan },
+                                      });
+                                      await loadObjek();
+                                      await swalSuccess("Objek ditolak.");
+                                    } catch (e2) {
+                                      await swalError((e2 as Error).message);
+                                    }
+                                  }}
+                                >
+                                  Tolak
+                                </button>
+                              )}
                             </>
+                          )}
+                          {o.status_verifikasi === "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Batalkan verifikasi objek "${o.nama}"?`, {
+                                  title: "Batal Verifikasi Objek",
+                                  confirmText: "Ya, Batalkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/objek/${o.id}/verify`, {
+                                    method: "POST",
+                                    body: { keputusan: "BATAL_VERIFIKASI" },
+                                  });
+                                  await loadObjek();
+                                  await swalSuccess("Verifikasi objek dibatalkan.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Batal Verifikasi
+                            </button>
                           )}
                           {o.status_verifikasi !== "TERVERIFIKASI" && (
                             <button
@@ -1196,7 +1503,17 @@ export default function AdminSijakiPage() {
                 </button>
               )}
             </div>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+              <div className="filter-search-wrap" style={{ minWidth: "200px" }}>
+                <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
+                <input
+                  className="input"
+                  placeholder="Cari paket atau lokasi kecelakaan..."
+                  aria-label="Cari kecelakaan konstruksi"
+                  value={kecSearch}
+                  onChange={(e) => setKecSearch(e.target.value)}
+                />
+              </div>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1204,7 +1521,7 @@ export default function AdminSijakiPage() {
                   setEditKecId(null);
                   setKecPaketId("");
                   setKecLokasi("");
-                  setKecWaktu("2026-11-15T10:00");
+                  setKecWaktu(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
                   setKecDesk("");
                   setKecMasalah("");
                   setKecMeninggal(0);
@@ -1236,7 +1553,13 @@ export default function AdminSijakiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {kecData.items.map((k) => (
+                  {kecData.items
+                    .filter((k) => {
+                      const q = kecSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return k.paket_nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q);
+                    })
+                    .map((k) => (
                     <tr key={k.id}>
                       <td className="mono">{k.waktu.slice(0, 10)}</td>
                       <td>
@@ -1284,7 +1607,8 @@ export default function AdminSijakiPage() {
                             className="btn btn-danger btn-sm"
                             onClick={async () => {
                               const ok = await swalConfirm(`Hapus catatan kecelakaan pada paket "${k.paket_nama}"?`, {
-                                confirmText: "Hapus",
+                                danger: true,
+                                confirmText: "Ya, Hapus",
                               });
                               if (!ok) return;
                               try {
@@ -1431,8 +1755,32 @@ export default function AdminSijakiPage() {
                 <input id="ep-nm" className="input" required value={epNama} onChange={(e) => setEpNama(e.target.value)} />
               </div>
               <div>
+                <label className="label" htmlFor="ep-no">Nomor Kontrak *</label>
+                <input id="ep-no" className="input mono" required value={epNoKontrak} onChange={(e) => setEpNoKontrak(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-thn">Tahun Anggaran *</label>
+                <input id="ep-thn" type="number" min={2000} max={2100} className="input mono" required value={epTahun} onChange={(e) => setEpTahun(e.target.value)} />
+              </div>
+              <div>
                 <label className="label" htmlFor="ep-skpd">SKPD *</label>
                 <input id="ep-skpd" className="input" required value={epSkpd} onChange={(e) => setEpSkpd(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-mul">Tanggal Mulai</label>
+                <input id="ep-mul" type="date" className="input mono" value={epMulai} onChange={(e) => setEpMulai(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-sel">Tanggal Selesai</label>
+                <input id="ep-sel" type="date" className="input mono" value={epSelesai} onChange={(e) => setEpSelesai(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-kar">Karakteristik</label>
+                <input id="ep-kar" className="input" value={epKarakter} onChange={(e) => setEpKarakter(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-pen">Penyedia</label>
+                <input id="ep-pen" className="input" value={epPenyedia} onChange={(e) => setEpPenyedia(e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="ep-nil">Nilai Kontrak (Rp) *</label>
@@ -1724,11 +2072,23 @@ export default function AdminSijakiPage() {
                         </td>
                         <td>
                           <div className="table-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => setEditCertTarget(c)}
+                            >
+                              Ubah
+                            </button>
                             {c.status_verifikasi !== "TERVERIFIKASI" && (
                               <button
                                 type="button"
                                 className="btn btn-primary btn-sm"
                                 onClick={async () => {
+                                  const ok = await swalConfirm(`Verifikasi sertifikat "${c.nomor_sertifikat}"?`, {
+                                    title: "Verifikasi Sertifikat",
+                                    confirmText: "Ya, Verifikasi",
+                                  });
+                                  if (!ok) return;
                                   try {
                                     await apiFetch(`/api/sdm/sertifikat/${c.id}/verify`, {
                                       method: "POST",
@@ -1742,6 +2102,32 @@ export default function AdminSijakiPage() {
                                 }}
                               >
                                 Verifikasi
+                              </button>
+                            )}
+                            {c.status_verifikasi === "TERVERIFIKASI" && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={async () => {
+                                  const ok = await swalConfirm(`Batalkan verifikasi sertifikat "${c.nomor_sertifikat}"?`, {
+                                    title: "Batal Verifikasi Sertifikat",
+                                    confirmText: "Ya, Batalkan",
+                                    danger: true,
+                                  });
+                                  if (!ok) return;
+                                  try {
+                                    await apiFetch(`/api/sdm/sertifikat/${c.id}/verify`, {
+                                      method: "POST",
+                                      body: { keputusan: "BATAL_VERIFIKASI" },
+                                    });
+                                    await load();
+                                    await swalSuccess("Verifikasi sertifikat dibatalkan.");
+                                  } catch (err) {
+                                    await swalError((err as Error).message);
+                                  }
+                                }}
+                              >
+                                Batal Verifikasi
                               </button>
                             )}
                             {c.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
@@ -1773,6 +2159,27 @@ export default function AdminSijakiPage() {
                                 Tolak
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Hapus sertifikat "${c.nomor_sertifikat}"?`, {
+                                  title: "Hapus Sertifikat",
+                                  danger: true,
+                                  confirmText: "Ya, Hapus",
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/sdm/sertifikat?id=${c.id}`, { method: "DELETE" });
+                                  await load();
+                                  await swalSuccess("Sertifikat dihapus.");
+                                } catch (err) {
+                                  await swalError((err as Error).message);
+                                }
+                              }}
+                            >
+                              Hapus
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1829,6 +2236,19 @@ export default function AdminSijakiPage() {
                 <option value="USAHA">Usaha</option>
                 <option value="PAKET">Paket</option>
                 <option value="BANGUNAN">Bangunan</option>
+              </AppSelect>
+              <AppSelect
+                compact
+                aria-label="Filter status objek"
+                style={{ width: "185px" }}
+                value={objekStatusFilter}
+                onChange={(e) => setObjekStatusFilter(e.target.value)}
+              >
+                <option value="">Semua status</option>
+                <option value="DRAFT">Draf</option>
+                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
+                <option value="TERVERIFIKASI">Terverifikasi</option>
+                <option value="DITOLAK">Ditolak</option>
               </AppSelect>
             </div>
             <div>
@@ -2018,7 +2438,7 @@ export default function AdminSijakiPage() {
               <label className="label" htmlFor="kec-pkt">Paket Pekerjaan *</label>
               <AppSelect id="kec-pkt" required value={kecPaketId} onChange={(e) => setKecPaketId(e.target.value)}>
                 <option value="">Pilih paket...</option>
-                {paketData?.items.map((p) => (
+                {(allPaketOptions.length > 0 ? allPaketOptions : (paketData?.items ?? [])).map((p) => (
                   <option key={p.id} value={p.id}>{p.nama}</option>
                 ))}
               </AppSelect>
@@ -2066,6 +2486,143 @@ export default function AdminSijakiPage() {
             <button type="submit" className="btn btn-primary">Simpan Catatan</button>
           </div>
         </form>
+      </HeroModal>
+
+      {/* Modal Ubah Data SDM */}
+      <HeroModal
+        isOpen={Boolean(editSdmTarget)}
+        onOpenChange={(open) => { if (!open) setEditSdmTarget(null); }}
+        title="Ubah Data SDM"
+        size="md"
+        maxWidth="520px"
+      >
+        {editSdmTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/sdm/${editSdmTarget.id}`, {
+                  method: "PATCH",
+                  body: {
+                    nama: editSdmTarget.nama,
+                    jenis_kelamin: editSdmTarget.jenis_kelamin,
+                    jabatan_kerja: editSdmTarget.jabatan_kerja,
+                    pendidikan: editSdmTarget.pendidikan ?? undefined,
+                    telepon: editSdmTarget.telepon ?? undefined,
+                  },
+                });
+                setEditSdmTarget(null);
+                await load();
+                await swalSuccess("Data SDM diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Nama Lengkap *</label>
+              <input className="input" required value={editSdmTarget.nama} onChange={(e) => setEditSdmTarget({ ...editSdmTarget, nama: e.target.value })} />
+            </div>
+            <div className="grid-2">
+              <div>
+                <label className="label">Jenis Kelamin *</label>
+                <AppSelect value={editSdmTarget.jenis_kelamin} onChange={(e) => setEditSdmTarget({ ...editSdmTarget, jenis_kelamin: e.target.value })}>
+                  <option value="L">Laki-laki</option>
+                  <option value="P">Perempuan</option>
+                </AppSelect>
+              </div>
+              <div>
+                <label className="label">Telepon</label>
+                <input className="input mono" value={editSdmTarget.telepon ?? ""} onChange={(e) => setEditSdmTarget({ ...editSdmTarget, telepon: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div>
+                <label className="label">Jabatan Kerja *</label>
+                <input className="input" required value={editSdmTarget.jabatan_kerja} onChange={(e) => setEditSdmTarget({ ...editSdmTarget, jabatan_kerja: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Pendidikan</label>
+                <input className="input" value={editSdmTarget.pendidikan ?? ""} onChange={(e) => setEditSdmTarget({ ...editSdmTarget, pendidikan: e.target.value })} />
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditSdmTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary">Simpan Perubahan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
+
+      {/* Modal Ubah Sertifikat SDM */}
+      <HeroModal
+        isOpen={Boolean(editCertTarget)}
+        onOpenChange={(open) => { if (!open) setEditCertTarget(null); }}
+        title="Ubah Sertifikat SDM"
+        size="md"
+        maxWidth="520px"
+      >
+        {editCertTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch("/api/sdm/sertifikat", {
+                  method: "PATCH",
+                  body: {
+                    id: editCertTarget.id,
+                    jenis_sertifikat: editCertTarget.jenis_sertifikat,
+                    nomor_sertifikat: editCertTarget.nomor_sertifikat,
+                    klasifikasi: editCertTarget.klasifikasi,
+                    jenjang: editCertTarget.jenjang ?? null,
+                    penerbit: editCertTarget.penerbit ?? null,
+                  },
+                });
+                setEditCertTarget(null);
+                await load();
+                await swalSuccess("Sertifikat diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div className="grid-2">
+              <div>
+                <label className="label">Jenis Sertifikat *</label>
+                <AppSelect value={editCertTarget.jenis_sertifikat} onChange={(e) => setEditCertTarget({ ...editCertTarget, jenis_sertifikat: e.target.value })}>
+                  <option value="SKK">SKK</option>
+                  <option value="SKA">SKA</option>
+                  <option value="SKT">SKT</option>
+                  <option value="LAINNYA">LAINNYA</option>
+                </AppSelect>
+              </div>
+              <div>
+                <label className="label">Nomor Sertifikat *</label>
+                <input className="input mono" required value={editCertTarget.nomor_sertifikat} onChange={(e) => setEditCertTarget({ ...editCertTarget, nomor_sertifikat: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div>
+                <label className="label">Klasifikasi *</label>
+                <input className="input" required value={editCertTarget.klasifikasi} onChange={(e) => setEditCertTarget({ ...editCertTarget, klasifikasi: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Jenjang</label>
+                <input className="input mono" value={editCertTarget.jenjang ?? ""} onChange={(e) => setEditCertTarget({ ...editCertTarget, jenjang: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <label className="label">Penerbit</label>
+              <input className="input" value={editCertTarget.penerbit ?? ""} onChange={(e) => setEditCertTarget({ ...editCertTarget, penerbit: e.target.value })} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditCertTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary">Simpan Perubahan</button>
+            </div>
+          </form>
+        )}
       </HeroModal>
     </>
   );

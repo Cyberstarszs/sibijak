@@ -14,8 +14,9 @@ export const GET = withApiHandler(async (req) => {
     async (client) => {
       const res = await client.query(
         `SELECT p.id, p.kategori, p.judul, p.nomor, p.tahun, p.status,
-                p.tautan_eksternal, p.file_id, p.created_at
+                p.tautan_eksternal, p.file_id, f.nama_asli AS file_nama, p.created_at
          FROM peraturan p
+         LEFT JOIN file f ON f.id = p.file_id
          WHERE p.deleted_at IS NULL
          ORDER BY p.tahun DESC, p.created_at DESC`
       );

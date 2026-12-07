@@ -6,7 +6,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 
 const schema = z.object({
-  status: z.enum(["AKTIF_DISAHKAN", "SELESAI"]).default("AKTIF_DISAHKAN"),
+  status: z.enum(["AKTIF_DISAHKAN", "SELESAI", "DRAFT"]).default("AKTIF_DISAHKAN"),
   petugas_id: z.string().uuid().optional(),
 });
 
@@ -34,6 +34,11 @@ export const POST = withParamApiHandler<{ id: string }>(
         if (body.status === "SELESAI" && currentStatus !== "AKTIF_DISAHKAN") {
           throw new ValidationError(
             "Rencana hanya dapat ditandai SELESAI setelah berstatus AKTIF_DISAHKAN"
+          );
+        }
+        if (body.status === "DRAFT" && currentStatus !== "AKTIF_DISAHKAN") {
+          throw new ValidationError(
+            "Pengesahan hanya dapat dibatalkan dari status AKTIF_DISAHKAN"
           );
         }
 

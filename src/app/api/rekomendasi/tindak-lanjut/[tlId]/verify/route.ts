@@ -7,7 +7,7 @@ import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/h
 import { rejectReasonSchema, uuidSchema } from "@/lib/validation";
 
 const verifyTlSchema = z.object({
-  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]),
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK", "BATAL_VERIFIKASI"]),
   alasan: z.string().optional(),
   tutup_selesai: z.boolean().default(false),
   petugas_id: uuidSchema.optional(),
@@ -41,11 +41,18 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           throw new NotFoundError("Bukti tindak lanjut tidak ditemukan");
         }
         const cur = curRes.rows[0];
-        if (cur.status_verifikasi !== "MENUNGGU_VERIFIKASI") {
+        if (body.keputusan === "BATAL_VERIFIKASI") {
+          if (cur.status_verifikasi === "MENUNGGU_VERIFIKASI") {
+            throw new ValidationError("Bukti masih berstatus MENUNGGU_VERIFIKASI");
+          }
+        } else if (cur.status_verifikasi !== "MENUNGGU_VERIFIKASI") {
           throw new ValidationError(
             `Bukti dengan status ${cur.status_verifikasi} tidak dapat diverifikasi ulang`
           );
         }
+
+        const nextStatus =
+          body.keputusan === "BATAL_VERIFIKASI" ? "MENUNGGU_VERIFIKASI" : body.keputusan;
 
         await client.query(
           `UPDATE tindak_lanjut
@@ -56,7 +63,7 @@ export const POST = withParamApiHandler<{ tlId: string }>(
                version = version + 1
            WHERE id = $4`,
           [
-            body.keputusan,
+            nextStatus,
             body.keputusan === "DITOLAK" ? (body.alasan ?? "").trim() : null,
             session.userId,
             params.tlId,
@@ -75,6 +82,20 @@ export const POST = withParamApiHandler<{ tlId: string }>(
             [session.userId, cur.rekomendasi_id]
           );
           rekomendasiStatus = "SELESAI";
+        } else if (body.keputusan === "BATAL_VERIFIKASI") {
+          const reopen = await client.query<{ id: string }>(
+            `UPDATE rekomendasi
+             SET status = 'MENUNGGU_TINDAK_LANJUT',
+                 updated_at = NOW(),
+                 updated_by = $1,
+                 version = version + 1
+             WHERE id = $2 AND status = 'SELESAI' AND deleted_at IS NULL
+             RETURNING id`,
+            [session.userId, cur.rekomendasi_id]
+          );
+          if ((reopen.rowCount ?? 0) > 0) {
+            rekomendasiStatus = "MENUNGGU_TINDAK_LANJUT";
+          }
         }
 
         await writeAuditLog(client, {
@@ -84,7 +105,9 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           aksi:
             body.keputusan === "TERVERIFIKASI"
               ? "VERIFY_TINDAK_LANJUT"
-              : "REJECT_TINDAK_LANJUT",
+              : body.keputusan === "BATAL_VERIFIKASI"
+                ? "BATAL_VERIFY_TINDAK_LANJUT"
+                : "REJECT_TINDAK_LANJUT",
           entitas: "tindak_lanjut",
           entitasId: params.tlId,
           nilaiLama: { status_verifikasi: cur.status_verifikasi },

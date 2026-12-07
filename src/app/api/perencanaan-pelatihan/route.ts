@@ -12,7 +12,11 @@ export const GET = withApiHandler(async (req) => {
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
       const res = await client.query(
-        "SELECT * FROM perencanaan_pelatihan WHERE deleted_at IS NULL ORDER BY tahun DESC"
+        `SELECT pp.*, f.nama_asli AS file_nama
+         FROM perencanaan_pelatihan pp
+         LEFT JOIN file f ON f.id = pp.file_id
+         WHERE pp.deleted_at IS NULL
+         ORDER BY pp.tahun DESC`
       );
       return res.rows;
     }
@@ -70,7 +74,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
 
 const verifyOrEditSchema = z.object({
   id: uuidSchema,
-  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]).optional(),
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK", "BATAL_VERIFIKASI"]).optional(),
   alasan: z.string().optional(),
   target: z.coerce.number().int().min(0).optional(),
   tautan_dokumen: httpUrlSchema.optional().nullable(),
@@ -94,12 +98,14 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
       if (cur.rowCount === 0) throw new NotFoundError("Perencanaan pelatihan tidak ditemukan");
 
       if (body.keputusan) {
+        const nextStatus =
+          body.keputusan === "BATAL_VERIFIKASI" ? "DRAFT" : body.keputusan;
         await client.query(
           `UPDATE perencanaan_pelatihan
            SET status_verifikasi = $1, alasan_tolak = $2, updated_at = NOW(), updated_by = $3, version = version + 1
            WHERE id = $4`,
           [
-            body.keputusan,
+            nextStatus,
             body.keputusan === "DITOLAK" ? body.alasan!.trim() : null,
             session.userId,
             body.id,
@@ -114,7 +120,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
           entitasId: body.id,
           ip,
         });
-        return { id: body.id, status_verifikasi: body.keputusan };
+        return { id: body.id, status_verifikasi: nextStatus };
       }
 
       if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {

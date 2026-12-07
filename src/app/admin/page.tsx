@@ -123,10 +123,17 @@ export default function AdminDashboardPage() {
     apiFetch<{ tahun: Array<{ tahun: number; aktif: boolean }> }>("/api/admin/master")
       .then((m) => {
         const yrs = m.tahun.filter((t) => t.aktif).map((t) => t.tahun);
-        if (yrs.length > 0) setTahunList(yrs);
+        if (yrs.length > 0) {
+          setTahunList(yrs);
+          setTahun(yrs[0]);
+          loadDashboard(yrs[0]);
+        } else {
+          loadDashboard(2026);
+        }
       })
-      .catch(() => undefined);
-    loadDashboard(2026);
+      .catch(() => {
+        loadDashboard(2026);
+      });
   }, [loadDashboard]);
 
   return (
@@ -421,9 +428,27 @@ export default function AdminDashboardPage() {
                 <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600, color: "var(--ink)" }}>
                   Rincian Pengawasan
                 </h2>
-                <span className="mono tabular" style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
-                  {data.tahun}
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const allOpen = (data.rincian_tertib ?? []).every((rt) => Boolean(openGroups[rt.kode]));
+                      if (allOpen) {
+                        setOpenGroups({});
+                      } else {
+                        const next: Record<string, boolean> = {};
+                        for (const rt of data.rincian_tertib ?? []) next[rt.kode] = true;
+                        setOpenGroups(next);
+                      }
+                    }}
+                  >
+                    {(data.rincian_tertib ?? []).every((rt) => Boolean(openGroups[rt.kode])) ? "Tutup Semua" : "Buka Semua"}
+                  </button>
+                  <span className="mono tabular" style={{ fontSize: "12px", color: "var(--ink-muted)" }}>
+                    {data.tahun}
+                  </span>
+                </div>
               </div>
 
               {data.rincian_tertib.map((rt, idx) => {

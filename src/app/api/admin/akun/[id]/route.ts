@@ -1,6 +1,81 @@
+import { z } from "zod";
+import { withTx } from "@/db/pool";
+import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { getPetugasIdFromReq, ok, withParamApiHandler } from "@/lib/http";
+import { NotFoundError } from "@/lib/errors";
+import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { deletePemohonAkunByAdmin } from "@/services/auth.service";
+
+const patchSchema = z.object({
+  nama: z.string().trim().min(2).optional(),
+  nib: z.string().trim().optional().nullable(),
+  kualifikasi_usaha: z.string().trim().optional().nullable(),
+  klasifikasi_usaha: z.string().trim().optional().nullable(),
+  asosiasi: z.string().trim().optional().nullable(),
+  kontak: z.string().trim().optional().nullable(),
+  alamat: z.string().trim().optional().nullable(),
+  petugas_id: z.string().uuid().optional(),
+});
+
+export const PATCH = withParamApiHandler<{ id: string }>(
+  async (req, { ip, params }) => {
+    const session = await requireAdmin(req);
+    const body = patchSchema.parse(await parseJson(req));
+    const petugasId = getPetugasIdFromReq(req, body);
+
+    const res = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
+        const upd = await client.query<{ id: string }>(
+          `UPDATE pemohon
+           SET nama = COALESCE($1, nama),
+               nib = CASE WHEN $2::boolean THEN $3 ELSE nib END,
+               kualifikasi_usaha = CASE WHEN $4::boolean THEN $5 ELSE kualifikasi_usaha END,
+               klasifikasi_usaha = CASE WHEN $6::boolean THEN $7 ELSE klasifikasi_usaha END,
+               asosiasi = CASE WHEN $8::boolean THEN $9 ELSE asosiasi END,
+               kontak = CASE WHEN $10::boolean THEN $11 ELSE kontak END,
+               alamat = CASE WHEN $12::boolean THEN $13 ELSE alamat END,
+               updated_at = NOW(),
+               updated_by = $14,
+               version = version + 1
+           WHERE id = $15 AND deleted_at IS NULL
+           RETURNING id`,
+          [
+            body.nama ?? null,
+            body.nib !== undefined,
+            body.nib ?? null,
+            body.kualifikasi_usaha !== undefined,
+            body.kualifikasi_usaha ?? null,
+            body.klasifikasi_usaha !== undefined,
+            body.klasifikasi_usaha ?? null,
+            body.asosiasi !== undefined,
+            body.asosiasi ?? null,
+            body.kontak !== undefined,
+            body.kontak ?? null,
+            body.alamat !== undefined,
+            body.alamat ?? null,
+            session.userId,
+            params.id,
+          ]
+        );
+        if (upd.rowCount === 0) throw new NotFoundError("Rekanan tidak ditemukan");
+
+        await writeAuditLog(client, {
+          aktorTipe: "ADMIN_DINAS",
+          userId: session.userId,
+          petugasId,
+          aksi: "UPDATE_PEMOHON_ADMIN",
+          entitas: "pemohon",
+          entitasId: params.id,
+          nilaiBaru: body,
+          ip,
+        });
+        return { id: params.id };
+      }
+    );
+    return ok(res);
+  }
+);
 
 export const DELETE = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import QRCode from "qrcode";
 import { AppSelect } from "@/components/AppSelect";
+import { HeroModal } from "@/components/HeroModal";
 import { CompactCell } from "@/components/TableDetail";
 import { EmptyState, StatusBadge } from "@/components/ui";
 import { apiFetch, useTabQueryState } from "@/lib/api-client";
@@ -51,6 +52,12 @@ export default function AdminAdministrasiPage() {
   const [akunStatus, setAkunStatus] = useState("");
   const [akunPage, setAkunPage] = useState(1);
   const akunPageSize = 20;
+  const [akunRegFilter, setAkunRegFilter] = useState("");
+  const [selectedAkunIds, setSelectedAkunIds] = useState<string[]>([]);
+  const [editAkunTarget, setEditAkunTarget] = useState<AkunRow | null>(null);
+  const [petSearch, setPetSearch] = useState("");
+  const [petStatusFilter, setPetStatusFilter] = useState("");
+  const [mfaEnabled, setMfaEnabled] = useState(false);
 
   // Personalia
   const [petugasList, setPetugasList] = useState<
@@ -117,12 +124,14 @@ export default function AdminAdministrasiPage() {
 
   async function loadBase() {
     try {
-      const [pt, ms] = await Promise.all([
+      const [pt, ms, me] = await Promise.all([
         apiFetch<{ items: typeof petugasList }>("/api/admin/personalia"),
         apiFetch<typeof masterData>("/api/admin/master"),
+        apiFetch<{ mfa_enabled?: boolean }>("/api/auth/me").catch(() => ({ mfa_enabled: false })),
       ]);
       setPetugasList(pt.items);
       setMasterData(ms);
+      setMfaEnabled(Boolean(me.mfa_enabled));
       if (ms?.wilayah) {
         setWilProv(ms.wilayah.provinsi);
         setWilKab(ms.wilayah.kabupaten);
@@ -219,21 +228,62 @@ export default function AdminAdministrasiPage() {
                 <option value="DITOLAK">Ditolak</option>
                 <option value="DRAFT">Draf</option>
               </AppSelect>
-            </div>
-            {(akunSearch || akunStatus) && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setAkunSearch("");
-                  setAkunStatus("");
-                  setAkunPage(1);
-                }}
+              <AppSelect
+                compact
+                style={{ width: "160px" }}
+                aria-label="Filter jenis registrasi"
+                value={akunRegFilter}
+                onChange={(e) => setAkunRegFilter(e.target.value)}
               >
-                <RotateCcw size={13} strokeWidth={1.75} />
-                <span>Atur Ulang</span>
-              </button>
-            )}
+                <option value="">Semua tipe</option>
+                <option value="TERDAFTAR">Terdaftar</option>
+                <option value="TAMU">Tamu</option>
+              </AppSelect>
+            </div>
+            <div className="filter-toolbar-actions">
+              {selectedAkunIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedAkunIds.length} data rekanan terpilih?`, {
+                      title: "Hapus Rekanan Terpilih",
+                      danger: true,
+                      confirmText: "Ya, Hapus",
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedAkunIds.map((id) => apiFetch(`/api/admin/akun/${id}`, { method: "DELETE" })));
+                      const cnt = selectedAkunIds.length;
+                      setSelectedAkunIds([]);
+                      await loadAkun();
+                      await swalSuccess(`${cnt} rekanan dihapus.`);
+                    } catch (err) {
+                      await swalError((err as Error).message, "Sebagian atau semua gagal dihapus");
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedAkunIds.length})
+                </button>
+              )}
+              <a href="/api/export?table=akun&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
+              <a href="/api/export?table=akun&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+              {(akunSearch || akunStatus || akunRegFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setAkunSearch("");
+                    setAkunStatus("");
+                    setAkunRegFilter("");
+                    setAkunPage(1);
+                  }}
+                >
+                  <RotateCcw size={13} strokeWidth={1.75} />
+                  <span>Atur Ulang</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="table-wrap">
@@ -243,6 +293,14 @@ export default function AdminAdministrasiPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua rekanan"
+                        checked={akunList.length > 0 && akunList.every((a) => selectedAkunIds.includes(a.id))}
+                        onChange={(e) => setSelectedAkunIds(e.target.checked ? akunList.map((a) => a.id) : [])}
+                      />
+                    </th>
                     <th>Perusahaan</th>
                     <th>NIB &amp; Kualifikasi</th>
                     <th>Akun</th>
@@ -251,8 +309,22 @@ export default function AdminAdministrasiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {akunList.map((a) => (
+                  {akunList
+                    .filter((a) => !akunRegFilter || a.status_registrasi === akunRegFilter)
+                    .map((a) => (
                     <tr key={a.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${a.nama}`}
+                          checked={selectedAkunIds.includes(a.id)}
+                          onChange={(e) =>
+                            setSelectedAkunIds((prev) =>
+                              e.target.checked ? [...prev, a.id] : prev.filter((x) => x !== a.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td>
                         <CompactCell
                           text={a.nama}
@@ -277,11 +349,26 @@ export default function AdminAdministrasiPage() {
                       <td><StatusBadge status={a.status_verifikasi} /></td>
                       <td>
                         <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setEditAkunTarget(a)}
+                          >
+                            Ubah
+                          </button>
                           {a.status_verifikasi !== "TERVERIFIKASI" && a.status_registrasi === "TERDAFTAR" && (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
                               onClick={async () => {
+                                const ok = await swalConfirm(
+                                  `Setujui akun rekanan "${a.nama}"? Kredensial akses akan dikirim ke email rekanan.`,
+                                  {
+                                    title: "Setujui Akun Rekanan",
+                                    confirmText: "Ya, Setujui",
+                                  }
+                                );
+                                if (!ok) return;
                                 try {
                                   const res = await apiFetch<{
                                     email?: string;
@@ -356,7 +443,33 @@ export default function AdminAdministrasiPage() {
                               Kirim Ulang Akses
                             </button>
                           )}
-                          {a.status_verifikasi === "MENUNGGU_VERIFIKASI" && (
+                          {a.status_verifikasi === "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Batalkan verifikasi akun rekanan "${a.nama}"?`, {
+                                  title: "Batal Verifikasi Rekanan",
+                                  confirmText: "Ya, Batalkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/admin/akun/${a.id}/verify`, {
+                                    method: "POST",
+                                    body: { keputusan: "BATAL_VERIFIKASI" },
+                                  });
+                                  await loadAkun();
+                                  await swalSuccess(`Verifikasi ${a.nama} dibatalkan.`);
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Batal Verifikasi
+                            </button>
+                          )}
+                          {a.status_verifikasi !== "DITOLAK" && (
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
@@ -530,6 +643,32 @@ export default function AdminAdministrasiPage() {
             )}
           </form>
 
+          <div className="filter-toolbar">
+            <div className="filter-toolbar-controls">
+              <div className="filter-search-wrap">
+                <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
+                <input
+                  className="input"
+                  placeholder="Cari nama, NIP, atau jabatan petugas..."
+                  aria-label="Cari petugas"
+                  value={petSearch}
+                  onChange={(e) => setPetSearch(e.target.value)}
+                />
+              </div>
+              <AppSelect
+                compact
+                style={{ width: "160px" }}
+                aria-label="Filter status petugas"
+                value={petStatusFilter}
+                onChange={(e) => setPetStatusFilter(e.target.value)}
+              >
+                <option value="">Semua status</option>
+                <option value="AKTIF">Aktif</option>
+                <option value="NONAKTIF">Nonaktif</option>
+              </AppSelect>
+            </div>
+          </div>
+
           <div className="table-wrap">
             {petugasList.length === 0 ? (
               <EmptyState text="Belum ada petugas pengawas terdaftar." />
@@ -537,7 +676,19 @@ export default function AdminAdministrasiPage() {
               <table className="table">
                 <thead><tr><th>Nama</th><th>NIP</th><th>Jabatan</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
-                  {petugasList.map((p) => (
+                  {petugasList
+                    .filter((p) => {
+                      if (petStatusFilter === "AKTIF" && !p.aktif) return false;
+                      if (petStatusFilter === "NONAKTIF" && p.aktif) return false;
+                      const q = petSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        p.nama.toLowerCase().includes(q) ||
+                        p.nip.toLowerCase().includes(q) ||
+                        p.jabatan.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((p) => (
                     <tr key={p.id}>
                       <td><CompactCell text={p.nama} bold title="Petugas" /></td>
                       <td className="mono">{p.nip}</td>
@@ -565,6 +716,15 @@ export default function AdminAdministrasiPage() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={async () => {
+                              const ok = await swalConfirm(
+                                p.aktif ? `Nonaktifkan petugas "${p.nama}"?` : `Aktifkan kembali petugas "${p.nama}"?`,
+                                {
+                                  title: p.aktif ? "Nonaktifkan Petugas" : "Aktifkan Petugas",
+                                  confirmText: p.aktif ? "Ya, Nonaktifkan" : "Ya, Aktifkan",
+                                  danger: p.aktif,
+                                }
+                              );
+                              if (!ok) return;
                               try {
                                 await apiFetch(`/api/admin/personalia/${p.id}`, {
                                   method: "PATCH",
@@ -578,6 +738,27 @@ export default function AdminAdministrasiPage() {
                             }}
                           >
                             {p.aktif ? "Nonaktifkan" : "Aktifkan"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                              const ok = await swalConfirm(`Hapus petugas "${p.nama}" (${p.nip})?`, {
+                                title: "Hapus Petugas",
+                                danger: true,
+                                confirmText: "Ya, Hapus",
+                              });
+                              if (!ok) return;
+                              try {
+                                await apiFetch(`/api/admin/personalia/${p.id}`, { method: "DELETE" });
+                                await loadBase();
+                                await swalSuccess(`Petugas ${p.nama} dihapus.`);
+                              } catch (e2) {
+                                await swalError((e2 as Error).message);
+                              }
+                            }}
+                          >
+                            Hapus
                           </button>
                         </div>
                       </td>
@@ -866,6 +1047,17 @@ export default function AdminAdministrasiPage() {
                         <div className="table-actions">
                           <button
                             type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              setLiburTgl(h.tanggal);
+                              setLiburKet(h.keterangan);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                          >
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
                             className="btn btn-danger btn-sm"
                             onClick={async () => {
                               const ok = await swalConfirm(`Hapus hari libur ${h.tanggal}?`, {
@@ -901,7 +1093,10 @@ export default function AdminAdministrasiPage() {
       {tab === "keamanan" && (
         <div className="grid-2">
           <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Autentikasi Dua Faktor (MFA / TOTP)</h2>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+              <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Autentikasi Dua Faktor (MFA / TOTP)</h2>
+              <StatusBadge status={mfaEnabled ? "AKTIF" : "DRAFT"} />
+            </div>
             <p style={{ margin: 0, fontSize: "13px", color: "var(--ink-secondary)" }}>
               Pindai kode QR menggunakan aplikasi autentikator untuk mengamankan login Admin.
             </p>
@@ -1162,6 +1357,79 @@ export default function AdminAdministrasiPage() {
           </form>
         </div>
       )}
+      {/* Modal Ubah Data Rekanan */}
+      <HeroModal
+        isOpen={Boolean(editAkunTarget)}
+        onOpenChange={(open) => { if (!open) setEditAkunTarget(null); }}
+        title="Ubah Data Rekanan"
+        size="md"
+        maxWidth="520px"
+      >
+        {editAkunTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/api/admin/akun/${editAkunTarget.id}`, {
+                  method: "PATCH",
+                  body: {
+                    nama: editAkunTarget.nama,
+                    nib: editAkunTarget.nib ?? null,
+                    kualifikasi_usaha: editAkunTarget.kualifikasi_usaha ?? null,
+                    klasifikasi_usaha: editAkunTarget.klasifikasi_usaha ?? null,
+                    asosiasi: editAkunTarget.asosiasi ?? null,
+                    kontak: editAkunTarget.kontak ?? null,
+                    alamat: editAkunTarget.alamat ?? null,
+                  },
+                });
+                setEditAkunTarget(null);
+                await loadAkun();
+                await swalSuccess("Data rekanan diperbarui.");
+              } catch (err) {
+                await swalError((err as Error).message);
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
+            <div>
+              <label className="label">Nama Perusahaan / Pemohon *</label>
+              <input className="input" required value={editAkunTarget.nama} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, nama: e.target.value })} />
+            </div>
+            <div className="grid-2">
+              <div>
+                <label className="label">NIB</label>
+                <input className="input mono" value={editAkunTarget.nib ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, nib: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">No. Telepon</label>
+                <input className="input mono" value={editAkunTarget.kontak ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, kontak: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div>
+                <label className="label">Kualifikasi Usaha</label>
+                <input className="input" value={editAkunTarget.kualifikasi_usaha ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, kualifikasi_usaha: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Klasifikasi</label>
+                <input className="input" value={editAkunTarget.klasifikasi_usaha ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, klasifikasi_usaha: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <label className="label">Asosiasi</label>
+              <input className="input" value={editAkunTarget.asosiasi ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, asosiasi: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Alamat</label>
+              <textarea className="textarea" rows={2} value={editAkunTarget.alamat ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, alamat: e.target.value })} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditAkunTarget(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm">Simpan Perubahan</button>
+            </div>
+          </form>
+        )}
+      </HeroModal>
     </>
   );
 }

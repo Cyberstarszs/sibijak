@@ -4,7 +4,7 @@ import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/h
 import { verifyPemohonAccountByAdmin } from "@/services/auth.service";
 
 const verifySchema = z.object({
-  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]),
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK", "BATAL_VERIFIKASI"]),
   alasan: z.string().optional(),
   petugas_id: z.string().uuid().optional(),
 });

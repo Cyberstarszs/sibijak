@@ -66,11 +66,14 @@ interface PeraturanRow {
   judul: string;
   status: string;
   file_id: string | null;
+  file_nama?: string | null;
   tautan_eksternal: string | null;
 }
 
 export default function AdminPublikasiPage() {
   const [tab, setTab] = useTabQueryState("opd", ["opd", "halaman", "berita", "peraturan"] as const);
+  const [selectedBerIds, setSelectedBerIds] = useState<string[]>([]);
+  const [selectedPerIds, setSelectedPerIds] = useState<string[]>([]);
 
   // Profil OPD
   const [opdHistory, setOpdHistory] = useState<ProfilOpdRow[]>([]);
@@ -721,6 +724,24 @@ export default function AdminPublikasiPage() {
               <button type="button" className="btn btn-secondary" onClick={fillDefaultPublicCopy}>
                 Isi Teks Bawaan yang Kosong
               </button>
+              {isOpdDirty && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={async () => {
+                    const ok = await swalConfirm("Batalkan semua perubahan yang belum disimpan?", {
+                      title: "Reset Perubahan",
+                      danger: true,
+                      confirmText: "Ya, Batalkan",
+                    });
+                    if (!ok) return;
+                    setIsOpdDirty(false);
+                    await load();
+                  }}
+                >
+                  Batalkan Perubahan
+                </button>
+              )}
             </div>
           </form>
         </div>
@@ -728,6 +749,21 @@ export default function AdminPublikasiPage() {
 
       {tab === "halaman" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {opdHistory.length > 0 && (
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>Riwayat Tahun:</span>
+              {opdHistory.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  className={`btn btn-sm ${opdTahun === row.tahun ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => handleSwitchOpdYear(row)}
+                >
+                  {row.tahun}
+                </button>
+              ))}
+            </div>
+          )}
           <form onSubmit={saveProfilOpd} className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <div>
@@ -1060,8 +1096,45 @@ export default function AdminPublikasiPage() {
                 <option value="PUBLISHED">Terbit</option>
                 <option value="DRAFT">Draf</option>
               </AppSelect>
+              {(berSearch || berStatusFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setBerSearch("");
+                    setBerStatusFilter("");
+                  }}
+                >
+                  Atur Ulang
+                </button>
+              )}
             </div>
             <div className="filter-toolbar-actions">
+              {selectedBerIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedBerIds.length} berita terpilih?`, {
+                      title: "Hapus Berita Terpilih",
+                      danger: true,
+                      confirmText: "Ya, Hapus",
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedBerIds.map((id) => apiFetch(`/api/berita/${id}`, { method: "DELETE" })));
+                      const cnt = selectedBerIds.length;
+                      setSelectedBerIds([]);
+                      await load();
+                      await swalSuccess(`${cnt} berita dihapus.`);
+                    } catch (err) {
+                      await swalError((err as Error).message);
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedBerIds.length})
+                </button>
+              )}
               <a href="/berita" target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                 <ExternalLink size={14} strokeWidth={1.75} />
                 <span>Halaman Publik</span>
@@ -1079,11 +1152,33 @@ export default function AdminPublikasiPage() {
             ) : (
               <table className="table">
                 <thead>
-                  <tr><th>Judul</th><th>Lampiran</th><th>Dilihat</th><th>Status</th><th>Aksi</th></tr>
+                  <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua berita"
+                        checked={filteredBerita.length > 0 && filteredBerita.every((b) => selectedBerIds.includes(b.id))}
+                        onChange={(e) => setSelectedBerIds(e.target.checked ? filteredBerita.map((b) => b.id) : [])}
+                      />
+                    </th>
+                    <th>Judul</th><th>Lampiran</th><th>Dilihat</th><th>Status</th><th>Aksi</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {filteredBerita.map((b) => (
                     <tr key={b.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${b.judul}`}
+                          checked={selectedBerIds.includes(b.id)}
+                          onChange={(e) =>
+                            setSelectedBerIds((prev) =>
+                              e.target.checked ? [...prev, b.id] : prev.filter((x) => x !== b.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td><CompactCell text={b.judul} bold title="Judul Berita" /></td>
                       <td>
                         {b.file_id ? (
@@ -1134,9 +1229,15 @@ export default function AdminPublikasiPage() {
                               className="btn btn-primary btn-sm"
                               style={{ minWidth: "88px" }}
                               onClick={async () => {
+                                const ok = await swalConfirm(`Terbitkan berita "${b.judul}" ke halaman publik?`, {
+                                  title: "Terbitkan Berita",
+                                  confirmText: "Ya, Terbitkan",
+                                });
+                                if (!ok) return;
                                 try {
                                   await apiFetch(`/api/berita/${b.id}`, { method: "PATCH", body: { status: "PUBLISHED" } });
                                   await load();
+                                  await swalSuccess("Berita diterbitkan.");
                                 } catch (e2) {
                                   await swalError((e2 as Error).message);
                                 }
@@ -1150,9 +1251,16 @@ export default function AdminPublikasiPage() {
                               className="btn btn-secondary btn-sm"
                               style={{ minWidth: "88px" }}
                               onClick={async () => {
+                                const ok = await swalConfirm(`Arsipkan berita "${b.judul}" agar tidak tampil di publik?`, {
+                                  title: "Arsipkan Berita",
+                                  confirmText: "Ya, Arsipkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
                                 try {
                                   await apiFetch(`/api/berita/${b.id}`, { method: "PATCH", body: { status: "DRAFT" } });
                                   await load();
+                                  await swalSuccess("Berita diarsipkan.");
                                 } catch (e2) {
                                   await swalError((e2 as Error).message);
                                 }
@@ -1233,8 +1341,46 @@ export default function AdminPublikasiPage() {
                 <option value="PUBLISHED">Terbit</option>
                 <option value="DRAFT">Draf</option>
               </AppSelect>
+              {(perSearch || perKatFilter || perStatusFilter) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setPerSearch("");
+                    setPerKatFilter("");
+                    setPerStatusFilter("");
+                  }}
+                >
+                  Atur Ulang
+                </button>
+              )}
             </div>
             <div className="filter-toolbar-actions">
+              {selectedPerIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={async () => {
+                    const ok = await swalConfirm(`Hapus ${selectedPerIds.length} peraturan terpilih?`, {
+                      title: "Hapus Peraturan Terpilih",
+                      danger: true,
+                      confirmText: "Ya, Hapus",
+                    });
+                    if (!ok) return;
+                    try {
+                      await Promise.all(selectedPerIds.map((id) => apiFetch(`/api/peraturan/${id}`, { method: "DELETE" })));
+                      const cnt = selectedPerIds.length;
+                      setSelectedPerIds([]);
+                      await load();
+                      await swalSuccess(`${cnt} peraturan dihapus.`);
+                    } catch (err) {
+                      await swalError((err as Error).message);
+                    }
+                  }}
+                >
+                  Hapus Terpilih ({selectedPerIds.length})
+                </button>
+              )}
               <a href="/peraturan" target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
                 <ExternalLink size={14} strokeWidth={1.75} />
                 <span>Halaman Publik</span>
@@ -1252,11 +1398,33 @@ export default function AdminPublikasiPage() {
             ) : (
               <table className="table">
                 <thead>
-                  <tr><th>Kategori</th><th>Nomor / Tahun</th><th>Judul</th><th>Berkas</th><th>Status</th><th>Aksi</th></tr>
+                  <tr>
+                    <th style={{ width: "36px" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua peraturan"
+                        checked={filteredPeraturan.length > 0 && filteredPeraturan.every((p) => selectedPerIds.includes(p.id))}
+                        onChange={(e) => setSelectedPerIds(e.target.checked ? filteredPeraturan.map((p) => p.id) : [])}
+                      />
+                    </th>
+                    <th>Kategori</th><th>Nomor / Tahun</th><th>Judul</th><th>Berkas</th><th>Status</th><th>Aksi</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {filteredPeraturan.map((p) => (
                     <tr key={p.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${p.judul}`}
+                          checked={selectedPerIds.includes(p.id)}
+                          onChange={(e) =>
+                            setSelectedPerIds((prev) =>
+                              e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)
+                            )
+                          }
+                        />
+                      </td>
                       <td className="mono">{p.kategori}</td>
                       <td className="mono">{p.nomor} / {p.tahun}</td>
                       <td><CompactCell text={p.judul} title="Judul Peraturan" /></td>
@@ -1291,13 +1459,57 @@ export default function AdminPublikasiPage() {
                               setPerTahun(p.tahun);
                               setPerTautan(p.tautan_eksternal ?? "");
                               setPerFileId(p.file_id);
-                              setPerFileName(p.file_id ? "Terlampir" : null);
+                              setPerFileName(p.file_id ? (p.file_nama ?? "Terlampir") : null);
                               setPerStatus(p.status === "DRAFT" ? "DRAFT" : "PUBLISHED");
                               setShowPerModal(true);
                             }}
                           >
                             Ubah
                           </button>
+                          {p.status === "DRAFT" ? (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Terbitkan peraturan "${p.judul}" ke halaman publik?`, {
+                                  title: "Terbitkan Peraturan",
+                                  confirmText: "Ya, Terbitkan",
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/peraturan/${p.id}`, { method: "PATCH", body: { status: "PUBLISHED" } });
+                                  await load();
+                                  await swalSuccess("Peraturan diterbitkan.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Terbitkan
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const ok = await swalConfirm(`Arsipkan peraturan "${p.judul}" agar tidak tampil di publik?`, {
+                                  title: "Arsipkan Peraturan",
+                                  confirmText: "Ya, Arsipkan",
+                                  danger: true,
+                                });
+                                if (!ok) return;
+                                try {
+                                  await apiFetch(`/api/peraturan/${p.id}`, { method: "PATCH", body: { status: "DRAFT" } });
+                                  await load();
+                                  await swalSuccess("Peraturan diarsipkan.");
+                                } catch (e2) {
+                                  await swalError((e2 as Error).message);
+                                }
+                              }}
+                            >
+                              Arsipkan
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
@@ -1452,6 +1664,7 @@ export default function AdminPublikasiPage() {
                 await apiFetch(`/api/peraturan/${editPerId}`, {
                   method: "PATCH",
                   body: {
+                    kategori: perKat,
                     judul: perJudul,
                     nomor: perNomor,
                     tahun: perTahun,
@@ -1493,7 +1706,7 @@ export default function AdminPublikasiPage() {
           <div className="grid-2">
             <div>
               <label className="label" htmlFor="per-kat">Kategori *</label>
-              <AppSelect id="per-kat" value={perKat} disabled={Boolean(editPerId)} onChange={(e) => setPerKat(e.target.value)}>
+              <AppSelect id="per-kat" value={perKat} onChange={(e) => setPerKat(e.target.value)}>
                 {kategoriPeraturanList.length > 0 ? (
                   kategoriPeraturanList.map((k) => (
                     <option key={k.kode} value={k.kode}>{k.nama}</option>

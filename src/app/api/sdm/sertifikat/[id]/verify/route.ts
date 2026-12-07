@@ -7,7 +7,7 @@ import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/h
 import { rejectReasonSchema } from "@/lib/validation";
 
 const verifySchema = z.object({
-  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK"]),
+  keputusan: z.enum(["TERVERIFIKASI", "DITOLAK", "BATAL_VERIFIKASI"]),
   alasan: z.string().optional(),
   petugas_id: z.string().uuid().optional(),
 });
@@ -30,20 +30,23 @@ export const POST = withParamApiHandler<{ id: string }>(
         );
         if (cur.rowCount === 0) throw new NotFoundError("Sertifikat SDM tidak ditemukan");
 
+        const isBatal = body.keputusan === "BATAL_VERIFIKASI";
+        const nextStatus = isBatal ? "MENUNGGU_VERIFIKASI" : body.keputusan;
         await client.query(
           `UPDATE pemohon_sdm_sertifikat
            SET status_verifikasi = $1,
                alasan_tolak = $2,
                diverifikasi_oleh_petugas_id = $3,
-               diverifikasi_at = NOW(),
+               diverifikasi_at = $4,
                updated_at = NOW(),
-               updated_by = $4,
+               updated_by = $5,
                version = version + 1
-           WHERE id = $5`,
+           WHERE id = $6`,
           [
-            body.keputusan,
+            nextStatus,
             body.keputusan === "DITOLAK" ? body.alasan!.trim() : null,
-            petugasId,
+            isBatal ? null : petugasId,
+            isBatal ? null : new Date(),
             session.userId,
             params.id,
           ]
@@ -57,11 +60,11 @@ export const POST = withParamApiHandler<{ id: string }>(
           entitas: "pemohon_sdm_sertifikat",
           entitasId: params.id,
           nilaiLama: { status_verifikasi: cur.rows[0].status_verifikasi },
-          nilaiBaru: { status_verifikasi: body.keputusan, alasan: body.alasan ?? null },
+          nilaiBaru: { status_verifikasi: nextStatus, alasan: body.alasan ?? null },
           ip,
         });
 
-        return { id: params.id, status_verifikasi: body.keputusan };
+        return { id: params.id, status_verifikasi: nextStatus };
       }
     );
 

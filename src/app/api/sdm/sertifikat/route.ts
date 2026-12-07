@@ -93,6 +93,102 @@ export const POST = withApiHandler(async (req, { ip }) => {
   return ok(created, 201);
 });
 
+const patchCertSchema = z.object({
+  id: uuidSchema,
+  jenis_sertifikat: z.enum(["SKK", "SKA", "SKT", "LAINNYA"]).optional(),
+  nomor_sertifikat: z.string().trim().min(3).optional(),
+  klasifikasi: z.string().trim().min(2).optional(),
+  subklasifikasi: z.string().trim().optional().nullable(),
+  jenjang: z.string().trim().optional().nullable(),
+  penerbit: z.string().trim().optional().nullable(),
+  tanggal_terbit: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  tanggal_berlaku: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  file_id: uuidSchema.optional().nullable(),
+  petugas_id: uuidSchema.optional(),
+});
+
+export const PATCH = withApiHandler(async (req, { ip }) => {
+  const session = await requireAdminOrVerifiedPublik(req);
+  const body = patchCertSchema.parse(await parseJson(req));
+  if (body.tanggal_terbit && body.tanggal_berlaku && body.tanggal_berlaku < body.tanggal_terbit) {
+    throw new ValidationError("Tanggal berlaku sertifikat tidak boleh lebih awal dari tanggal terbit");
+  }
+  const petugasId = getPetugasIdFromReq(req, body);
+  const isAdmin = session.role === "ADMIN_DINAS";
+
+  const res = await withTx(
+    { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
+    async (client) => {
+      const cur = await client.query<{ id: string; status_verifikasi: string }>(
+        "SELECT id, status_verifikasi FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        [body.id]
+      );
+      if (cur.rowCount === 0) throw new NotFoundError("Sertifikat tidak ditemukan");
+      if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
+        throw new ForbiddenError("Sertifikat terverifikasi hanya dapat diubah Admin Dinas");
+      }
+
+      if (!isAdmin && body.file_id) {
+        await assertFilesOwnedByUser(client, [body.file_id], session.userId);
+      }
+
+      const nextStatus = isAdmin ? cur.rows[0].status_verifikasi : "MENUNGGU_VERIFIKASI";
+      await client.query(
+        `UPDATE pemohon_sdm_sertifikat
+         SET jenis_sertifikat = COALESCE($1, jenis_sertifikat),
+             nomor_sertifikat = COALESCE($2, nomor_sertifikat),
+             klasifikasi = COALESCE($3, klasifikasi),
+             subklasifikasi = CASE WHEN $4::boolean THEN $5 ELSE subklasifikasi END,
+             jenjang = CASE WHEN $6::boolean THEN $7 ELSE jenjang END,
+             penerbit = CASE WHEN $8::boolean THEN $9 ELSE penerbit END,
+             tanggal_terbit = CASE WHEN $10::boolean THEN $11::date ELSE tanggal_terbit END,
+             tanggal_berlaku = CASE WHEN $12::boolean THEN $13::date ELSE tanggal_berlaku END,
+             file_id = CASE WHEN $14::boolean THEN $15::uuid ELSE file_id END,
+             status_verifikasi = $16,
+             updated_at = NOW(),
+             updated_by = $17,
+             version = version + 1
+         WHERE id = $18`,
+        [
+          body.jenis_sertifikat ?? null,
+          body.nomor_sertifikat ?? null,
+          body.klasifikasi ?? null,
+          body.subklasifikasi !== undefined,
+          body.subklasifikasi ?? null,
+          body.jenjang !== undefined,
+          body.jenjang ?? null,
+          body.penerbit !== undefined,
+          body.penerbit ?? null,
+          body.tanggal_terbit !== undefined,
+          body.tanggal_terbit ?? null,
+          body.tanggal_berlaku !== undefined,
+          body.tanggal_berlaku ?? null,
+          body.file_id !== undefined,
+          body.file_id ?? null,
+          nextStatus,
+          session.userId,
+          body.id,
+        ]
+      );
+
+      await writeAuditLog(client, {
+        aktorTipe: isAdmin ? "ADMIN_DINAS" : "PUBLIK",
+        userId: session.userId,
+        petugasId,
+        aksi: "UPDATE_SDM_SERTIFIKAT",
+        entitas: "pemohon_sdm_sertifikat",
+        entitasId: body.id,
+        nilaiBaru: body,
+        ip,
+      });
+
+      return { id: body.id };
+    }
+  );
+
+  return ok(res);
+});
+
 export const DELETE = withApiHandler(async (req, { ip }) => {
   const session = await requireAdminOrVerifiedPublik(req);
   const url = new URL(req.url);

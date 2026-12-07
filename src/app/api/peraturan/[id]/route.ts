@@ -7,6 +7,7 @@ import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/h
 import { httpUrlSchema, uuidSchema } from "@/lib/validation";
 
 const patchSchema = z.object({
+  kategori: z.string().trim().min(1).optional(),
   judul: z.string().trim().min(3).optional(),
   nomor: z.string().trim().min(1).optional(),
   tahun: z.coerce.number().int().min(1945).max(2100).optional(),
@@ -35,6 +36,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
                status = COALESCE($4, status),
                tautan_eksternal = CASE WHEN $5::boolean THEN $6 ELSE tautan_eksternal END,
                file_id = CASE WHEN $7::boolean THEN $8 ELSE file_id END,
+               kategori = COALESCE($11, kategori),
                updated_at = NOW(),
                updated_by = $9,
                version = version + 1
@@ -50,6 +52,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             body.file_id ?? null,
             session.userId,
             params.id,
+            body.kategori ?? null,
           ]
         );
         await writeAuditLog(client, {

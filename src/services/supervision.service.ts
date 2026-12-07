@@ -127,7 +127,7 @@ export async function verifyObjek(params: {
   adminUserId: string;
   petugasId: string;
   objekId: string;
-  keputusan: "TERVERIFIKASI" | "DITOLAK";
+  keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI";
   alasan?: string;
   ip: string;
 }) {
@@ -144,6 +144,8 @@ export async function verifyObjek(params: {
       );
       if (existing.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
 
+      const nextStatus =
+        params.keputusan === "BATAL_VERIFIKASI" ? "MENUNGGU_VERIFIKASI" : params.keputusan;
       await client.query(
         `UPDATE objek
          SET status_verifikasi = $1,
@@ -153,7 +155,7 @@ export async function verifyObjek(params: {
              version = version + 1
          WHERE id = $4`,
         [
-          params.keputusan,
+          nextStatus,
           params.keputusan === "DITOLAK" ? params.alasan!.trim() : null,
           params.adminUserId,
           params.objekId,
@@ -168,11 +170,11 @@ export async function verifyObjek(params: {
         entitas: "objek",
         entitasId: params.objekId,
         nilaiLama: { status_verifikasi: existing.rows[0].status_verifikasi },
-        nilaiBaru: { status_verifikasi: params.keputusan },
+        nilaiBaru: { status_verifikasi: nextStatus },
         ip: params.ip,
       });
 
-      return { id: params.objekId, status_verifikasi: params.keputusan };
+      return { id: params.objekId, status_verifikasi: nextStatus };
     }
   );
 }

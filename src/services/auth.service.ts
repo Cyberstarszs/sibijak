@@ -850,7 +850,7 @@ export async function verifyPemohonAccountByAdmin(params: {
   adminUserId: string;
   petugasId: string;
   pemohonId: string;
-  keputusan: "TERVERIFIKASI" | "DITOLAK";
+  keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI";
   alasan?: string;
   ip: string;
 }) {
@@ -913,6 +913,8 @@ export async function verifyPemohonAccountByAdmin(params: {
         );
       }
 
+      const nextStatus =
+        params.keputusan === "BATAL_VERIFIKASI" ? "MENUNGGU_VERIFIKASI" : params.keputusan;
       await client.query(
         `UPDATE pemohon
          SET status_verifikasi = $1,
@@ -922,14 +924,14 @@ export async function verifyPemohonAccountByAdmin(params: {
              version = version + 1
          WHERE id = $4`,
         [
-          params.keputusan,
+          nextStatus,
           params.keputusan === "DITOLAK" ? params.alasan!.trim() : null,
           params.adminUserId,
           params.pemohonId,
         ]
       );
 
-      if (row.user_id) {
+      if (row.user_id && params.keputusan !== "BATAL_VERIFIKASI") {
         await client.query(
           `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)
            VALUES ($1, 'VERIFIKASI_AKUN', $2, $3, '/portal')`,
@@ -952,7 +954,7 @@ export async function verifyPemohonAccountByAdmin(params: {
         entitasId: params.pemohonId,
         nilaiLama: { status_verifikasi: row.status_verifikasi },
         nilaiBaru: {
-          status_verifikasi: params.keputusan,
+          status_verifikasi: nextStatus,
           alasan_tolak: params.keputusan === "DITOLAK" ? params.alasan : null,
         },
         ip: params.ip,
