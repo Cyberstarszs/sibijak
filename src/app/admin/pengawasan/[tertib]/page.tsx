@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, FileCheck2, FolderKanban, ListChecks, MapPin, Pencil, Plus, RotateCcw, Search, Target, Users, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, FileCheck2, FolderKanban, ListChecks, MapPin, Pencil, Plus, RotateCcw, Search, Send, Target, Users, Wallet } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { HeroModal } from "@/components/HeroModal";
@@ -188,6 +188,13 @@ export default function AdminPengawasanTertibPage() {
 
   // Buat Permintaan Simak
   const [showCreateSimakModal, setShowCreateSimakModal] = useState(false);
+  const [showSendPermintaanModal, setShowSendPermintaanModal] = useState(false);
+  const [sendRencanaId, setSendRencanaId] = useState("");
+  const [sendObjekId, setSendObjekId] = useState("");
+  const [sendSimakDefId, setSendSimakDefId] = useState("");
+  const [sendSasaranPeran, setSendSasaranPeran] = useState<"PEMILIK" | "PPK" | "PENYEDIA_BUJK">("PEMILIK");
+  const [sendRencanaObjekList, setSendRencanaObjekList] = useState<Array<{ id: string; objek_id: string; nama: string; tipe: string; has_portal_akun?: boolean }>>([]);
+  const [sendBusy, setSendBusy] = useState(false);
   const [showSimakDocsModal, setShowSimakDocsModal] = useState(false);
   const [reqRencanaId, setReqRencanaId] = useState("");
   const [reqJenisPengawasan, setReqJenisPengawasan] = useState<"RUTIN" | "INSIDENTAL">("RUTIN");
@@ -672,6 +679,72 @@ export default function AdminPengawasanTertibPage() {
       }
     }
     return fallbackKode ? `Objek Simak ${fallbackKode}` : "Objek Simak";
+  }
+
+  async function openSendPermintaanModal(defaultKode?: string) {
+    const aktifRencana = rencanaList.filter((r) => r.status === "AKTIF_DISAHKAN");
+    const chosenRencanaId =
+      aktifRencana.find((r) => r.id === selectedRencanaId)?.id ?? aktifRencana[0]?.id ?? "";
+    const def =
+      (defaultKode ? simakDefs.find((d) => d.kode === defaultKode) : undefined) ?? simakDefs[0];
+    setSendRencanaId(chosenRencanaId);
+    setSendSimakDefId(def?.id ?? "");
+    setSendSasaranPeran(cfg.enumVal === "PENYELENGGARAAN" ? "PENYEDIA_BUJK" : "PEMILIK");
+    setSendObjekId("");
+    setSendRencanaObjekList([]);
+    setShowSendPermintaanModal(true);
+    if (chosenRencanaId) {
+      await loadSendRencanaObjek(chosenRencanaId);
+    }
+  }
+
+  async function loadSendRencanaObjek(rencanaId: string) {
+    if (!rencanaId) {
+      setSendRencanaObjekList([]);
+      setSendObjekId("");
+      return;
+    }
+    try {
+      const res = await apiFetch<{
+        objek: Array<{ id: string; objek_id: string; nama: string; tipe: string; has_portal_akun?: boolean }>;
+      }>(`/api/rencana/${rencanaId}`);
+      const portalEligible = res.objek.filter((o) => o.has_portal_akun);
+      setSendRencanaObjekList(portalEligible);
+      setSendObjekId(portalEligible[0]?.objek_id ?? "");
+    } catch {
+      setSendRencanaObjekList([]);
+      setSendObjekId("");
+    }
+  }
+
+  async function submitSendPermintaan(e: React.FormEvent) {
+    e.preventDefault();
+    if (sendBusy) return;
+    if (!sendRencanaId || !sendObjekId || !sendSimakDefId) {
+      await swalError("Rencana, Objek, dan Kode Simak wajib dipilih.");
+      return;
+    }
+    setSendBusy(true);
+    try {
+      await apiFetch("/api/simak/permintaan", {
+        method: "POST",
+        body: {
+          jenis_pengawasan: "RUTIN",
+          rencana_id: sendRencanaId,
+          objek_id: sendObjekId,
+          simak_definisi_id: sendSimakDefId,
+          sasaran_peran: sendSasaranPeran,
+          kirim_ke_portal: true,
+        },
+      });
+      setShowSendPermintaanModal(false);
+      await loadAll();
+      await swalSuccess("Permintaan Simak berhasil dikirim ke Portal perusahaan.");
+    } catch (err) {
+      await swalError((err as Error).message);
+    } finally {
+      setSendBusy(false);
+    }
   }
 
   async function createPermintaan(e: React.FormEvent, submitIsian = true) {
@@ -2200,6 +2273,14 @@ export default function AdminPengawasanTertibPage() {
                   )}
                   <button
                     type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openSendPermintaanModal(activeKode || cfg.codes[0])}
+                  >
+                    <Send size={15} strokeWidth={1.75} />
+                    <span>Kirim Permintaan</span>
+                  </button>
+                  <button
+                    type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => openTambahSimakModal(activeKode || cfg.codes[0])}
                   >
@@ -2542,7 +2623,122 @@ export default function AdminPengawasanTertibPage() {
             </div>
           )}
 
-          {(() => {
+            <HeroModal
+              isOpen={showSendPermintaanModal}
+              onOpenChange={setShowSendPermintaanModal}
+              title="Kirim Permintaan Simak"
+              subtitle="Kirim daftar simak ke perusahaan di Portal (tenggat 14 hari kerja)"
+              icon={<Send size={18} strokeWidth={1.75} />}
+              size="md"
+              maxWidth="560px"
+            >
+              <form onSubmit={submitSendPermintaan} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <div>
+                  <label className="label" htmlFor="sp-ren">Rencana Disahkan *</label>
+                  <AppSelect
+                    id="sp-ren"
+                    required
+                    value={sendRencanaId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSendRencanaId(nextId);
+                      void loadSendRencanaObjek(nextId);
+                    }}
+                  >
+                    <option value="">Pilih</option>
+                    {rencanaList
+                      .filter((r) => r.status === "AKTIF_DISAHKAN")
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.tahun} — {r.judul}
+                        </option>
+                      ))}
+                  </AppSelect>
+                  {rencanaList.filter((r) => r.status === "AKTIF_DISAHKAN").length === 0 && (
+                    <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--warn-fg)" }}>
+                      Belum ada rencana berstatus Disahkan. Sahkan rencana di tab Perencanaan terlebih dahulu.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="label" htmlFor="sp-obj">Objek Pengawasan *</label>
+                  <AppSelect
+                    id="sp-obj"
+                    required
+                    value={sendObjekId}
+                    onChange={(e) => setSendObjekId(e.target.value)}
+                  >
+                    <option value="">Pilih</option>
+                    {sendRencanaObjekList.map((o) => (
+                      <option key={o.objek_id} value={o.objek_id}>
+                        [{o.tipe}] {o.nama}
+                      </option>
+                    ))}
+                  </AppSelect>
+                  {sendRencanaId && sendRencanaObjekList.length === 0 && (
+                    <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--warn-fg)" }}>
+                      Tidak ada objek dengan akun Portal perusahaan pada rencana ini (objek didaftarkan manual oleh Admin — gunakan Tambah Simak).
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid-2">
+                  <div>
+                    <label className="label" htmlFor="sp-def">Kode Simak *</label>
+                    <AppSelect
+                      id="sp-def"
+                      required
+                      value={sendSimakDefId}
+                      onChange={(e) => setSendSimakDefId(e.target.value)}
+                    >
+                      <option value="">Pilih</option>
+                      {simakDefs.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.kode} — {d.judul.slice(0, 42)}
+                        </option>
+                      ))}
+                    </AppSelect>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="sp-sas">Sasaran *</label>
+                    <AppSelect
+                      id="sp-sas"
+                      required
+                      value={sendSasaranPeran}
+                      onChange={(e) =>
+                        setSendSasaranPeran(e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK")
+                      }
+                    >
+                      {cfg.enumVal === "PENYELENGGARAAN" ? (
+                        <>
+                          <option value="PENYEDIA_BUJK">Penyedia / BUJK</option>
+                          <option value="PPK">PPK / Pengguna Jasa</option>
+                        </>
+                      ) : (
+                        <option value="PEMILIK">Pemilik / Perusahaan</option>
+                      )}
+                    </AppSelect>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowSendPermintaanModal(false)}
+                    disabled={sendBusy}
+                  >
+                    Batal
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={sendBusy || !sendRencanaId || !sendObjekId}>
+                    {sendBusy ? "Mengirim..." : "Kirim Permintaan"}
+                  </button>
+                </div>
+              </form>
+            </HeroModal>
+
+            {(() => {
             const createDef = simakDefs.find((d) => d.id === reqSimakDefId);
             return (
               <HeroModal

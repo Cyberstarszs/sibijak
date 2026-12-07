@@ -141,6 +141,7 @@ const createSchema = z.object({
   nama_objek: z.string().trim().min(1).max(300).optional(),
   simak_definisi_id: uuidSchema,
   sasaran_peran: z.enum(["PEMILIK", "PPK", "PENYEDIA_BUJK"]).default("PEMILIK"),
+  kirim_ke_portal: z.boolean().optional().default(false),
   petugas_id: uuidSchema.optional(),
 });
 
@@ -164,6 +165,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
     namaObjek: body.nama_objek,
     simakDefinisiId: body.simak_definisi_id,
     sasaranPeran: body.sasaran_peran,
+    kirimKePortal: body.kirim_ke_portal,
     ip,
   });
 

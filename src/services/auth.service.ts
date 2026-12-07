@@ -38,7 +38,7 @@ import {
   validatePersonName,
   validatePhone,
 } from "@/lib/registration-validation";
-import { rejectReasonSchema, uuidSchema } from "@/lib/validation";
+import { computeAutomaticKewenangan, rejectReasonSchema, uuidSchema } from "@/lib/validation";
 import { env } from "@/lib/env";
 
 export const registerPublikSchema = z.object({
@@ -875,6 +875,7 @@ export async function verifyPemohonAccountByAdmin(params: {
       const existing = await client.query<{
         id: string;
         user_id: string | null;
+        jenis_pemohon: string;
         nama: string;
         nama_pemilik: string | null;
         nib: string | null;
@@ -888,7 +889,7 @@ export async function verifyPemohonAccountByAdmin(params: {
         status_akun: string | null;
         email: string | null;
       }>(
-        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
+        `SELECT p.id, p.user_id, p.jenis_pemohon, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
                 p.kualifikasi_usaha, p.klasifikasi_usaha, p.asosiasi, p.kontak, p.alamat,
                 p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
@@ -947,6 +948,40 @@ export async function verifyPemohonAccountByAdmin(params: {
           params.pemohonId,
         ]
       );
+
+      if (params.keputusan === "TERVERIFIKASI") {
+        const dalamKewenangan = computeAutomaticKewenangan({
+          tipeObjek: "USAHA",
+          jenisPemohon: row.jenis_pemohon,
+          kualifikasiUsaha: row.kualifikasi_usaha,
+        });
+        const existingObj = await client.query<{ id: string; status_verifikasi: string }>(
+          `SELECT id, status_verifikasi FROM objek
+           WHERE pemohon_id = $1 AND tipe = 'USAHA' AND deleted_at IS NULL
+           ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
+          [params.pemohonId]
+        );
+        if (existingObj.rowCount === 0) {
+          await client.query(
+            `INSERT INTO objek (
+               pemohon_id, tipe, nama, lokasi, dalam_kewenangan,
+               is_kewenangan_override, status_verifikasi, created_by
+             ) VALUES ($1, 'USAHA', $2, $3, $4, FALSE, 'TERVERIFIKASI', $5)`,
+            [params.pemohonId, row.nama, row.alamat, dalamKewenangan, params.adminUserId]
+          );
+        } else if (existingObj.rows[0].status_verifikasi !== "TERVERIFIKASI") {
+          await client.query(
+            `UPDATE objek
+             SET status_verifikasi = 'TERVERIFIKASI',
+                 alasan_tolak = NULL,
+                 dalam_kewenangan = CASE WHEN is_kewenangan_override = FALSE THEN $1 ELSE dalam_kewenangan END,
+                 updated_at = NOW(),
+                 updated_by = $2
+             WHERE id = $3`,
+            [dalamKewenangan, params.adminUserId, existingObj.rows[0].id]
+          );
+        }
+      }
 
       if (row.user_id && params.keputusan !== "BATAL_VERIFIKASI") {
         await client.query(
@@ -1059,6 +1094,7 @@ export async function resendPemohonAccessEmail(params: {
       const existing = await client.query<{
         id: string;
         user_id: string | null;
+        jenis_pemohon: string;
         nama: string;
         nama_pemilik: string | null;
         nib: string | null;
@@ -1073,7 +1109,7 @@ export async function resendPemohonAccessEmail(params: {
         status_akun: string | null;
         email: string | null;
       }>(
-        `SELECT p.id, p.user_id, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
+        `SELECT p.id, p.user_id, p.jenis_pemohon, p.nama, p.nama_pemilik, p.nib, p.npwp_encrypted,
                 p.kualifikasi_usaha, p.klasifikasi_usaha, p.asosiasi, p.kontak, p.alamat,
                 p.status_registrasi, p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
@@ -1193,6 +1229,7 @@ export async function deletePemohonAkunByAdmin(params: {
       const existing = await client.query<{
         id: string;
         user_id: string | null;
+        jenis_pemohon: string;
         nama: string;
         email: string | null;
         user_role: string | null;
@@ -1223,7 +1260,15 @@ export async function deletePemohonAkunByAdmin(params: {
         sdm_count: number;
       }>(
         `SELECT
-           (SELECT COUNT(*)::int FROM objek WHERE pemohon_id = $1 AND deleted_at IS NULL) AS objek_count,
+           (SELECT COUNT(*)::int FROM objek o WHERE o.pemohon_id = $1 AND o.deleted_at IS NULL
+            AND (
+              o.tipe <> 'USAHA'
+              OR EXISTS (SELECT 1 FROM rencana_objek ro WHERE ro.objek_id = o.id AND ro.deleted_at IS NULL)
+              OR EXISTS (SELECT 1 FROM permintaan_simak ps WHERE ps.objek_id = o.id AND ps.deleted_at IS NULL)
+              OR EXISTS (SELECT 1 FROM insidental i WHERE i.objek_id = o.id AND i.deleted_at IS NULL)
+              OR EXISTS (SELECT 1 FROM pengaduan pg WHERE pg.objek_id = o.id AND pg.deleted_at IS NULL)
+            )
+           ) AS objek_count,
            (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE (penyedia_pemohon_id = $1 OR pengguna_jasa_pemohon_id = $1) AND deleted_at IS NULL) AS paket_count,
            (SELECT COUNT(*)::int FROM kecelakaan WHERE pemohon_id = $1 AND deleted_at IS NULL) AS kecelakaan_count,
            (SELECT COUNT(*)::int FROM laporan_pelaku WHERE pemohon_id = $1 AND deleted_at IS NULL) AS laporan_count,
@@ -1243,6 +1288,13 @@ export async function deletePemohonAkunByAdmin(params: {
           `Data rekanan "${row.nama}" tidak dapat dihapus karena masih terhubung dengan ${blockers.join(", ")}.`
         );
       }
+
+      await client.query(
+        `UPDATE objek
+         SET deleted_at = NOW(), updated_at = NOW(), updated_by = $2
+         WHERE pemohon_id = $1 AND tipe = 'USAHA' AND deleted_at IS NULL`,
+        [params.pemohonId, params.adminUserId]
+      );
 
       await client.query(
         `UPDATE pemohon_dokumen

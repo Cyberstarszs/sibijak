@@ -219,6 +219,7 @@ export async function createPermintaanSimak(params: {
   namaObjek?: string | null;
   simakDefinisiId: string;
   sasaranPeran: "PEMILIK" | "PPK" | "PENYEDIA_BUJK";
+  kirimKePortal?: boolean;
   tanggalKirim?: Date;
   ip: string;
 }) {
@@ -362,11 +363,16 @@ export async function createPermintaanSimak(params: {
            WHEN $2 = 'PPK' THEN COALESCE(pk.pengguna_jasa_pemohon_id, o.pemohon_id)
            WHEN $2 = 'PENYEDIA_BUJK' THEN pk.penyedia_pemohon_id
            ELSE o.pemohon_id
-         END
-         JOIN users u ON u.id = pem.user_id
+         END AND pem.deleted_at IS NULL
+         JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
          WHERE o.id = $1`,
         [resolvedObjekId, params.sasaranPeran]
       );
+      if (params.kirimKePortal && !targetUser.rows[0]?.user_id) {
+        throw new ValidationError(
+          "Objek atau sasaran yang dipilih tidak memiliki akun Portal perusahaan aktif; gunakan Tambah Simak untuk input langsung oleh Admin"
+        );
+      }
       if (targetUser.rows[0]?.user_id) {
         await client.query(
           `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)

@@ -21,7 +21,15 @@ export const GET = withParamApiHandler<{ id: string }>(
 
         const objekList = await client.query(
           `SELECT ro.id, ro.jadwal_mulai, ro.jadwal_selesai,
-                  o.id AS objek_id, o.nama, o.tipe, o.lokasi, o.koordinat, o.dalam_kewenangan
+                  o.id AS objek_id, o.nama, o.tipe, o.lokasi, o.koordinat, o.dalam_kewenangan,
+                  EXISTS (
+                    SELECT 1
+                    FROM pemohon pem
+                    JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
+                    LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
+                    WHERE pem.deleted_at IS NULL
+                      AND pem.id IN (o.pemohon_id, pk.pengguna_jasa_pemohon_id, pk.penyedia_pemohon_id)
+                  ) AS has_portal_akun
            FROM rencana_objek ro
            JOIN objek o ON o.id = ro.objek_id
            WHERE ro.rencana_id = $1 AND ro.deleted_at IS NULL`,
