@@ -725,12 +725,15 @@ export default function AdminPengawasanTertibPage() {
     }
   }
 
-  async function deleteLap(id: string) {
-    const ok = await swalConfirm("Hapus draf laporan pengawasan ini?", {
-      title: "Hapus Laporan",
-      confirmText: "Ya, Hapus",
-      danger: true,
-    });
+  async function deleteLap(id: string, judul?: string) {
+    const ok = await swalConfirm(
+      judul ? `Hapus laporan "${judul}"?` : "Hapus laporan pengawasan ini?",
+      {
+        title: "Hapus Laporan",
+        confirmText: "Ya, Hapus",
+        danger: true,
+      }
+    );
     if (!ok) return;
     try {
       await apiFetch(`/api/laporan-pengawasan/${id}`, { method: "DELETE" });
@@ -3083,6 +3086,13 @@ export default function AdminPengawasanTertibPage() {
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => openLapDetail(l.id)}>
                             Detail
                           </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => deleteLap(l.id, l.judul)}
+                          >
+                            Hapus
+                          </button>
                           {l.status === "DRAFT" && (
                             <>
                               <button
@@ -3207,15 +3217,13 @@ export default function AdminPengawasanTertibPage() {
                       Unduh Berkas Lampiran
                     </a>
                   )}
-                  {lapItems.find((x) => x.id === lapDetail.id)?.status === "DRAFT" && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => deleteLap(lapDetail.id)}
-                    >
-                      Hapus Draf
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => deleteLap(lapDetail.id, lapDetail.judul)}
+                  >
+                    Hapus Laporan
+                  </button>
                 </div>
 
                 {ringkasanEntries.length > 0 && (

@@ -5,6 +5,7 @@ import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { blindIndex, encryptSensitive } from "@/lib/crypto";
 import { ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
+import { normalizeDigitsId, validateNikDigits } from "@/lib/registration-validation";
 import { uuidSchema } from "@/lib/validation";
 
 function maskNik(nik?: string | null): string | null {
@@ -120,7 +121,17 @@ export const GET = withApiHandler(async (req) => {
 const createSdmSchema = z.object({
   pemohon_id: uuidSchema.optional(),
   nama: z.string().trim().min(2),
-  nik: z.string().trim().min(16, "NIK minimal 16 digit").max(20).optional().nullable(),
+  nik: z
+    .string()
+    .trim()
+    .transform((v) => normalizeDigitsId(v))
+    .superRefine((val, ctx) => {
+      if (!val) return;
+      const err = validateNikDigits(val);
+      if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+    })
+    .optional()
+    .nullable(),
   jenis_kelamin: z.enum(["L", "P"]).default("L"),
   jabatan_kerja: z.string().trim().min(2),
   pendidikan: z.string().trim().optional().nullable(),

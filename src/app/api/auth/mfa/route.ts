@@ -1,17 +1,36 @@
 import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import {
+  attachSessionCookies,
   decodeStoredMfaSecret,
   generateTotpSecret,
   requireAdmin,
+  signSessionToken,
   verifyTotpCodeWithStep,
 } from "@/lib/auth";
-import { decryptSensitive, encryptSensitive } from "@/lib/crypto";
+import { decryptSensitive, encryptSensitive, generateRandomToken } from "@/lib/crypto";
 import { UnauthorizedError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
+
+async function buildRotatedMfaResponse(
+  req: Request,
+  userId: string,
+  sessionVersion: number,
+  mfaEnabled: boolean
+): Promise<NextResponse> {
+  const sessionToken = await signSessionToken({
+    userId,
+    role: "ADMIN_DINAS",
+    sessionVersion,
+  });
+  const csrfToken = generateRandomToken(16);
+  const res = NextResponse.json({ data: { mfaEnabled } });
+  return attachSessionCookies(res, req, sessionToken, csrfToken);
+}
 
 const BASE32_RX = /^[A-Z2-7]+=*$/i;
 
@@ -34,7 +53,9 @@ export const POST = withApiHandler(async (req, { ip }) => {
     const generated = generateTotpSecret(session.email);
     const pendingEncrypted = encryptSensitive(generated.secretBase32);
 
-    await withTx({ role: "ADMIN_DINAS", userId: session.userId }, async (client) => {
+    const nextSessionVersion = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
       const cur = await client.query<{ mfa_secret: string | null }>(
         "SELECT mfa_secret FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         [session.userId]
@@ -71,7 +92,9 @@ export const POST = withApiHandler(async (req, { ip }) => {
       throw new UnauthorizedError("Kata sandi saat ini wajib diisi untuk mengaktifkan MFA");
     }
 
-    await withTx({ role: "ADMIN_DINAS", userId: session.userId }, async (client) => {
+    const nextSessionVersion = await withTx(
+      { role: "ADMIN_DINAS", userId: session.userId },
+      async (client) => {
       const cur = await client.query<{
         password_hash: string;
         mfa_secret: string | null;
@@ -113,7 +136,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
       }
 
       const encryptedSecret = encryptSensitive(pendingSecret);
-      await client.query(
+      const updRes = await client.query<{ session_version: number }>(
         `UPDATE users
          SET mfa_secret = $1,
              pending_mfa_secret_encrypted = NULL,
@@ -122,7 +145,8 @@ export const POST = withApiHandler(async (req, { ip }) => {
              session_version = session_version + 1,
              updated_at = NOW(),
              updated_by = $3
-         WHERE id = $3`,
+         WHERE id = $3
+         RETURNING session_version`,
         [encryptedSecret, totpCheck.step, session.userId]
       );
 
@@ -135,16 +159,20 @@ export const POST = withApiHandler(async (req, { ip }) => {
         entitasId: session.userId,
         ip,
       });
+
+      return updRes.rows[0].session_version;
     });
 
-    return ok({ mfaEnabled: true });
+    return buildRotatedMfaResponse(req, session.userId, nextSessionVersion, true);
   }
 
   if (!body.current_password) {
     throw new UnauthorizedError("Kata sandi saat ini wajib diisi untuk menonaktifkan MFA");
   }
 
-  await withTx({ role: "ADMIN_DINAS", userId: session.userId }, async (client) => {
+  const nextSessionVersion = await withTx(
+    { role: "ADMIN_DINAS", userId: session.userId },
+    async (client) => {
     const cur = await client.query<{ password_hash: string; mfa_secret: string | null }>(
       "SELECT password_hash, mfa_secret FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
       [session.userId]
@@ -164,7 +192,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
       }
     }
 
-    await client.query(
+    const updRes = await client.query<{ session_version: number }>(
       `UPDATE users
        SET mfa_secret = NULL,
            pending_mfa_secret_encrypted = NULL,
@@ -173,7 +201,8 @@ export const POST = withApiHandler(async (req, { ip }) => {
            session_version = session_version + 1,
            updated_at = NOW(),
            updated_by = $1
-       WHERE id = $1`,
+       WHERE id = $1
+       RETURNING session_version`,
       [session.userId]
     );
     await writeAuditLog(client, {
@@ -185,6 +214,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
       entitasId: session.userId,
       ip,
     });
+    return updRes.rows[0].session_version;
   });
-  return ok({ mfaEnabled: false });
+  return buildRotatedMfaResponse(req, session.userId, nextSessionVersion, false);
 });

@@ -4,6 +4,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
+import { normalizeDigitsId } from "@/lib/registration-validation";
 import { computeAutomaticKewenangan, paginationSchema, parseOptionalYearParam, uuidSchema } from "@/lib/validation";
 
 export const GET = withApiHandler(async (req) => {
@@ -114,9 +115,13 @@ export const POST = withApiHandler(async (req, { ip }) => {
             "FR-REG-03: Wajib memilih penyedia_pemohon_id atau menyertakan penyedia_tamu (nama + NIB)"
           );
         }
+        const normalizedGuestNib = normalizeDigitsId(body.penyedia_tamu.nib);
+        if (!/^\d{5,20}$/.test(normalizedGuestNib)) {
+          throw new ValidationError("NIB penyedia tamu minimal 5 digit angka");
+        }
         const existingGuest = await client.query<{ id: string }>(
-          "SELECT id FROM pemohon WHERE nib = $1 AND deleted_at IS NULL",
-          [body.penyedia_tamu.nib]
+          "SELECT id FROM pemohon WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1 AND deleted_at IS NULL",
+          [normalizedGuestNib]
         );
         if (existingGuest.rowCount && existingGuest.rowCount > 0) {
           penyediaId = existingGuest.rows[0].id;
@@ -127,7 +132,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
                status_verifikasi, created_by
              ) VALUES ('TAMU_BELUM_TERDAFTAR', 'BUJK', 'BADAN', $1, $2, 'DRAFT', $3)
              RETURNING id`,
-            [body.penyedia_tamu.nama, body.penyedia_tamu.nib, session.userId]
+            [body.penyedia_tamu.nama, normalizedGuestNib, session.userId]
           );
           penyediaId = guest.rows[0].id;
         }

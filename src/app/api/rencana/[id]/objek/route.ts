@@ -17,11 +17,20 @@ export const POST = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {
     const session = await requireAdmin(req);
     const body = schema.parse(await parseJson(req));
+    if (body.jadwal_mulai && body.jadwal_selesai && body.jadwal_selesai < body.jadwal_mulai) {
+      throw new ValidationError("Tanggal selesai jadwal harus >= tanggal mulai");
+    }
     const petugasId = getPetugasIdFromReq(req, body);
 
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ id: string }>(
+          "SELECT id FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+
         const obj = await client.query<{
           dalam_kewenangan: boolean;
           status_verifikasi: string;

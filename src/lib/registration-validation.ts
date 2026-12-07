@@ -172,11 +172,23 @@ export function validateNpwp(raw: string): string | null {
   return null;
 }
 
+export function normalizeDigitsId(raw: string): string {
+  return raw.trim().replace(/[\s-]/g, "");
+}
+
+export function validateNikDigits(raw: string): string | null {
+  const digits = normalizeDigitsId(raw);
+  if (!/^\d{16}$/.test(digits)) {
+    return "NIK harus berisi tepat 16 digit angka.";
+  }
+  return null;
+}
+
 export function validateNib(raw: string): string | null {
   const trimmed = collapseSpaces(raw);
   if (!trimmed) return "NIB wajib diisi.";
   if (/[a-zA-Z]/.test(trimmed)) return "NIB hanya boleh berisi angka.";
-  const digits = trimmed.replace(/[\s-]/g, "");
+  const digits = normalizeDigitsId(trimmed);
   if (!/^\d+$/.test(digits)) return "Format NIB tidak valid.";
   if (digits.length < 13 || digits.length > 20) {
     return "NIB minimal 13 digit angka.";

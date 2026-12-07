@@ -1,7 +1,7 @@
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { ConflictError, NotFoundError } from "@/lib/errors";
+import { NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, withParamApiHandler } from "@/lib/http";
 
 export const GET = withParamApiHandler<{ id: string }>(
@@ -35,9 +35,6 @@ export const DELETE = withParamApiHandler<{ id: string }>(
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Laporan pengawasan tidak ditemukan");
-        if (cur.rows[0].status === "TERVERIFIKASI") {
-          throw new ConflictError("INV-13: Laporan pengawasan TERVERIFIKASI tidak dapat dihapus");
-        }
         await client.query(
           "UPDATE laporan_pengawasan SET deleted_at = NOW(), updated_by = $1 WHERE id = $2",
           [session.userId, params.id]
@@ -49,6 +46,7 @@ export const DELETE = withParamApiHandler<{ id: string }>(
           aksi: "SOFT_DELETE_LAPORAN_PENGAWASAN",
           entitas: "laporan_pengawasan",
           entitasId: params.id,
+          nilaiLama: { status: cur.rows[0].status },
           ip,
         });
         return { deleted: true };

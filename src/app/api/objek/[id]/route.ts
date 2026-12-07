@@ -57,13 +57,19 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           throw new ForbiddenError("Pemilik hanya dapat mengubah objek pada status DRAFT atau DITOLAK");
         }
 
-        const nextStatus = body.submit ? "MENUNGGU_VERIFIKASI" : status;
+        const isAdmin = session.role === "ADMIN_DINAS";
+        const nextStatus = body.submit
+          ? isAdmin
+            ? "TERVERIFIKASI"
+            : "MENUNGGU_VERIFIKASI"
+          : status;
         await client.query(
           `UPDATE objek
            SET nama = COALESCE($1, nama),
                lokasi = COALESCE($2, lokasi),
                koordinat = COALESCE($3, koordinat),
                status_verifikasi = $4,
+               alasan_tolak = NULL,
                updated_at = NOW(),
                updated_by = $5,
                version = version + 1

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import * as OTPAuth from "otpauth";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import { env } from "./env";
 import { decryptSensitive, hashToken } from "./crypto";
 import { withTx } from "@/db/pool";
@@ -9,6 +10,38 @@ import { ForbiddenError, UnauthorizedError } from "./errors";
 
 export const SESSION_COOKIE_NAME = "sipjaki_session";
 export const CSRF_COOKIE_NAME = "sipjaki_csrf";
+
+export function attachSessionCookies(
+  res: NextResponse,
+  req: Request,
+  sessionToken: string,
+  csrfToken: string,
+  maxAgeSeconds = 60 * 60 * 12
+): NextResponse {
+  const protoHeader = env.trustProxy
+    ? req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
+    : null;
+  const isHttps =
+    process.env.NODE_ENV === "production" ||
+    protoHeader === "https" ||
+    new URL(req.url).protocol === "https:";
+
+  res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    path: "/",
+    maxAge: maxAgeSeconds,
+  });
+  res.cookies.set(CSRF_COOKIE_NAME, csrfToken, {
+    httpOnly: false,
+    secure: isHttps,
+    sameSite: "lax",
+    path: "/",
+    maxAge: maxAgeSeconds,
+  });
+  return res;
+}
 
 export interface SessionPayload {
   userId: string;

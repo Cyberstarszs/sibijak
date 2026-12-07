@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
+import { NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { assertNotFutureDateWib, uuidSchema } from "@/lib/validation";
 
@@ -18,8 +19,8 @@ export const GET = withApiHandler(async (req) => {
       const items = await client.query(
         `SELECT k.*, pk.nama AS paket_nama, pem.nama AS perusahaan_nama
          FROM kecelakaan k
-         JOIN paket_pekerjaan pk ON pk.id = k.paket_id
-         LEFT JOIN pemohon pem ON pem.id = k.pemohon_id
+         JOIN paket_pekerjaan pk ON pk.id = k.paket_id AND pk.deleted_at IS NULL
+         LEFT JOIN pemohon pem ON pem.id = k.pemohon_id AND pem.deleted_at IS NULL
          WHERE k.deleted_at IS NULL
          ORDER BY k.waktu DESC`
       );
@@ -54,6 +55,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const created = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
+      const pkCheck = await client.query<{ id: string }>(
+        "SELECT id FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+        [body.paket_id]
+      );
+      if (pkCheck.rowCount === 0) {
+        throw new NotFoundError("Paket pekerjaan tidak ditemukan atau sudah dihapus");
+      }
+
       const res = await client.query<{ id: string }>(
         `INSERT INTO kecelakaan (
            paket_id, pemohon_id, lokasi, waktu, deskripsi,

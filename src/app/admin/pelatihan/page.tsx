@@ -156,6 +156,26 @@ export default function AdminPelatihanPage() {
     }
   }
 
+  async function handleSingleDelete(id: string, nama: string) {
+    const ok = await swalConfirm(`Hapus kegiatan dan laporan "${nama}"?`, {
+      title: "Hapus Kegiatan",
+      danger: true,
+      confirmText: "Ya, Hapus",
+    });
+    if (!ok) return;
+    try {
+      await apiFetch<{ deletedCount: number }>("/api/pelatihan/bulk-delete", {
+        method: "POST",
+        body: { pelatihan_ids: [id] },
+      });
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
+      await load();
+      await swalSuccess("Kegiatan dan laporan pelatihan dihapus.");
+    } catch (e) {
+      await swalError((e as Error).message);
+    }
+  }
+
   async function verifyLaporan(id: string, keputusan: "TERVERIFIKASI" | "DITOLAK" | "BATAL_VERIFIKASI") {
     let alasan: string | undefined;
     if (keputusan !== "TERVERIFIKASI") {
@@ -455,6 +475,15 @@ export default function AdminPelatihanPage() {
                               onClick={() => verifyLaporan(k.laporan_pelatihan_id!, "BATAL_VERIFIKASI")}
                             >
                               Batal Verifikasi
+                            </button>
+                          )}
+                          {k.status_verifikasi !== "TERVERIFIKASI" && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => handleSingleDelete(k.id, k.nama)}
+                            >
+                              Hapus
                             </button>
                           )}
                         </div>

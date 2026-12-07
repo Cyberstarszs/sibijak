@@ -3,9 +3,9 @@ import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { decryptSensitive } from "@/lib/crypto";
-import { ConflictError, NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
-import { uuidSchema } from "@/lib/validation";
+import { assertNotFutureDateWib, uuidSchema } from "@/lib/validation";
 
 function maskNik(nik: string): string {
   if (nik.length <= 6) return "******";
@@ -44,13 +44,21 @@ export const GET = withParamApiHandler<{ id: string }>(
           [params.id]
         );
 
-        const peserta = pesertaRes.rows.map((row) => ({
-          id: row.id,
-          nama: row.nama,
-          jenis_kelamin: row.jenis_kelamin,
-          nik_masked: maskNik(decryptSensitive(row.nik_encrypted)),
-          created_at: row.created_at,
-        }));
+        const peserta = pesertaRes.rows.map((row) => {
+          let masked = "******";
+          try {
+            masked = maskNik(decryptSensitive(row.nik_encrypted));
+          } catch {
+            masked = "******";
+          }
+          return {
+            id: row.id,
+            nama: row.nama,
+            jenis_kelamin: row.jenis_kelamin,
+            nik_masked: masked,
+            created_at: row.created_at,
+          };
+        });
 
         return { pelatihan: pel.rows[0], peserta };
       }
@@ -80,8 +88,14 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const cur = await client.query<{ status_verifikasi: string | null }>(
-          `SELECT lp.status_verifikasi
+        const cur = await client.query<{
+          status_verifikasi: string | null;
+          tanggal_mulai: string;
+          tanggal_selesai: string;
+        }>(
+          `SELECT lp.status_verifikasi,
+                  to_char(p.tanggal_mulai, 'YYYY-MM-DD') AS tanggal_mulai,
+                  to_char(p.tanggal_selesai, 'YYYY-MM-DD') AS tanggal_selesai
            FROM pelatihan p
            LEFT JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL
            WHERE p.id = $1 AND p.deleted_at IS NULL`,
@@ -90,6 +104,14 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         if (cur.rowCount === 0) throw new NotFoundError("Pelatihan tidak ditemukan");
         if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
           throw new ConflictError("Pelatihan dengan laporan TERVERIFIKASI tidak dapat diubah langsung");
+        }
+        const finalMulai = body.tanggal_mulai ?? cur.rows[0].tanggal_mulai;
+        const finalSelesai = body.tanggal_selesai ?? cur.rows[0].tanggal_selesai;
+        if (finalSelesai < finalMulai) {
+          throw new ValidationError("INV-05: tanggal_selesai harus >= tanggal_mulai");
+        }
+        if (body.tanggal_selesai !== undefined) {
+          assertNotFutureDateWib(finalSelesai, "Tanggal selesai pelatihan realisasi");
         }
 
         await client.query(

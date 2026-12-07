@@ -98,14 +98,19 @@ export const POST = withApiHandler(async (req, { ip }) => {
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
       const status = body.verifikasi_langsung ? "TERVERIFIKASI" : "DRAFT";
-      const existing = await client.query<{ id: string }>(
-        `SELECT id FROM perencanaan_rekap_tahunan
+      const existing = await client.query<{ id: string; status_verifikasi: string }>(
+        `SELECT id, status_verifikasi FROM perencanaan_rekap_tahunan
          WHERE tahun = $1 AND modul = $2 AND deleted_at IS NULL`,
         [body.tahun, body.modul]
       );
 
       let recordId: string;
       if (existing.rowCount && existing.rowCount > 0) {
+        if (existing.rows[0].status_verifikasi === "TERVERIFIKASI") {
+          throw new ConflictError(
+            "Data rekap tahun ini sudah TERVERIFIKASI; buka ke Draf terlebih dahulu sebelum mengubah"
+          );
+        }
         recordId = existing.rows[0].id;
         await client.query(
           `UPDATE perencanaan_rekap_tahunan

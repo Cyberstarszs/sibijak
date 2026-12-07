@@ -379,6 +379,7 @@ export async function fetchPublicSipjakiData(
       `SELECT p.id, p.tahun, p.nama, p.metode, p.kategori_peserta, p.lokasi, p.tanggal_mulai, p.tanggal_selesai,
               COUNT(pes.id) FILTER (WHERE pes.deleted_at IS NULL)::int AS jumlah_peserta
        FROM pelatihan p
+       JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL AND lp.status_verifikasi = 'TERVERIFIKASI'
        LEFT JOIN pelatihan_peserta pes ON pes.pelatihan_id = p.id
        WHERE p.deleted_at IS NULL
          AND ($1::int IS NULL OR p.tahun = $1)
@@ -393,7 +394,7 @@ export async function fetchPublicSipjakiData(
               k.korban_meninggal, k.korban_luka,
               pk.nama AS paket_nama
        FROM kecelakaan k
-       JOIN paket_pekerjaan pk ON pk.id = k.paket_id
+       JOIN paket_pekerjaan pk ON pk.id = k.paket_id AND pk.deleted_at IS NULL
        WHERE k.deleted_at IS NULL
        ORDER BY k.waktu DESC
        LIMIT 40`

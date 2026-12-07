@@ -4,13 +4,21 @@ import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { normalizeDigitsId, validateNikDigits } from "@/lib/registration-validation";
 import { uuidSchema } from "@/lib/validation";
 import { addPelatihanPeserta } from "@/services/sijaki.service";
 
 const schema = z.object({
   nama: z.string().trim().min(2),
   jenis_kelamin: z.enum(["L", "P"]),
-  nik: z.string().trim().min(16).max(20),
+  nik: z
+    .string()
+    .trim()
+    .transform((v) => normalizeDigitsId(v))
+    .superRefine((val, ctx) => {
+      const err = validateNikDigits(val);
+      if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+    }),
   petugas_id: z.string().uuid().optional(),
 });
 

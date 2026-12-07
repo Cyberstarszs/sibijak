@@ -14,7 +14,10 @@ const schema = z.object({
   reset_mfa: z.boolean().default(false),
   totp_code: z.string().optional(),
   petugas_id: z.string().uuid().optional(),
-});
+}).refine(
+  (b) => Boolean(b.new_password || b.new_email || b.reset_mfa),
+  "Minimal satu perubahan kredensial (kata sandi, email, atau reset MFA) wajib diisi"
+);
 
 /**
  * FR-AUT-06: Serah terima jabatan akun ADMIN_DINAS (ganti kredensial & email pemulihan).

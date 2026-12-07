@@ -100,10 +100,11 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        await client.query(
-          "UPDATE berita SET deleted_at = NOW(), updated_by = $1 WHERE id = $2 AND deleted_at IS NULL",
+        const del = await client.query(
+          "UPDATE berita SET deleted_at = NOW(), updated_by = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
           [session.userId, params.id]
         );
+        if (del.rowCount === 0) throw new NotFoundError("Berita tidak ditemukan");
         await writeAuditLog(client, {
           aktorTipe: "ADMIN_DINAS",
           userId: session.userId,

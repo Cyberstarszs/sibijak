@@ -3,7 +3,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { hashToken } from "@/lib/crypto";
-import { ValidationError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { ok, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -36,7 +36,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
       "SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL",
       [userId]
     );
-    const userRole = userRow.rows[0]?.role;
+    if (userRow.rowCount === 0) {
+      throw new NotFoundError("Akun pengguna tidak ditemukan atau sudah dinonaktifkan");
+    }
+    const userRole = userRow.rows[0].role;
     if (userRole === "ADMIN_DINAS" && newPassword.length < 10) {
       throw new ValidationError("Kata sandi baru Admin Dinas minimal 10 karakter");
     }

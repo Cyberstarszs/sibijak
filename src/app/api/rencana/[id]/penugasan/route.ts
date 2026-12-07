@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
 
@@ -22,6 +22,21 @@ export const POST = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ id: string }>(
+          "SELECT id FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+
+        const pet = await client.query<{ id: string; aktif: boolean }>(
+          "SELECT id, aktif FROM petugas WHERE id = $1 AND deleted_at IS NULL",
+          [body.petugas_ditugaskan_id]
+        );
+        if (pet.rowCount === 0) throw new NotFoundError("Petugas tidak ditemukan");
+        if (!pet.rows[0].aktif) {
+          throw new ValidationError("Petugas berstatus nonaktif tidak dapat ditugaskan");
+        }
+
         const ins = await client.query<{ id: string }>(
           `INSERT INTO penugasan (rencana_id, petugas_id, no_sk, tanggal_sk, created_by)
            VALUES ($1, $2, $3, $4::date, $5)

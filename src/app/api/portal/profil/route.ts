@@ -7,6 +7,12 @@ import { decryptSensitive } from "@/lib/crypto";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
 import { ok, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  validateAddress,
+  validateCompanyName,
+  validatePersonName,
+  validatePhone,
+} from "@/lib/registration-validation";
 
 function maskNpwp(raw: string | null): string | null {
   if (!raw) return null;
@@ -79,11 +85,29 @@ const patchSchema = z.object({
   nama_pemilik: z.string().trim().min(2).optional(),
   alamat: z.string().trim().min(3).optional(),
   kontak: z.string().trim().min(6).optional(),
-  kualifikasi_usaha: z.enum(["KECIL", "MENENGAH", "BESAR"]).optional(),
+  kualifikasi_usaha: z
+    .enum(["KECIL", "MENENGAH", "BESAR", "SPESIALIS", "PERORANGAN"])
+    .optional(),
   klasifikasi_usaha: z.string().trim().min(2).optional(),
   asosiasi: z.string().trim().min(2).optional(),
   current_password: z.string().min(1).optional(),
   new_password: z.string().min(8, "Kata sandi baru minimal 8 karakter").optional(),
+}).superRefine((data, ctx) => {
+  const checks: Array<[keyof typeof data, string | null]> = [
+    ["nama", data.nama !== undefined ? validateCompanyName(data.nama) : null],
+    ["nama_pemilik", data.nama_pemilik !== undefined ? validatePersonName(data.nama_pemilik) : null],
+    ["alamat", data.alamat !== undefined ? validateAddress(data.alamat) : null],
+    ["kontak", data.kontak !== undefined ? validatePhone(data.kontak) : null],
+  ];
+  for (const [field, msg] of checks) {
+    if (msg) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [field],
+        message: msg,
+      });
+    }
+  }
 });
 
 export const PATCH = withApiHandler(async (req, { ip }) => {

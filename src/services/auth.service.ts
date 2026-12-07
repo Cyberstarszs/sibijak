@@ -29,6 +29,7 @@ import {
 } from "@/lib/auth";
 import { verifyAndConsumeCaptcha } from "@/lib/captcha";
 import {
+  normalizeDigitsId,
   validateAddress,
   validateBusinessEmail,
   validateCompanyName,
@@ -131,14 +132,15 @@ async function assertUniqueRegistration(
     throw new ConflictError("Email sudah terdaftar");
   }
 
-  if (fields.nib) {
+  const normalizedNib = fields.nib ? normalizeDigitsId(fields.nib) : null;
+  if (normalizedNib) {
     const dupRegisteredNib = await client.query(
       `SELECT id FROM pemohon
-       WHERE nib = $1
+       WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1
          AND status_registrasi = 'TERDAFTAR'
          AND status_verifikasi <> 'DITOLAK'
          AND deleted_at IS NULL`,
-      [fields.nib]
+      [normalizedNib]
     );
     if (dupRegisteredNib.rowCount && dupRegisteredNib.rowCount > 0) {
       throw new ConflictError("NIB sudah terdaftar");
@@ -169,10 +171,10 @@ async function assertUniqueRegistration(
        AND p.status_verifikasi = 'DITOLAK'
        AND (
          (u.id IS NOT NULL AND LOWER(u.email) = LOWER($1))
-         OR ($2::text IS NOT NULL AND p.nib = $2)
+         OR ($2::text IS NOT NULL AND p.nib IS NOT NULL AND regexp_replace(p.nib, '[\\s-]+', '', 'g') = $2)
          OR ($3::text IS NOT NULL AND p.npwp_hash = $3)
        )`,
-    [fields.email, fields.nib ?? null, fields.npwpHash ?? null]
+    [fields.email, normalizedNib, fields.npwpHash ?? null]
   );
   if (rejectedRes.rowCount && rejectedRes.rowCount > 0) {
     const pemohonIds = rejectedRes.rows.map((r) => r.pemohon_id);
@@ -209,6 +211,7 @@ export async function registerPublik(
     input.npwp
   );
 
+  const normalizedNib = input.nib ? normalizeDigitsId(input.nib) : null;
   const passwordHash = await bcrypt.hash(input.password, 10);
   const nikEnc = encryptSensitive(input.nik);
   const nikHash = blindIndex(input.nik);
@@ -222,7 +225,7 @@ export async function registerPublik(
 
     await assertUniqueRegistration(client, {
       email: input.email,
-      nib: input.nib,
+      nib: normalizedNib,
       npwpHash,
     });
 
@@ -239,11 +242,14 @@ export async function registerPublik(
     // Namun agar uq_pemohon_nib_active tidak bentrok dengan entri tamu sebelum diklaim,
     // cek apakah ada entri tamu ber-NIB sama yang belum punya user_id:
     let pemohonId: string;
-    const guestMatch = input.nib
+    const guestMatch = normalizedNib
       ? await client.query<{ id: string }>(
           `SELECT id FROM pemohon
-           WHERE nib = $1 AND user_id IS NULL AND status_registrasi = 'TAMU_BELUM_TERDAFTAR' AND deleted_at IS NULL`,
-          [input.nib]
+           WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1
+             AND user_id IS NULL
+             AND status_registrasi = 'TAMU_BELUM_TERDAFTAR'
+             AND deleted_at IS NULL`,
+          [normalizedNib]
         )
       : { rowCount: 0, rows: [] };
 
@@ -295,7 +301,7 @@ export async function registerPublik(
           input.jenis_pemohon,
           input.sub_jenis ?? null,
           input.nama,
-          input.nib ?? null,
+          normalizedNib,
           npwpEnc,
           npwpHash,
           nikEnc,
@@ -431,6 +437,7 @@ export async function registerRekanan(
   if (input.hpTrap && input.hpTrap.trim().length > 0) {
     throw new ValidationError("Permintaan ditolak oleh verifikasi keamanan");
   }
+  const normalizedNib = normalizeDigitsId(input.nib);
   const npwpEnc = encryptSensitive(input.npwp);
   const npwpHash = blindIndex(input.npwp);
   const placeholderPass = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10);
@@ -443,7 +450,7 @@ export async function registerRekanan(
 
     await assertUniqueRegistration(client, {
       email: input.email,
-      nib: input.nib,
+      nib: normalizedNib,
       npwpHash,
     });
 
@@ -458,8 +465,11 @@ export async function registerRekanan(
     let pemohonId: string;
     const guestMatch = await client.query<{ id: string }>(
       `SELECT id FROM pemohon
-       WHERE nib = $1 AND user_id IS NULL AND status_registrasi = 'TAMU_BELUM_TERDAFTAR' AND deleted_at IS NULL`,
-      [input.nib]
+       WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1
+         AND user_id IS NULL
+         AND status_registrasi = 'TAMU_BELUM_TERDAFTAR'
+         AND deleted_at IS NULL`,
+      [normalizedNib]
     );
 
     if (guestMatch.rowCount && guestMatch.rowCount > 0) {
@@ -510,7 +520,7 @@ export async function registerRekanan(
           userId,
           input.nama_perusahaan,
           input.nama_pemilik,
-          input.nib,
+          normalizedNib,
           npwpEnc,
           npwpHash,
           input.alamat,
@@ -531,7 +541,7 @@ export async function registerRekanan(
       entitasId: pemohonId,
       nilaiBaru: {
         nama_perusahaan: input.nama_perusahaan,
-        nib: input.nib,
+        nib: normalizedNib,
         kualifikasi: input.kualifikasi,
         klasifikasi: input.klasifikasi,
         asosiasi: input.asosiasi,
@@ -654,25 +664,8 @@ export async function loginUser(
     }
 
     const user = res.rows[0];
-    if (user.status_akun === "NONAKTIF") {
-      await bcrypt.compare(input.password, user.password_hash);
-      if (user.status_verifikasi === "MENUNGGU_VERIFIKASI") {
-        return {
-          ok: false as const,
-          err: new ForbiddenError(
-            "Pendaftaran akun Anda masih menunggu persetujuan Admin Dinas"
-          ),
-        };
-      }
-      if (user.status_verifikasi === "DITOLAK") {
-        return {
-          ok: false as const,
-          err: new ForbiddenError("Pendaftaran akun Anda ditolak oleh Admin Dinas"),
-        };
-      }
-      return { ok: false as const, err: new ForbiddenError("Akun dinonaktifkan") };
-    }
-    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+    const now = new Date();
+    if (user.locked_until && new Date(user.locked_until) > now) {
       return {
         ok: false as const,
         err: new ForbiddenError(
@@ -683,7 +676,9 @@ export async function loginUser(
 
     const validPassword = await bcrypt.compare(input.password, user.password_hash);
     if (!validPassword) {
-      const nextFailed = user.failed_attempts + 1;
+      // Jika masa kunci sebelumnya sudah berakhir, mulai ulang hitungan dari 0 (LOW-01)
+      const baselineFailed = user.locked_until ? 0 : user.failed_attempts;
+      const nextFailed = baselineFailed + 1;
       const shouldLock = nextFailed >= 5;
       await client.query(
         `UPDATE users
@@ -701,6 +696,24 @@ export async function loginUser(
             : "Email atau kata sandi salah"
         ),
       };
+    }
+
+    if (user.status_akun === "NONAKTIF") {
+      if (user.status_verifikasi === "MENUNGGU_VERIFIKASI") {
+        return {
+          ok: false as const,
+          err: new ForbiddenError(
+            "Pendaftaran akun Anda masih menunggu persetujuan Admin Dinas"
+          ),
+        };
+      }
+      if (user.status_verifikasi === "DITOLAK") {
+        return {
+          ok: false as const,
+          err: new ForbiddenError("Pendaftaran akun Anda ditolak oleh Admin Dinas"),
+        };
+      }
+      return { ok: false as const, err: new ForbiddenError("Akun dinonaktifkan") };
     }
 
     if (user.status_akun === "BELUM_VERIFIKASI_KONTAK") {
@@ -729,7 +742,8 @@ export async function loginUser(
         totpCheck.step <= Number(user.last_totp_step);
 
       if (!totpCheck.valid || totpCheck.step === null || isReplay) {
-        const nextFailed = user.failed_attempts + 1;
+        const baselineFailed = user.locked_until ? 0 : user.failed_attempts;
+        const nextFailed = baselineFailed + 1;
         const shouldLock = nextFailed >= 5;
         await client.query(
           `UPDATE users

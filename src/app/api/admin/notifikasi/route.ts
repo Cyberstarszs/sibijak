@@ -26,7 +26,7 @@ export const GET = withApiHandler(async (req) => {
       const sdmRes = await client.query<{ id: string; nama: string; perusahaan_nama: string; created_at: string }>(
         `SELECT s.id, s.nama, p.nama AS perusahaan_nama, s.created_at
          FROM pemohon_sdm s
-         JOIN pemohon p ON p.id = s.pemohon_id
+         JOIN pemohon p ON p.id = s.pemohon_id AND p.deleted_at IS NULL
          WHERE s.status_verifikasi = 'MENUNGGU_VERIFIKASI'
            AND s.deleted_at IS NULL
          ORDER BY s.created_at DESC
@@ -35,7 +35,8 @@ export const GET = withApiHandler(async (req) => {
       const certRes = await client.query<{ id: string; nomor_sertifikat: string; sdm_nama: string; created_at: string }>(
         `SELECT sc.id, sc.nomor_sertifikat, s.nama AS sdm_nama, sc.created_at
          FROM pemohon_sdm_sertifikat sc
-         JOIN pemohon_sdm s ON s.id = sc.sdm_id
+         JOIN pemohon_sdm s ON s.id = sc.sdm_id AND s.deleted_at IS NULL
+         JOIN pemohon p ON p.id = s.pemohon_id AND p.deleted_at IS NULL
          WHERE sc.status_verifikasi = 'MENUNGGU_VERIFIKASI'
            AND sc.deleted_at IS NULL
          ORDER BY sc.created_at DESC
@@ -66,9 +67,9 @@ export const GET = withApiHandler(async (req) => {
       }>(
         `SELECT si.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, si.updated_at
          FROM simak_isian si
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         JOIN objek o ON o.id = ps.objek_id
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
          WHERE si.is_versi_aktif = TRUE
            AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI'
            AND si.deleted_at IS NULL
@@ -84,14 +85,13 @@ export const GET = withApiHandler(async (req) => {
       }>(
         `SELECT tl.id, sd.kode AS kode_simak, sd.jenis_tertib, o.nama AS objek_nama, tl.created_at
          FROM tindak_lanjut tl
-         JOIN rekomendasi r ON r.id = tl.rekomendasi_id
-         JOIN simak_isian si ON si.id = r.simak_isian_id
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL
+         JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         JOIN objek o ON o.id = r.objek_id
+         JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL
          WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI'
            AND tl.deleted_at IS NULL
-           AND r.deleted_at IS NULL
          ORDER BY tl.created_at DESC
          LIMIT 15`
       );
@@ -106,12 +106,12 @@ export const GET = withApiHandler(async (req) => {
       }>(
         `SELECT
            (SELECT COUNT(*)::int FROM pemohon WHERE status_registrasi = 'TERDAFTAR' AND status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS akun,
-           (SELECT COUNT(*)::int FROM pemohon_sdm WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS sdm,
-           (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS cert,
+           (SELECT COUNT(*)::int FROM pemohon_sdm s JOIN pemohon p ON p.id = s.pemohon_id AND p.deleted_at IS NULL WHERE s.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND s.deleted_at IS NULL) AS sdm,
+           (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat sc JOIN pemohon_sdm s ON s.id = sc.sdm_id AND s.deleted_at IS NULL JOIN pemohon p ON p.id = s.pemohon_id AND p.deleted_at IS NULL WHERE sc.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND sc.deleted_at IS NULL) AS cert,
            (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS paket,
            (SELECT COUNT(*)::int FROM objek WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS objek,
-           (SELECT COUNT(*)::int FROM simak_isian WHERE is_versi_aktif = TRUE AND status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS simak,
-           (SELECT COUNT(*)::int FROM tindak_lanjut tl JOIN rekomendasi r ON r.id = tl.rekomendasi_id WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND tl.deleted_at IS NULL AND r.deleted_at IS NULL) AS tl`
+           (SELECT COUNT(*)::int FROM simak_isian si JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL WHERE si.is_versi_aktif = TRUE AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND si.deleted_at IS NULL) AS simak,
+           (SELECT COUNT(*)::int FROM tindak_lanjut tl JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND tl.deleted_at IS NULL) AS tl`
       );
 
       const items = [

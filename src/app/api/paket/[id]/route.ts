@@ -108,9 +108,13 @@ export const PATCH = withParamApiHandler<{ id: string }>(
 
         await client.query(
           `UPDATE objek
-           SET status_verifikasi = $1, alasan_tolak = NULL, updated_at = NOW(), updated_by = $2
-           WHERE id = $3`,
-          [nextStatus, session.userId, cur.rows[0].objek_id]
+           SET nama = COALESCE($1, nama),
+               status_verifikasi = $2,
+               alasan_tolak = NULL,
+               updated_at = NOW(),
+               updated_by = $3
+           WHERE id = $4`,
+          [body.nama ?? null, nextStatus, session.userId, cur.rows[0].objek_id]
         );
 
         await writeAuditLog(client, {

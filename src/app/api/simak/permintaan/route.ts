@@ -36,9 +36,18 @@ export const GET = withApiHandler(async (req) => {
       }>(
         `SELECT
            COUNT(*)::int AS total,
-           COUNT(*) FILTER (WHERE si.status_verifikasi = 'MENUNGGU_VERIFIKASI')::int AS antrean_verifikasi,
-           COUNT(*) FILTER (WHERE si.status_verifikasi = 'TERVERIFIKASI')::int AS terverifikasi,
-           COUNT(*) FILTER (WHERE si.status_verifikasi = 'DITOLAK')::int AS ditolak
+           COUNT(*) FILTER (
+             WHERE ps.status NOT IN ('TIDAK_MENYAMPAIKAN', 'LEWAT_TENGGAT_PERBAIKAN')
+               AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           )::int AS antrean_verifikasi,
+           COUNT(*) FILTER (
+             WHERE ps.status NOT IN ('TIDAK_MENYAMPAIKAN', 'LEWAT_TENGGAT_PERBAIKAN')
+               AND si.status_verifikasi = 'TERVERIFIKASI'
+           )::int AS terverifikasi,
+           COUNT(*) FILTER (
+             WHERE ps.status NOT IN ('TIDAK_MENYAMPAIKAN', 'LEWAT_TENGGAT_PERBAIKAN')
+               AND si.status_verifikasi = 'DITOLAK'
+           )::int AS ditolak
          FROM permintaan_simak ps
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          LEFT JOIN rencana r ON r.id = ps.rencana_id
