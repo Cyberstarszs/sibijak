@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { rejectReasonSchema } from "@/lib/validation";
 
@@ -25,10 +25,33 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
-          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
+
+        const currentStatus = cur.rows[0].status_verifikasi;
+        if (body.keputusan === "BATAL_VERIFIKASI") {
+          if (currentStatus !== "TERVERIFIKASI") {
+            throw new ValidationError("Hanya paket TERVERIFIKASI yang dapat dibatalkan verifikasinya");
+          }
+          const inUse = await client.query<{ id: string }>(
+            `SELECT id FROM rencana_objek WHERE objek_id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM permintaan_simak WHERE objek_id = $1 AND deleted_at IS NULL
+             LIMIT 1`,
+            [cur.rows[0].objek_id]
+          );
+          if (inUse.rowCount && inUse.rowCount > 0) {
+            throw new ConflictError(
+              "Paket sudah terdaftar dalam rencana atau permintaan simak aktif sehingga verifikasi tidak dapat dibatalkan"
+            );
+          }
+        } else if (currentStatus === "TERVERIFIKASI") {
+          throw new ConflictError(
+            "Paket sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu untuk mengubah status"
+          );
+        }
 
         const isBatal = body.keputusan === "BATAL_VERIFIKASI";
         const nextStatus = isBatal ? "MENUNGGU_VERIFIKASI" : body.keputusan;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { rejectReasonSchema } from "@/lib/validation";
 
@@ -25,10 +25,20 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ status_verifikasi: string }>(
-          "SELECT status_verifikasi FROM laporan_pelatihan WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT status_verifikasi FROM laporan_pelatihan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Laporan pelatihan tidak ditemukan");
+        const currentStatus = cur.rows[0].status_verifikasi;
+        if (body.keputusan === "BATAL_VERIFIKASI") {
+          if (currentStatus !== "TERVERIFIKASI") {
+            throw new ValidationError("Hanya laporan pelatihan TERVERIFIKASI yang dapat dibatalkan verifikasinya");
+          }
+        } else if (currentStatus === "TERVERIFIKASI") {
+          throw new ConflictError(
+            "Laporan pelatihan sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu"
+          );
+        }
 
         const nextStatus =
           body.keputusan === "BATAL_VERIFIKASI" ? "DRAFT" : body.keputusan;

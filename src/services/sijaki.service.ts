@@ -12,6 +12,7 @@ import {
   ValidationError,
 } from "@/lib/errors";
 import { env } from "@/lib/env";
+import { normalizeDigitsId } from "@/lib/registration-validation";
 import {
   assertNotFutureDateWib,
   computeAutomaticKewenangan,
@@ -419,9 +420,13 @@ export async function importPaketExcel(params: {
         }
 
         let penyediaId: string;
+        const normalizedGuestNib = normalizeDigitsId(item.penyediaNib);
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('guest_nib:' || $1))", [
+          normalizedGuestNib,
+        ]);
         const existingBujk = await client.query<{ id: string }>(
-          "SELECT id FROM pemohon WHERE nib = $1 AND deleted_at IS NULL",
-          [item.penyediaNib]
+          "SELECT id FROM pemohon WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1 AND deleted_at IS NULL",
+          [normalizedGuestNib]
         );
         if (existingBujk.rowCount && existingBujk.rowCount > 0) {
           penyediaId = existingBujk.rows[0].id;
@@ -432,7 +437,7 @@ export async function importPaketExcel(params: {
                status_verifikasi, created_by
              ) VALUES ('TAMU_BELUM_TERDAFTAR', 'BUJK', 'BADAN', $1, $2, 'DRAFT', $3)
              RETURNING id`,
-            [item.penyediaNama, item.penyediaNib, params.adminUserId]
+            [item.penyediaNama, normalizedGuestNib, params.adminUserId]
           );
           penyediaId = guest.rows[0].id;
         }
@@ -510,7 +515,8 @@ export async function addPelatihanPeserta(params: {
         `SELECT p.id, lp.status_verifikasi AS laporan_status
          FROM pelatihan p
          LEFT JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL
-         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+         WHERE p.id = $1 AND p.deleted_at IS NULL
+         FOR UPDATE OF p`,
         [params.pelatihanId]
       );
       if (pel.rowCount === 0) throw new NotFoundError("Pelatihan tidak ditemukan");
@@ -522,6 +528,13 @@ export async function addPelatihanPeserta(params: {
 
       const nikEnc = encryptSensitive(params.nik);
       const nikHash = blindIndex(params.nik);
+      const dupPeserta = await client.query<{ id: string }>(
+        "SELECT id FROM pelatihan_peserta WHERE pelatihan_id = $1 AND nik_hash = $2 AND deleted_at IS NULL LIMIT 1",
+        [params.pelatihanId, nikHash]
+      );
+      if (dupPeserta.rowCount && dupPeserta.rowCount > 0) {
+        throw new ConflictError("Peserta dengan NIK tersebut sudah terdaftar pada pelatihan ini");
+      }
       const ins = await client.query<{ id: string }>(
         `INSERT INTO pelatihan_peserta (
            pelatihan_id, nama, jenis_kelamin, nik_encrypted, nik_hash, created_by

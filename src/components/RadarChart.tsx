@@ -10,7 +10,7 @@ export interface RadarPoint {
 
 /**
  * Grafik Radar 5 Indikator Pengawasan Jasa Konstruksi (FR-DSH-01).
- * Satu momen visual utama di Dashboard Wilayah dengan satu aksen civic cobalt (#1A4D8F).
+ * Satu momen visual utama di Dashboard Kabupaten Pamekasan dengan satu aksen civic cobalt (#1A4D8F).
  */
 export function RadarChart({ data }: { data: RadarPoint[] }) {
   const width = 480;

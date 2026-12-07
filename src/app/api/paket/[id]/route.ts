@@ -4,7 +4,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
-import { stripDangerousKeys } from "@/lib/validation";
+import { computeAutomaticKewenangan, stripDangerousKeys } from "@/lib/validation";
 
 export const GET = withParamApiHandler<{ id: string }>(
   async (req, { params }) => {
@@ -149,15 +149,32 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           ]
         );
 
+        let recalculatedKewenangan: boolean | null = null;
+        if (body.sumber_dana_id) {
+          const sd = await client.query<{ dalam_kewenangan_kabupaten: boolean }>(
+            "SELECT dalam_kewenangan_kabupaten FROM master_sumber_dana WHERE id = $1",
+            [body.sumber_dana_id]
+          );
+          if (sd.rowCount === 0) throw new NotFoundError("Sumber dana tidak ditemukan");
+          recalculatedKewenangan = computeAutomaticKewenangan({
+            tipeObjek: "PAKET",
+            sumberDanaDalamKewenangan: sd.rows[0].dalam_kewenangan_kabupaten,
+          });
+        }
+
         await client.query(
           `UPDATE objek
            SET nama = COALESCE($1, nama),
+               dalam_kewenangan = CASE
+                 WHEN $5::boolean IS NOT NULL AND is_kewenangan_override = FALSE THEN $5::boolean
+                 ELSE dalam_kewenangan
+               END,
                status_verifikasi = $2,
                alasan_tolak = NULL,
                updated_at = NOW(),
                updated_by = $3
            WHERE id = $4`,
-          [body.nama ?? null, nextStatus, session.userId, cur.rows[0].objek_id]
+          [body.nama ?? null, nextStatus, session.userId, cur.rows[0].objek_id, recalculatedKewenangan]
         );
 
         await writeAuditLog(client, {
@@ -197,6 +214,13 @@ export const DELETE = withParamApiHandler<{ id: string }>(
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");
         if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
           throw new ConflictError("INV-13: Paket yang sudah terverifikasi tidak dapat dihapus");
+        }
+        const kecRef = await client.query<{ id: string }>(
+          "SELECT id FROM kecelakaan WHERE paket_id = $1 AND deleted_at IS NULL LIMIT 1",
+          [params.id]
+        );
+        if (kecRef.rowCount && kecRef.rowCount > 0) {
+          throw new ConflictError("Paket yang memiliki data kecelakaan terkait tidak dapat dihapus");
         }
 
         await client.query(

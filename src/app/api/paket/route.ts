@@ -133,6 +133,9 @@ export const POST = withApiHandler(async (req, { ip }) => {
         if (!/^\d{5,20}$/.test(normalizedGuestNib)) {
           throw new ValidationError("NIB penyedia tamu minimal 5 digit angka");
         }
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('guest_nib:' || $1))", [
+          normalizedGuestNib,
+        ]);
         const existingGuest = await client.query<{ id: string }>(
           "SELECT id FROM pemohon WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1 AND deleted_at IS NULL",
           [normalizedGuestNib]

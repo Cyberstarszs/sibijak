@@ -54,6 +54,10 @@ export async function createOrSubmitLaporanPelaku(
     if (ctx.userId) {
       await assertFilesOwnedByUser(client, [input.file_id], ctx.userId);
     }
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('lap_pel:' || $1 || ':' || COALESCE($2::text, '') || ':' || $3 || ':' || $4 || ':' || $5))",
+      [ctx.pemohonId, resolvedObjekId, input.jenis, String(input.tahun), normalizedPeriode]
+    );
     const existing = await client.query<{
       id: string;
       versi: number;
@@ -67,7 +71,8 @@ export async function createOrSubmitLaporanPelaku(
          AND tahun = $4
          AND periode = $5
          AND deleted_at IS NULL
-         AND is_versi_aktif = TRUE`,
+         AND is_versi_aktif = TRUE
+       FOR UPDATE`,
       [ctx.pemohonId, resolvedObjekId, input.jenis, input.tahun, normalizedPeriode]
     );
 

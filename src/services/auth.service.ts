@@ -223,6 +223,10 @@ export async function registerPublik(
   return withTx({ role: "SYSTEM" }, async (client) => {
     await verifyAndConsumeCaptcha(client, input.captchaToken, env.captchaBypassDev);
 
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
+      normalizedNib,
+    ]);
+
     await assertUniqueRegistration(client, {
       email: input.email,
       nib: normalizedNib,
@@ -448,6 +452,10 @@ export async function registerRekanan(
       requiredMode: "image",
     });
 
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
+      normalizedNib,
+    ]);
+
     await assertUniqueRegistration(client, {
       email: input.email,
       nib: normalizedNib,
@@ -468,7 +476,8 @@ export async function registerRekanan(
        WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1
          AND user_id IS NULL
          AND status_registrasi = 'TAMU_BELUM_TERDAFTAR'
-         AND deleted_at IS NULL`,
+         AND deleted_at IS NULL
+       FOR UPDATE`,
       [normalizedNib]
     );
 
@@ -884,13 +893,21 @@ export async function verifyPemohonAccountByAdmin(params: {
                 p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
          LEFT JOIN users u ON u.id = p.user_id
-         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+         WHERE p.id = $1 AND p.deleted_at IS NULL
+         FOR UPDATE OF p`,
         [params.pemohonId]
       );
       if (existing.rowCount === 0) {
         throw new NotFoundError("Pemohon tidak ditemukan");
       }
       const row = existing.rows[0];
+      if (params.keputusan === "BATAL_VERIFIKASI") {
+        if (row.status_verifikasi !== "TERVERIFIKASI") {
+          throw new ValidationError("Hanya akun TERVERIFIKASI yang dapat dibatalkan verifikasinya");
+        }
+      } else if (row.status_verifikasi === "TERVERIFIKASI" && params.keputusan === "DITOLAK") {
+        throw new ConflictError("Akun sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu");
+      }
       if (row.status_akun === "BELUM_VERIFIKASI_KONTAK") {
         throw new ValidationError(
           "FR-AUT-05: Pendaftar belum memverifikasi email/kontak sehingga belum boleh diverifikasi admin"
@@ -964,7 +981,7 @@ export async function verifyPemohonAccountByAdmin(params: {
 
       return {
         id: params.pemohonId,
-        status_verifikasi: params.keputusan,
+        status_verifikasi: nextStatus,
         email: row.email,
         namaPerusahaan: row.nama,
         namaPemilik: row.nama_pemilik,
@@ -982,7 +999,7 @@ export async function verifyPemohonAccountByAdmin(params: {
 
   let emailSent = false;
   let emailNote: string | undefined;
-  if (txResult.email) {
+  if (txResult.email && params.keputusan !== "BATAL_VERIFIKASI") {
     try {
       const mailRes =
         params.keputusan === "TERVERIFIKASI"
@@ -1061,7 +1078,8 @@ export async function resendPemohonAccessEmail(params: {
                 p.status_registrasi, p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
          LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
-         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+         WHERE p.id = $1 AND p.deleted_at IS NULL
+         FOR UPDATE OF p`,
         [params.pemohonId]
       );
       if (existing.rowCount === 0) {
@@ -1185,7 +1203,8 @@ export async function deletePemohonAkunByAdmin(params: {
                 p.status_registrasi, p.status_verifikasi
          FROM pemohon p
          LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
-         WHERE p.id = $1 AND p.deleted_at IS NULL`,
+         WHERE p.id = $1 AND p.deleted_at IS NULL
+         FOR UPDATE OF p`,
         [params.pemohonId]
       );
       if (existing.rowCount === 0) {

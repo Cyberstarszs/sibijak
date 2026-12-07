@@ -7,6 +7,7 @@ import { decryptSensitive } from "@/lib/crypto";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/lib/errors";
 import { ok, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { computeAutomaticKewenangan } from "@/lib/validation";
 import {
   validateAddress,
   validateCompanyName,
@@ -91,7 +92,7 @@ const patchSchema = z.object({
   klasifikasi_usaha: z.string().trim().min(2).optional(),
   asosiasi: z.string().trim().min(2).optional(),
   current_password: z.string().min(1).optional(),
-  new_password: z.string().min(8, "Kata sandi baru minimal 8 karakter").optional(),
+  new_password: z.string().min(8, "Kata sandi baru minimal 8 karakter").max(128).optional(),
 }).superRefine((data, ctx) => {
   const checks: Array<[keyof typeof data, string | null]> = [
     ["nama", data.nama !== undefined ? validateCompanyName(data.nama) : null],
@@ -141,6 +142,28 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
         );
       }
 
+      const curPem = await client.query<{
+        jenis_pemohon: string;
+        kualifikasi_usaha: string | null;
+        status_verifikasi: string;
+      }>(
+        "SELECT jenis_pemohon, kualifikasi_usaha, status_verifikasi FROM pemohon WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        [session.pemohonId]
+      );
+      if (curPem.rowCount === 0) throw new NotFoundError("Profil pelaku usaha tidak ditemukan");
+
+      const identityChanged =
+        body.nama !== undefined ||
+        body.nama_pemilik !== undefined ||
+        body.alamat !== undefined ||
+        body.kualifikasi_usaha !== undefined ||
+        body.klasifikasi_usaha !== undefined ||
+        body.asosiasi !== undefined;
+      const nextStatusVerifikasi =
+        identityChanged && curPem.rows[0].status_verifikasi === "TERVERIFIKASI"
+          ? "MENUNGGU_VERIFIKASI"
+          : curPem.rows[0].status_verifikasi;
+
       await client.query(
         `UPDATE pemohon
          SET nama = COALESCE($1, nama),
@@ -150,6 +173,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
              kualifikasi_usaha = COALESCE($5, kualifikasi_usaha),
              klasifikasi_usaha = COALESCE($6, klasifikasi_usaha),
              asosiasi = COALESCE($7, asosiasi),
+             status_verifikasi = $10,
              updated_at = NOW(),
              updated_by = $8,
              version = version + 1
@@ -164,8 +188,23 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
           body.asosiasi ?? null,
           session.userId,
           session.pemohonId,
+          nextStatusVerifikasi,
         ]
       );
+
+      if (body.kualifikasi_usaha !== undefined) {
+        const nextKewenangan = computeAutomaticKewenangan({
+          tipeObjek: "USAHA",
+          jenisPemohon: curPem.rows[0].jenis_pemohon,
+          kualifikasiUsaha: body.kualifikasi_usaha,
+        });
+        await client.query(
+          `UPDATE objek
+           SET dalam_kewenangan = $1, updated_at = NOW(), updated_by = $2
+           WHERE pemohon_id = $3 AND tipe = 'USAHA' AND is_kewenangan_override = FALSE AND deleted_at IS NULL`,
+          [nextKewenangan, session.userId, session.pemohonId]
+        );
+      }
 
       await writeAuditLog(client, {
         aktorTipe: "PUBLIK",

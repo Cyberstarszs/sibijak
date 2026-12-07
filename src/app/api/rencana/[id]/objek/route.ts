@@ -103,6 +103,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ status: string }>(
+          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+        if (ren.rows[0].status === "SELESAI") {
+          throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
+
         const upd = await client.query<{ id: string }>(
           `UPDATE rencana_objek
            SET jadwal_mulai = $1::date,
@@ -141,6 +150,27 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ status: string }>(
+          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+        if (ren.rows[0].status === "SELESAI") {
+          throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
+        const curRo = await client.query<{ objek_id: string }>(
+          "SELECT objek_id FROM rencana_objek WHERE id = $1 AND rencana_id = $2 AND deleted_at IS NULL",
+          [rowId, params.id]
+        );
+        if (curRo.rowCount === 0) throw new NotFoundError("Objek pada rencana tidak ditemukan");
+        const usedSimak = await client.query<{ id: string }>(
+          "SELECT id FROM permintaan_simak WHERE rencana_id = $1 AND objek_id = $2 AND deleted_at IS NULL LIMIT 1",
+          [params.id, curRo.rows[0].objek_id]
+        );
+        if (usedSimak.rowCount && usedSimak.rowCount > 0) {
+          throw new ConflictError("Objek tidak dapat dihapus karena sudah memiliki permintaan Simak pada rencana ini");
+        }
+
         const del = await client.query<{ id: string }>(
           `UPDATE rencana_objek SET deleted_at = NOW()
            WHERE id = $1 AND rencana_id = $2 AND deleted_at IS NULL

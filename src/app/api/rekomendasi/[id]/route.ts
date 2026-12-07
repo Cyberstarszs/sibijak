@@ -2,8 +2,8 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { wibEndOfDay } from "@/lib/deadline";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { toWibDateString, wibEndOfDay } from "@/lib/deadline";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
 
@@ -11,7 +11,7 @@ const patchSchema = z.object({
   aksi: z.enum(["EDIT", "SAMPAIKAN", "SELESAI", "PERPANJANG_TENGGAT"]),
   uraian: z.string().trim().min(10).optional(),
   tindakan: z.string().trim().min(10).optional(),
-  tenggat: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  tenggat: z.string().date("Format tenggat harus YYYY-MM-DD yang valid").optional(),
   petugas_id: uuidSchema.optional(),
 });
 
@@ -34,7 +34,8 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         }>(
           `SELECT id, objek_id, status, uraian, tindakan, tenggat
            FROM rekomendasi
-           WHERE id = $1 AND deleted_at IS NULL`,
+           WHERE id = $1 AND deleted_at IS NULL
+           FOR UPDATE`,
           [params.id]
         );
         if (curRes.rowCount === 0) {
@@ -46,7 +47,11 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         const nextTindakan = body.tindakan ?? cur.tindakan;
         const nextTenggat = body.tenggat ? wibEndOfDay(body.tenggat) : cur.tenggat;
 
-        if (body.aksi === "SAMPAIKAN") {
+        if (body.aksi === "EDIT") {
+          if (cur.status === "SELESAI") {
+            throw new ConflictError("Rekomendasi yang sudah SELESAI tidak dapat diubah");
+          }
+        } else if (body.aksi === "SAMPAIKAN") {
           if (cur.status !== "DRAFT") {
             throw new ValidationError("Hanya rekomendasi berstatus DRAFT yang dapat disampaikan");
           }
@@ -90,7 +95,11 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           [nextUraian, nextTindakan, nextTenggat, nextStatus, session.userId, params.id]
         );
 
-        if (body.aksi === "SAMPAIKAN") {
+        if (body.aksi === "EDIT") {
+          if (cur.status === "SELESAI") {
+            throw new ConflictError("Rekomendasi yang sudah SELESAI tidak dapat diubah");
+          }
+        } else if (body.aksi === "SAMPAIKAN") {
           const targets = await client.query<{ user_id: string }>(
             `SELECT DISTINCT u.id AS user_id
              FROM objek o
@@ -105,7 +114,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             [cur.objek_id]
           );
           const objNama = objInfo.rows[0]?.nama ?? "Objek Pengawasan";
-          const tenggatStr = nextTenggat.toISOString().slice(0, 10);
+          const tenggatStr = toWibDateString(nextTenggat);
           for (const t of targets.rows) {
             await client.query(
               `INSERT INTO notifikasi (user_id, jenis, judul, isi, tautan)

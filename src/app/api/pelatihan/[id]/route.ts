@@ -98,7 +98,8 @@ export const PATCH = withParamApiHandler<{ id: string }>(
                   to_char(p.tanggal_selesai, 'YYYY-MM-DD') AS tanggal_selesai
            FROM pelatihan p
            LEFT JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL
-           WHERE p.id = $1 AND p.deleted_at IS NULL`,
+           WHERE p.id = $1 AND p.deleted_at IS NULL
+           FOR UPDATE OF p`,
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Pelatihan tidak ditemukan");

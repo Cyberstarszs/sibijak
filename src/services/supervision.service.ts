@@ -5,6 +5,7 @@ import {
   addWorkingDaysWib,
   evaluateDeadlinesIdempotent,
   getHolidaySet,
+  toWibDateString,
 } from "@/lib/deadline";
 import {
   ConflictError,
@@ -140,10 +141,36 @@ export async function verifyObjek(params: {
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
       const existing = await client.query<{ status_verifikasi: string }>(
-        "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         [params.objekId]
       );
       if (existing.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
+      const currentStatus = existing.rows[0].status_verifikasi;
+
+      if (params.keputusan === "BATAL_VERIFIKASI") {
+        if (currentStatus !== "TERVERIFIKASI") {
+          throw new ValidationError("Hanya objek TERVERIFIKASI yang dapat dibatalkan verifikasinya");
+        }
+        const inUse = await client.query<{ id: string }>(
+          `SELECT id FROM rencana_objek WHERE objek_id = $1 AND deleted_at IS NULL
+           UNION ALL
+           SELECT id FROM permintaan_simak WHERE objek_id = $1 AND deleted_at IS NULL
+           LIMIT 1`,
+          [params.objekId]
+        );
+        if (inUse.rowCount && inUse.rowCount > 0) {
+          throw new ConflictError(
+            "Objek sudah terdaftar dalam rencana atau permintaan simak aktif sehingga verifikasi tidak dapat dibatalkan"
+          );
+        }
+      } else if (currentStatus === "TERVERIFIKASI") {
+        if (params.keputusan === "DITOLAK") {
+          throw new ConflictError(
+            "Objek sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu untuk menolak"
+          );
+        }
+        return { id: params.objekId, status_verifikasi: "TERVERIFIKASI" };
+      }
 
       const nextStatus =
         params.keputusan === "BATAL_VERIFIKASI" ? "MENUNGGU_VERIFIKASI" : params.keputusan;
@@ -264,6 +291,21 @@ export async function createPermintaanSimak(params: {
       let resolvedRencanaId: string | null = params.rencanaId ?? null;
       let resolvedInsidentalId: string | null = params.insidentalId ?? null;
 
+      if (params.jenisPengawasan === "RUTIN" && params.rencanaId) {
+        const renCheck = await client.query<{ status: string }>(
+          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+          [params.rencanaId]
+        );
+        if (renCheck.rowCount === 0) {
+          throw new NotFoundError("Rencana pengawasan tidak ditemukan");
+        }
+        if (renCheck.rows[0].status !== "AKTIF_DISAHKAN") {
+          throw new ConflictError(
+            `Permintaan Simak rutin hanya dapat dibuat untuk rencana berstatus AKTIF_DISAHKAN (saat ini: ${renCheck.rows[0].status})`
+          );
+        }
+      }
+
       if (params.jenisPengawasan === "INSIDENTAL") {
         resolvedRencanaId = null;
         if (!resolvedInsidentalId) {
@@ -331,7 +373,7 @@ export async function createPermintaanSimak(params: {
            VALUES ($1, 'PERMINTAAN_SIMAK', 'Permintaan Pengisian Simak Baru', $2, '/portal/simak')`,
           [
             targetUser.rows[0].user_id,
-            `Anda diminta mengisi daftar simak paling lambat ${tenggat.toISOString().slice(0, 10)}.`,
+            `Anda diminta mengisi daftar simak paling lambat ${toWibDateString(tenggat)}.`,
           ]
         );
       }
@@ -663,8 +705,9 @@ export async function verifySimakIsian(params: {
         id: string;
         permintaan_id: string;
         status_verifikasi: string;
+        is_versi_aktif: boolean;
       }>(
-        "SELECT id, permintaan_id, status_verifikasi FROM simak_isian WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT id, permintaan_id, status_verifikasi, is_versi_aktif FROM simak_isian WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         [params.isianId]
       );
       if (existing.rowCount === 0) {
@@ -701,8 +744,8 @@ export async function verifySimakIsian(params: {
         await client.query(
           `UPDATE permintaan_simak
            SET status = 'DISAMPAIKAN', updated_at = NOW(), version = version + 1
-           WHERE id = $1`,
-          [row.permintaan_id]
+           WHERE id = $1 AND $2::boolean = TRUE`,
+          [row.permintaan_id, row.is_versi_aktif]
         );
         await writeAuditLog(client, {
           aktorTipe: "ADMIN_DINAS",
@@ -716,6 +759,12 @@ export async function verifySimakIsian(params: {
           ip: params.ip,
         });
         return { id: params.isianId, status_verifikasi: "DRAFT" };
+      }
+
+      if (row.status_verifikasi !== "MENUNGGU_VERIFIKASI") {
+        throw new ValidationError(
+          `Hanya isian berstatus MENUNGGU_VERIFIKASI yang dapat diverifikasi/ditolak (status saat ini: ${row.status_verifikasi})`
+        );
       }
 
       let skorTotal: number | null = null;
@@ -760,8 +809,8 @@ export async function verifySimakIsian(params: {
         await client.query(
           `UPDATE permintaan_simak
            SET status = 'TERVERIFIKASI', updated_at = NOW(), version = version + 1
-           WHERE id = $1`,
-          [row.permintaan_id]
+           WHERE id = $1 AND $2::boolean = TRUE`,
+          [row.permintaan_id, row.is_versi_aktif]
         );
       } else {
         const holidays = await getHolidaySet(client);

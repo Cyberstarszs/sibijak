@@ -1029,7 +1029,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     {
       title: "Ringkasan",
       items: [
-        { href: "/admin", label: "Dashboard Wilayah", Icon: LayoutDashboard },
+        { href: "/admin", label: "Dashboard", Icon: LayoutDashboard },
       ],
     },
     {

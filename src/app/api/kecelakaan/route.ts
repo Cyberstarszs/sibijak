@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { assertNotFutureDateWib, uuidSchema } from "@/lib/validation";
 
@@ -50,6 +50,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const session = await requireAdmin(req);
   const body = createSchema.parse(await parseJson(req));
   assertNotFutureDateWib(body.waktu, "Waktu kecelakaan");
+  const rawWaktu = body.waktu.trim();
+  const normalizedWaktu = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(rawWaktu)
+    ? `${rawWaktu.replace(" ", "T")}${rawWaktu.length === 10 ? "T00:00:00" : ""}+07:00`
+    : rawWaktu;
+  const parsedWaktu = new Date(normalizedWaktu);
+  if (Number.isNaN(parsedWaktu.getTime()) || parsedWaktu.getTime() > Date.now()) {
+    throw new ValidationError("Waktu kecelakaan tidak valid atau berada di masa depan (INV-17)");
+  }
   const petugasId = getPetugasIdFromReq(req, body);
 
   const created = await withTx(
@@ -73,7 +81,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
           body.paket_id,
           body.pemohon_id ?? null,
           body.lokasi,
-          body.waktu,
+          normalizedWaktu,
           body.deskripsi,
           body.korban_meninggal,
           body.korban_luka,

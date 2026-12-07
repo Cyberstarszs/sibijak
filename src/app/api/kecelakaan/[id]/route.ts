@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { assertNotFutureDateWib, uuidSchema } from "@/lib/validation";
 
@@ -27,8 +27,17 @@ export const PATCH = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {
     const session = await requireAdmin(req);
     const body = patchSchema.parse(await parseJson(req));
+    let normalizedWaktu: string | null = null;
     if (body.waktu) {
       assertNotFutureDateWib(body.waktu, "Waktu kecelakaan");
+      const raw = body.waktu.trim();
+      normalizedWaktu = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(raw)
+        ? `${raw.replace(" ", "T")}${raw.length === 10 ? "T00:00:00" : ""}+07:00`
+        : raw;
+      const parsed = new Date(normalizedWaktu);
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() > Date.now()) {
+        throw new ValidationError("Waktu kecelakaan tidak valid atau berada di masa depan (INV-17)");
+      }
     }
     const petugasId = getPetugasIdFromReq(req, body);
 
@@ -36,11 +45,20 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ id: string }>(
-          `SELECT id FROM kecelakaan WHERE id = $1 AND deleted_at IS NULL`,
+          `SELECT id FROM kecelakaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
           [params.id]
         );
         if (cur.rowCount === 0) {
           throw new NotFoundError("Data kecelakaan tidak ditemukan");
+        }
+        if (body.paket_id) {
+          const pkCheck = await client.query<{ id: string }>(
+            "SELECT id FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+            [body.paket_id]
+          );
+          if (pkCheck.rowCount === 0) {
+            throw new NotFoundError("Paket pekerjaan tidak ditemukan atau sudah dihapus");
+          }
         }
 
         await client.query(
@@ -63,7 +81,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             body.pemohon_id !== undefined,
             body.pemohon_id ?? null,
             body.lokasi ?? null,
-            body.waktu ?? null,
+            normalizedWaktu,
             body.deskripsi ?? null,
             body.korban_meninggal ?? null,
             body.korban_luka ?? null,

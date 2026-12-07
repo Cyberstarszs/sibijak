@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import Select, { type StylesConfig } from "react-select";
+import Select, {
+  components,
+  type DropdownIndicatorProps,
+  type OptionProps,
+  type StylesConfig,
+} from "react-select";
+import { Check, ChevronDown } from "lucide-react";
 
 export interface SelectOption {
   value: string;
@@ -119,56 +125,70 @@ export function AppSelect({
       }),
       control: (base, state) => ({
         ...base,
-        minHeight: isSlim ? "34px" : "40px",
-        height: isSlim ? "34px" : undefined,
-        borderRadius: "8px",
+        minHeight: isSlim ? "36px" : "42px",
+        height: isSlim ? "36px" : undefined,
+        borderRadius: isSlim ? "9px" : "10px",
         backgroundColor: isTopbar
-          ? "rgba(255, 255, 255, 0.09)"
-          : "#ffffff",
+          ? "rgba(255, 255, 255, 0.1)"
+          : disabled
+            ? "#f8fafc"
+            : "#ffffff",
         borderColor: state.isFocused
           ? isTopbar
             ? "#eab308"
             : "#1a4d8f"
           : isTopbar
-            ? "rgba(255, 255, 255, 0.2)"
-            : "rgba(21, 32, 46, 0.2)",
+            ? "rgba(255, 255, 255, 0.22)"
+            : "rgba(15, 23, 42, 0.14)",
         boxShadow: state.isFocused
           ? isTopbar
-            ? "0 0 0 2px rgba(234, 179, 8, 0.25)"
-            : "0 0 0 3px #ebf1f8"
-          : "0 1px 2px rgba(21, 32, 46, 0.03)",
+            ? "0 0 0 3px rgba(234, 179, 8, 0.25)"
+            : "0 0 0 3.5px rgba(26, 77, 143, 0.14)"
+          : "0 1px 2px rgba(15, 23, 42, 0.04)",
         cursor: disabled ? "not-allowed" : "pointer",
-        transition: "border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease",
+        transition: "border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease",
         "&:hover": {
-          borderColor: isTopbar ? "rgba(234, 179, 8, 0.6)" : "#1a4d8f",
+          borderColor: state.isFocused
+            ? isTopbar
+              ? "#eab308"
+              : "#1a4d8f"
+            : isTopbar
+              ? "rgba(234, 179, 8, 0.65)"
+              : "rgba(26, 77, 143, 0.45)",
+          backgroundColor: isTopbar
+            ? "rgba(255, 255, 255, 0.14)"
+            : disabled
+              ? "#f8fafc"
+              : "#ffffff",
         },
       }),
       valueContainer: (base) => ({
         ...base,
-        padding: isSlim ? "0 8px 0 10px" : "2px 10px",
+        padding: isSlim ? "0 6px 0 11px" : "2px 8px 2px 13px",
       }),
       singleValue: (base) => ({
         ...base,
-        color: isTopbar ? "#f8fafc" : "#15202e",
+        color: isTopbar ? "#f8fafc" : disabled ? "#64748b" : "#0f172a",
         fontWeight: 500,
       }),
       placeholder: (base) => ({
         ...base,
-        color: isTopbar ? "#bdd0e6" : "#6c7787",
+        color: isTopbar ? "#bdd0e6" : "#94a3b8",
+        fontWeight: 400,
       }),
       input: (base) => ({
         ...base,
-        color: isTopbar ? "#f8fafc" : "#15202e",
+        color: isTopbar ? "#f8fafc" : "#0f172a",
         margin: 0,
         padding: 0,
       }),
       indicatorSeparator: () => ({ display: "none" }),
       dropdownIndicator: (base, state) => ({
         ...base,
-        padding: isTopbar ? "0 8px 0 2px" : "0 10px 0 4px",
-        color: isTopbar ? "#bdd0e6" : "#485464",
+        padding: isTopbar ? "0 9px 0 2px" : "0 11px 0 4px",
+        color: isTopbar ? "#bdd0e6" : state.selectProps.menuIsOpen ? "#1a4d8f" : "#64748b",
         transform: state.selectProps.menuIsOpen ? "rotate(180deg)" : "rotate(0deg)",
-        transition: "transform 140ms ease, color 140ms ease",
+        transition: "transform 180ms cubic-bezier(0.32, 0.72, 0, 1), color 150ms ease",
         "&:hover": {
           color: isTopbar ? "#f8fafc" : "#1a4d8f",
         },
@@ -180,34 +200,45 @@ export function AppSelect({
       }),
       menu: (base) => ({
         ...base,
-        borderRadius: "10px",
+        borderRadius: "12px",
         backgroundColor: "#ffffff",
-        border: "1px solid rgba(21, 32, 46, 0.12)",
-        boxShadow: "0 10px 28px rgba(15, 41, 74, 0.14)",
+        border: "1px solid rgba(15, 23, 42, 0.09)",
+        boxShadow: "0 14px 34px -6px rgba(15, 41, 74, 0.16), 0 4px 12px -2px rgba(15, 41, 74, 0.06)",
         overflow: "hidden",
         marginTop: "6px",
         minWidth: isTopbar ? "220px" : undefined,
+        animation: "iosPopoverIn 160ms cubic-bezier(0.16, 1, 0.3, 1)",
       }),
       menuList: (base) => ({
         ...base,
-        padding: "5px",
-        maxHeight: "260px",
+        padding: "6px",
+        maxHeight: "268px",
       }),
       option: (base, state) => ({
         ...base,
-        borderRadius: "6px",
-        padding: "8px 10px",
+        borderRadius: "8px",
+        padding: "8px 11px",
+        marginBottom: "2px",
         fontSize: "13.5px",
-        fontWeight: state.isSelected ? 500 : 400,
+        fontWeight: state.isSelected ? 600 : 400,
         cursor: state.isDisabled ? "not-allowed" : "pointer",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "8px",
         backgroundColor: state.isSelected
-          ? "#1a4d8f"
+          ? "#ebf1f8"
           : state.isFocused
-            ? "#ebf1f8"
+            ? "#f1f5f9"
             : "transparent",
-        color: state.isSelected ? "#ffffff" : "#15202e",
+        color: state.isDisabled
+          ? "#94a3b8"
+          : state.isSelected
+            ? "#1a4d8f"
+            : "#1e293b",
+        transition: "background-color 110ms ease, color 110ms ease",
         "&:active": {
-          backgroundColor: state.isSelected ? "#133b70" : "#dde7f3",
+          backgroundColor: state.isSelected ? "#dde7f3" : "#e2e8f0",
         },
       }),
       noOptionsMessage: (base) => ({
@@ -272,6 +303,23 @@ export function AppSelect({
           menuOpenRef.current = false;
         }}
         styles={customStyles}
+        components={{
+          DropdownIndicator: (props: DropdownIndicatorProps<SelectOption, false>) => (
+            <components.DropdownIndicator {...props}>
+              <ChevronDown size={15} strokeWidth={2} />
+            </components.DropdownIndicator>
+          ),
+          Option: (props: OptionProps<SelectOption, false>) => (
+            <components.Option {...props}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {props.children}
+              </span>
+              {props.isSelected && (
+                <Check size={14} strokeWidth={2.4} style={{ flexShrink: 0, color: "#1a4d8f" }} />
+              )}
+            </components.Option>
+          ),
+        }}
         onChange={(opt) => {
           onChange({ target: { value: opt ? opt.value : "" } });
         }}

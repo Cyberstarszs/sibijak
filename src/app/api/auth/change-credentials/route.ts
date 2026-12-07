@@ -9,7 +9,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   current_password: z.string().min(1),
-  new_password: z.string().min(10, "Kata sandi baru admin minimal 10 karakter").optional(),
+  new_password: z.string().min(10, "Kata sandi baru admin minimal 10 karakter").max(128).optional(),
   new_email: z.string().email().optional(),
   reset_mfa: z.boolean().default(false),
   totp_code: z.string().optional(),

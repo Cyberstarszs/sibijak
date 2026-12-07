@@ -71,7 +71,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const lap = await client.query<{ status_verifikasi: string | null }>(
-          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL",
+          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL FOR UPDATE",
           [pelatihanId]
         );
         if (lap.rows[0]?.status_verifikasi === "TERVERIFIKASI") {
@@ -79,6 +79,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         }
         const nikEnc = body.nik ? encryptSensitive(body.nik) : null;
         const nikHash = body.nik ? blindIndex(body.nik) : null;
+        if (nikHash) {
+          const dup = await client.query<{ id: string }>(
+            "SELECT id FROM pelatihan_peserta WHERE pelatihan_id = $1 AND nik_hash = $2 AND id <> $3 AND deleted_at IS NULL LIMIT 1",
+            [pelatihanId, nikHash, body.peserta_id]
+          );
+          if (dup.rowCount && dup.rowCount > 0) {
+            throw new ConflictError("Peserta dengan NIK tersebut sudah terdaftar pada pelatihan ini");
+          }
+        }
         const upd = await client.query(
           `UPDATE pelatihan_peserta
            SET nama = COALESCE($1, nama),

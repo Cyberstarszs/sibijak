@@ -177,14 +177,14 @@ export async function evaluateDeadlinesIdempotent(
     `SELECT ps.id AS permintaan_id, u.id AS user_id, ps.tenggat, sd.kode
      FROM permintaan_simak ps
      JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-     JOIN objek o ON o.id = ps.objek_id
+     JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
      LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
      JOIN pemohon pem ON pem.id = CASE
        WHEN ps.sasaran_peran = 'PPK' THEN COALESCE(pk.pengguna_jasa_pemohon_id, o.pemohon_id)
        WHEN ps.sasaran_peran = 'PENYEDIA_BUJK' THEN pk.penyedia_pemohon_id
        ELSE o.pemohon_id
-     END
-     JOIN users u ON u.id = pem.user_id
+     END AND pem.deleted_at IS NULL
+     JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
      WHERE ps.deleted_at IS NULL
        AND ps.status = 'DIMINTA'
        AND ps.tenggat > $1

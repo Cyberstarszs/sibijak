@@ -282,7 +282,11 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
         `SELECT
            COUNT(DISTINCT r.id)::int AS total_rencana,
            COUNT(DISTINCT r.id) FILTER (WHERE r.status IN ('AKTIF_DISAHKAN', 'SELESAI'))::int AS disahkan,
-           COALESCE(MAX(r.anggaran_pagu), 0)::text AS total_pagu,
+           COALESCE((
+             SELECT SUM(r2.anggaran_pagu)
+             FROM rencana r2
+             WHERE r2.deleted_at IS NULL AND r2.tahun = $1 AND r2.jenis_tertib = $2
+           ), 0)::text AS total_pagu,
            COUNT(DISTINCT ro.id)::int AS total_objek,
            COUNT(DISTINCT ro.id) FILTER (WHERE ro.jadwal_mulai IS NOT NULL AND ro.jadwal_selesai IS NOT NULL)::int AS total_jadwal,
            COUNT(DISTINCT pn.id)::int AS total_penugasan
@@ -338,7 +342,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
                 AND r.jenis_tertib = $2
                 AND r.deleted_at IS NULL
             )
-            OR (ps.rencana_id IS NULL AND EXTRACT(YEAR FROM ps.created_at)::int = $1)
+            OR (ps.rencana_id IS NULL AND EXTRACT(YEAR FROM ps.created_at AT TIME ZONE 'Asia/Jakarta')::int = $1)
           )
          WHERE sd.jenis_tertib = $2
          GROUP BY sd.kode
@@ -359,7 +363,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE r.deleted_at IS NULL
            AND sd.jenis_tertib = $2
-           AND EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan, r.created_at))::int = $1`,
+           AND EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan::timestamptz, r.created_at) AT TIME ZONE 'Asia/Jakarta')::int = $1`,
         [tahun, ind.kode]
       );
       const totalRek = rekRes.rows[0]?.total ?? 0;

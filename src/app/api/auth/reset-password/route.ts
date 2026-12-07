@@ -9,7 +9,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   token: z.string().min(10),
-  newPassword: z.string().min(8),
+  newPassword: z.string().min(8).max(128),
 });
 
 export const POST = withApiHandler(async (req, { ip }) => {

@@ -214,7 +214,7 @@ export const DELETE = withApiHandler(async (req, { ip }) => {
     { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
     async (client) => {
       const cur = await client.query<{ id: string; status_verifikasi: string }>(
-        "SELECT id, status_verifikasi FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT id, status_verifikasi FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         [id]
       );
       if (cur.rowCount === 0) throw new NotFoundError("Sertifikat tidak ditemukan");

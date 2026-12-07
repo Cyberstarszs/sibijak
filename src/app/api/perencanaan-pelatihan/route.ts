@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { ConflictError, NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { httpUrlSchema, rejectReasonSchema, uuidSchema } from "@/lib/validation";
 
@@ -42,6 +42,17 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const saved = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('perencanaan_pelatihan:' || $1))", [
+        String(body.tahun),
+      ]);
+      const dup = await client.query<{ id: string }>(
+        "SELECT id FROM perencanaan_pelatihan WHERE tahun = $1 AND deleted_at IS NULL LIMIT 1",
+        [body.tahun]
+      );
+      if (dup.rowCount && dup.rowCount > 0) {
+        throw new ConflictError(`Perencanaan pelatihan untuk tahun ${body.tahun} sudah terdaftar`);
+      }
+
       const res = await client.query<{ id: string }>(
         `INSERT INTO perencanaan_pelatihan (
            tahun, target, tautan_dokumen, file_id, status_verifikasi, created_by
@@ -98,6 +109,16 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
       if (cur.rowCount === 0) throw new NotFoundError("Perencanaan pelatihan tidak ditemukan");
 
       if (body.keputusan) {
+        const currentStatus = cur.rows[0].status_verifikasi;
+        if (body.keputusan === "BATAL_VERIFIKASI") {
+          if (currentStatus !== "TERVERIFIKASI") {
+            throw new ValidationError("Hanya perencanaan TERVERIFIKASI yang dapat dibatalkan verifikasinya");
+          }
+        } else if (currentStatus === "TERVERIFIKASI") {
+          throw new ConflictError(
+            "Perencanaan sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu"
+          );
+        }
         const nextStatus =
           body.keputusan === "BATAL_VERIFIKASI" ? "DRAFT" : body.keputusan;
         await client.query(

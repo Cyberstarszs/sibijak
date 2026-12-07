@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
+import { toWibDateString } from "@/lib/deadline";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
@@ -38,7 +39,7 @@ export const GET = withApiHandler(async (req) => {
       );
 
       // Agregasi anggaran 5 tahun terakhir dari rekap anggaran & total pagu rencana pengawasan
-      const currentYear = new Date().getUTCFullYear();
+      const currentYear = Number(toWibDateString(new Date()).slice(0, 4));
       const startYear = currentYear - 4;
       const rekapAng = await client.query<{ tahun: number; jumlah_anggaran: string }>(
         `SELECT tahun, jumlah_anggaran::text
@@ -98,9 +99,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
       const status = body.verifikasi_langsung ? "TERVERIFIKASI" : "DRAFT";
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('rekap:' || $1 || ':' || $2))", [
+        String(body.tahun),
+        body.modul,
+      ]);
       const existing = await client.query<{ id: string; status_verifikasi: string }>(
         `SELECT id, status_verifikasi FROM perencanaan_rekap_tahunan
-         WHERE tahun = $1 AND modul = $2 AND deleted_at IS NULL`,
+         WHERE tahun = $1 AND modul = $2 AND deleted_at IS NULL
+         FOR UPDATE`,
         [body.tahun, body.modul]
       );
 

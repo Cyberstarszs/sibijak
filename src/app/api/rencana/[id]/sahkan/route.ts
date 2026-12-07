@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 
 const schema = z.object({
@@ -31,6 +31,19 @@ export const POST = withParamApiHandler<{ id: string }>(
             `Rencana berstatus ${currentStatus} tidak dapat disahkan ulang ke AKTIF_DISAHKAN`
           );
         }
+        if (body.status === "AKTIF_DISAHKAN") {
+          const counts = await client.query<{ obj_cnt: number; pet_cnt: number }>(
+            `SELECT
+               (SELECT COUNT(*)::int FROM rencana_objek WHERE rencana_id = $1 AND deleted_at IS NULL) AS obj_cnt,
+               (SELECT COUNT(*)::int FROM penugasan WHERE rencana_id = $1 AND deleted_at IS NULL) AS pet_cnt`,
+            [params.id]
+          );
+          if ((counts.rows[0]?.obj_cnt ?? 0) === 0 || (counts.rows[0]?.pet_cnt ?? 0) === 0) {
+            throw new ValidationError(
+              "Rencana wajib memiliki minimal 1 objek pengawasan dan 1 penugasan petugas sebelum disahkan"
+            );
+          }
+        }
         if (body.status === "SELESAI" && currentStatus !== "AKTIF_DISAHKAN") {
           throw new ValidationError(
             "Rencana hanya dapat ditandai SELESAI setelah berstatus AKTIF_DISAHKAN"
@@ -40,6 +53,17 @@ export const POST = withParamApiHandler<{ id: string }>(
           throw new ValidationError(
             "Pengesahan hanya dapat dibatalkan dari status AKTIF_DISAHKAN"
           );
+        }
+        if (body.status === "DRAFT") {
+          const usedSimak = await client.query<{ id: string }>(
+            "SELECT id FROM permintaan_simak WHERE rencana_id = $1 AND deleted_at IS NULL LIMIT 1",
+            [params.id]
+          );
+          if (usedSimak.rowCount && usedSimak.rowCount > 0) {
+            throw new ConflictError(
+              "Pengesahan tidak dapat dibatalkan karena rencana sudah memiliki permintaan Simak aktif"
+            );
+          }
         }
 
         await client.query(

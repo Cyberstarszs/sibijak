@@ -122,6 +122,16 @@ export const DELETE = withParamApiHandler<{ id: string }>(
         if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
           throw new ConflictError("INV-13: Objek TERVERIFIKASI tidak dapat dihapus");
         }
+        const deps = await client.query<{ id: string }>(
+          `SELECT id FROM paket_pekerjaan WHERE objek_id = $1 AND deleted_at IS NULL
+           UNION ALL
+           SELECT id FROM insidental WHERE objek_id = $1 AND deleted_at IS NULL
+           LIMIT 1`,
+          [params.id]
+        );
+        if (deps.rowCount && deps.rowCount > 0) {
+          throw new ConflictError("Objek masih terkait dengan paket pekerjaan atau pengawasan insidental aktif");
+        }
         await client.query(
           "UPDATE objek SET deleted_at = NOW(), updated_by = $1 WHERE id = $2",
           [session.userId, params.id]

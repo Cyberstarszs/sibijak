@@ -177,23 +177,41 @@ a:hover {
 .select,
 .textarea {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 10px;
   background: var(--surface);
-  color: var(--ink);
+  color: #0f172a;
   font-family: inherit;
   font-size: 14px;
-  box-shadow: 0 1px 2px rgba(21, 32, 46, 0.03);
-  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease), background-color 140ms var(--ease);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.input:hover:not(:disabled):not(:read-only),
+.textarea:hover:not(:disabled):not(:read-only) {
+  border-color: rgba(26, 77, 143, 0.42);
+}
+
+.input:disabled,
+.input:read-only,
+.textarea:disabled,
+.textarea:read-only {
+  background: #f8fafc;
+  color: var(--ink-secondary);
+}
+
+.input:disabled,
+.textarea:disabled {
+  cursor: not-allowed;
 }
 
 .select {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  padding: 8px 36px 8px 12px;
+  padding: 9px 36px 9px 13px;
   font-weight: 500;
   cursor: pointer;
   background-color: var(--surface);
@@ -204,13 +222,14 @@ a:hover {
 }
 
 .select:hover:not(:disabled) {
-  border-color: var(--accent);
+  border-color: rgba(26, 77, 143, 0.45);
   background-color: var(--surface-hover);
 }
 
 .textarea {
-  min-height: 96px;
+  min-height: 98px;
   resize: vertical;
+  line-height: 1.5;
 }
 
 .input:focus,
@@ -218,15 +237,16 @@ a:hover {
 .textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3.5px rgba(26, 77, 143, 0.14);
 }
 
 .label {
   display: block;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   line-height: 1.35;
-  color: var(--ink);
+  color: #334155;
   margin-bottom: 6px;
 }
 
@@ -345,9 +365,10 @@ a:hover {
 }
 
 .filter-toolbar .input {
-  min-height: 34px;
-  height: 34px;
-  padding: 5px 10px;
+  min-height: 36px;
+  height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
   font-size: 13px;
 }
 
@@ -356,9 +377,10 @@ a:hover {
 }
 
 .filter-toolbar .btn {
-  min-height: 34px;
-  height: 34px;
-  padding: 4px 12px;
+  min-height: 36px;
+  height: 36px;
+  padding: 5px 13px;
+  border-radius: 9px;
   font-size: 13px;
 }
 

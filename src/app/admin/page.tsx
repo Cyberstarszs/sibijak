@@ -149,7 +149,7 @@ export default function AdminDashboardPage() {
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
           <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--ink)" }}>
-            Dashboard Wilayah
+            Dashboard
           </h2>
           <div
             style={{
@@ -161,7 +161,7 @@ export default function AdminDashboardPage() {
             }}
           >
             <MapPin size={14} strokeWidth={1.5} style={{ color: "var(--ink-muted)" }} />
-            <span>{data?.wilayah.kabupaten ?? "Kabupaten Pamekasan"}</span>
+            <span>Ringkasan Pengawasan Jasa Konstruksi Kabupaten Pamekasan</span>
             <span style={{ color: "var(--ink-muted)" }}>·</span>
             <span style={{ color: "var(--ink-muted)" }}>
               {data?.wilayah.provinsi ?? "Jawa Timur"}
