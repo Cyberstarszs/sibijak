@@ -164,7 +164,7 @@ export default function AdminAdministrasiPage() {
           className={`tab-btn ${tab === "akun" ? "active" : ""}`}
           onClick={() => setTab("akun")}
         >
-          Verifikasi Rekanan
+          Verifikasi Akun Rekanan
         </button>
         <button
           type="button"
@@ -182,7 +182,7 @@ export default function AdminAdministrasiPage() {
           className={`tab-btn ${tab === "master" ? "active" : ""}`}
           onClick={() => setTab("master")}
         >
-          Tahun &amp; Referensi
+          Tahun &amp; Referensi Master
         </button>
         <button
           type="button"
@@ -191,7 +191,7 @@ export default function AdminAdministrasiPage() {
           className={`tab-btn ${tab === "keamanan" ? "active" : ""}`}
           onClick={() => setTab("keamanan")}
         >
-          Keamanan &amp; Akun
+          Keamanan &amp; Kredensial
         </button>
       </div>
 

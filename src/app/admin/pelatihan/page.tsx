@@ -281,7 +281,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "perencanaan" ? "active" : ""}`}
           onClick={() => setTab("perencanaan")}
         >
-          Perencanaan
+          Perencanaan Target TKK
         </button>
         <button
           type="button"
@@ -290,7 +290,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "kegiatan" ? "active" : ""}`}
           onClick={() => setTab("kegiatan")}
         >
-          Kegiatan ({kegiatan.length})
+          Kegiatan &amp; Peserta Pelatihan ({kegiatan.length})
         </button>
         <button
           type="button"
@@ -299,7 +299,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "rekap" ? "active" : ""}`}
           onClick={() => setTab("rekap")}
         >
-          Rekap
+          Rekapitulasi Capaian
         </button>
       </div>
 

@@ -515,7 +515,7 @@ export default function AdminSijakiPage() {
           className={`tab-btn ${tab === "sdm" ? "active" : ""}`}
           onClick={() => setTab("sdm")}
         >
-          Tenaga Konstruksi ({sdmList.length})
+          Tenaga Konstruksi / SDM ({sdmList.length})
         </button>
         <button
           type="button"

@@ -419,7 +419,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "opd" ? "active" : ""}`}
           onClick={() => setTab("opd")}
         >
-          Profil &amp; Beranda
+          Profil OPD &amp; Beranda
         </button>
         <button
           type="button"
@@ -428,7 +428,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "halaman" ? "active" : ""}`}
           onClick={() => setTab("halaman")}
         >
-          Halaman &amp; SMAP
+          Halaman Layanan &amp; SMAP
         </button>
         <button
           type="button"
@@ -437,7 +437,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "berita" ? "active" : ""}`}
           onClick={() => setTab("berita")}
         >
-          Berita Publik ({beritaList.length})
+          Berita &amp; Informasi ({beritaList.length})
         </button>
         <button
           type="button"
@@ -446,7 +446,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "peraturan" ? "active" : ""}`}
           onClick={() => setTab("peraturan")}
         >
-          Peraturan ({peraturanList.length})
+          Peraturan Jasa Konstruksi ({peraturanList.length})
         </button>
       </div>
 
