@@ -821,7 +821,6 @@ function AdminBellMenu({ notif }: { notif: AdminNotifData }) {
 
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", fontSize: "11.5px" }}>
             {[
-              { label: "Rekanan", count: notif.counts.akun, href: "/admin/administrasi?tab=akun" },
               { label: "Paket", count: notif.counts.paket, href: "/admin/sijaki?tab=paket" },
               { label: "Simak", count: notif.counts.simak, href: notif.routes?.simak ?? "/admin/pengawasan/usaha?tab=simak" },
               { label: "Tindak Lanjut", count: notif.counts.tindak_lanjut ?? 0, href: notif.routes?.tindak_lanjut ?? "/admin/pengawasan/usaha?tab=rekomendasi" },
@@ -1023,14 +1022,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     { tab: "perencanaan", label: "Perencanaan Pengawasan", Icon: CalendarRange },
     { tab: "simak", label: "Pelaksanaan Pengawasan", Icon: ClipboardList },
     { tab: "rekomendasi", label: "Rekomendasi & Tindak Lanjut", Icon: ListChecks },
-    { tab: "pelaporan", label: "Pelaporan Pengawasan", Icon: FileCheck2 },
+    { tab: "pelaporan", label: "Pelaporan", Icon: FileCheck2 },
   ];
 
   const navGroups: Array<{ title: string; items: NavItem[] }> = [
     {
       title: "Ringkasan",
       items: [
-        { href: "/admin", label: "Beranda", Icon: LayoutDashboard },
+        { href: "/admin", label: "Dashboard Wilayah", Icon: LayoutDashboard },
       ],
     },
     {
@@ -1060,57 +1059,44 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      title: "Operasional Data",
+      title: "Data & Pelatihan",
       items: [
         {
           href: "/admin/sijaki",
-          label: "Data Konstruksi (SIPJAKI)",
+          label: "Data Konstruksi",
           Icon: Database,
           defaultTab: "paket",
           children: [
-            { tab: "paket", label: "Paket Pekerjaan", Icon: FolderKanban },
-            { tab: "kecelakaan", label: "Kecelakaan Konstruksi", Icon: ShieldAlert },
+            { tab: "paket", label: "Data Paket Pekerjaan", Icon: FolderKanban },
+            { tab: "kecelakaan", label: "Data Kecelakaan", Icon: ShieldAlert },
           ],
         },
         {
           href: "/admin/pelatihan",
-          label: "Pembinaan & Pelatihan TKK",
+          label: "Pelatihan TKK",
           Icon: GraduationCap,
           defaultTab: "perencanaan",
           children: [
-            { tab: "perencanaan", label: "Perencanaan Target TKK", Icon: Target },
-            { tab: "kegiatan", label: "Kegiatan & Peserta Pelatihan", Icon: Users },
-            { tab: "rekap", label: "Rekapitulasi Capaian", Icon: BarChart3 },
+            { tab: "perencanaan", label: "Perencanaan Pelatihan", Icon: Target },
+            { tab: "kegiatan", label: "Pelatihan & Laporan", Icon: Users },
+            { tab: "rekap", label: "Rekapitulasi TKK", Icon: BarChart3 },
           ],
         },
-      ],
-    },
-    {
-      title: "Publikasi & Sistem",
-      items: [
         {
           href: "/admin/publikasi",
-          label: "Publikasi & Profil OPD",
+          label: "Publikasi & OPD",
           Icon: Newspaper,
           defaultTab: "opd",
           children: [
-            { tab: "opd", label: "Profil OPD & Beranda", Icon: Landmark },
-            { tab: "halaman", label: "Halaman Layanan & SMAP", Icon: FileCheck2 },
-            { tab: "berita", label: "Berita & Informasi", Icon: Newspaper },
-            { tab: "peraturan", label: "Peraturan Jasa Konstruksi", Icon: Scale },
+            { tab: "opd", label: "Profil OPD", Icon: Landmark },
+            { tab: "berita", label: "Berita", Icon: Newspaper },
+            { tab: "peraturan", label: "Data Peraturan", Icon: Scale },
           ],
         },
         {
-          href: "/admin/administrasi",
-          label: "Administrasi & Pengaturan",
-          Icon: SlidersHorizontal,
-          defaultTab: "akun",
-          children: [
-            { tab: "akun", label: "Verifikasi Akun Rekanan", Icon: UserPlus },
-            { tab: "personalia", label: "Petugas Pengawas", Icon: UserCheck },
-            { tab: "master", label: "Tahun & Referensi Master", Icon: CalendarDays },
-            { tab: "keamanan", label: "Keamanan & Kredensial", Icon: KeyRound },
-          ],
+          href: "/admin/administrasi?tab=keamanan",
+          label: "Edit Profile",
+          Icon: UserCog,
         },
       ],
     },
@@ -1168,10 +1154,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
                 {group.items.map((item) => {
+                  const baseHref = item.href.split("?")[0];
                   const active =
-                    item.href === "/admin"
+                    baseHref === "/admin"
                       ? pathname === "/admin"
-                      : pathname.startsWith(item.href);
+                      : pathname.startsWith(baseHref);
                   const Icon = item.Icon;
 
                   if (!item.children || item.children.length === 0) {

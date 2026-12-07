@@ -35,16 +35,9 @@ interface AkunRow {
 export default function AdminAdministrasiPage() {
   const router = useRouter();
   const [tab, setTab] = useTabQueryState(
-    "akun",
+    "keamanan",
     ["akun", "personalia", "master", "keamanan"] as const
   );
-
-  useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("tab");
-    if (raw === "objek") {
-      router.replace("/admin/sijaki?tab=objek");
-    }
-  }, [router]);
 
   // Akun Rekanan
   const [akunList, setAkunList] = useState<AkunRow[]>([]);

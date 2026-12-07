@@ -73,7 +73,7 @@ interface PeraturanRow {
 }
 
 export default function AdminPublikasiPage() {
-  const [tab, setTab] = useTabQueryState("opd", ["opd", "halaman", "berita", "peraturan"] as const);
+  const [tab, setTab] = useTabQueryState("opd", ["opd", "berita", "peraturan"] as const);
   const [selectedBerIds, setSelectedBerIds] = useState<string[]>([]);
   const [selectedPerIds, setSelectedPerIds] = useState<string[]>([]);
   const [perTahunFilter, setPerTahunFilter] = useState("");
@@ -433,16 +433,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "opd" ? "active" : ""}`}
           onClick={() => setTab("opd")}
         >
-          Profil OPD &amp; Beranda
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "halaman"}
-          className={`tab-btn ${tab === "halaman" ? "active" : ""}`}
-          onClick={() => setTab("halaman")}
-        >
-          Halaman Layanan &amp; SMAP
+          Profil OPD
         </button>
         <button
           type="button"
@@ -451,7 +442,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "berita" ? "active" : ""}`}
           onClick={() => setTab("berita")}
         >
-          Berita &amp; Informasi ({beritaList.length})
+          Berita ({beritaList.length})
         </button>
         <button
           type="button"
@@ -460,7 +451,7 @@ export default function AdminPublikasiPage() {
           className={`tab-btn ${tab === "peraturan" ? "active" : ""}`}
           onClick={() => setTab("peraturan")}
         >
-          Peraturan Jasa Konstruksi ({peraturanList.length})
+          Data Peraturan ({peraturanList.length})
         </button>
       </div>
 
@@ -806,7 +797,7 @@ export default function AdminPublikasiPage() {
         </div>
       )}
 
-      {tab === "halaman" && (
+      {(tab as string) === "halaman" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           {opdHistory.length > 0 && (
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
