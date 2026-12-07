@@ -35,6 +35,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const created = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
+      const countBefore = await client.query<{ total: number }>(
+        "SELECT COUNT(*)::int AS total FROM petugas WHERE deleted_at IS NULL"
+      );
+      const isBootstrap = (countBefore.rows[0]?.total ?? 0) === 0;
       const res = await client.query<{ id: string }>(
         `INSERT INTO petugas (nama, nip, jabatan, peran, aktif, created_by)
          VALUES ($1, $2, $3, $4, $5, $6)
@@ -44,12 +48,12 @@ export const POST = withApiHandler(async (req, { ip }) => {
       await writeAuditLog(client, {
         aktorTipe: "ADMIN_DINAS",
         userId: session.userId,
-        petugasId,
+        petugasId: petugasId ?? (isBootstrap ? res.rows[0].id : null),
         aksi: "CREATE_PETUGAS",
         entitas: "petugas",
         entitasId: res.rows[0].id,
         nilaiBaru: { nama: body.nama, nip: body.nip },
-        allowBootstrapOrEmergency: true,
+        allowBootstrapOrEmergency: isBootstrap,
         ip,
       });
       return { id: res.rows[0].id };

@@ -822,9 +822,7 @@ function AdminBellMenu({ notif }: { notif: AdminNotifData }) {
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", fontSize: "11.5px" }}>
             {[
               { label: "Rekanan", count: notif.counts.akun, href: "/admin/administrasi?tab=akun" },
-              { label: "SDM", count: notif.counts.sdm, href: "/admin/sijaki?tab=sdm" },
               { label: "Paket", count: notif.counts.paket, href: "/admin/sijaki?tab=paket" },
-              { label: "Objek", count: notif.counts.objek, href: "/admin/sijaki?tab=objek" },
               { label: "Simak", count: notif.counts.simak, href: notif.routes?.simak ?? "/admin/pengawasan/usaha?tab=simak" },
               { label: "Tindak Lanjut", count: notif.counts.tindak_lanjut ?? 0, href: notif.routes?.tindak_lanjut ?? "/admin/pengawasan/usaha?tab=rekomendasi" },
             ].map((chip) => (
@@ -1071,8 +1069,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           defaultTab: "paket",
           children: [
             { tab: "paket", label: "Paket Pekerjaan", Icon: FolderKanban },
-            { tab: "sdm", label: "SDM & Sertifikasi", Icon: Users },
-            { tab: "objek", label: "Objek Pengawasan", Icon: MapPin },
             { tab: "kecelakaan", label: "Kecelakaan Konstruksi", Icon: ShieldAlert },
           ],
         },

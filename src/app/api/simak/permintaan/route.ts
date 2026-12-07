@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { requireAdmin, requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { evaluateDeadlinesIdempotent } from "@/lib/deadline";
+import { ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { paginationSchema, parseOptionalYearParam, uuidSchema } from "@/lib/validation";
 import { createPermintaanSimak } from "@/services/supervision.service";
@@ -136,7 +137,8 @@ const createSchema = z.object({
     ])
     .optional(),
   judul_insidental: z.string().trim().min(3).max(200).optional(),
-  objek_id: uuidSchema,
+  objek_id: uuidSchema.optional().nullable(),
+  nama_objek: z.string().trim().min(1).max(300).optional(),
   simak_definisi_id: uuidSchema,
   sasaran_peran: z.enum(["PEMILIK", "PPK", "PENYEDIA_BUJK"]).default("PEMILIK"),
   petugas_id: uuidSchema.optional(),
@@ -145,7 +147,10 @@ const createSchema = z.object({
 export const POST = withApiHandler(async (req, { ip }) => {
   const session = await requireAdmin(req);
   const body = createSchema.parse(await parseJson(req));
-  const petugasId = getPetugasIdFromReq(req, body) ?? "";
+  const petugasId = getPetugasIdFromReq(req, body);
+  if (!petugasId) {
+    throw new ValidationError("Petugas penanggung jawab wajib dipilih (INV-16)");
+  }
 
   const created = await createPermintaanSimak({
     adminUserId: session.userId,
@@ -156,6 +161,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
     pemicuInsidental: body.pemicu_insidental,
     judulInsidental: body.judul_insidental,
     objekId: body.objek_id,
+    namaObjek: body.nama_objek,
     simakDefinisiId: body.simak_definisi_id,
     sasaranPeran: body.sasaran_peran,
     ip,

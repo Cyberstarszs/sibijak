@@ -48,8 +48,7 @@ const patchSchema = z.object({
   selesai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   sumber_dana_id: z.string().uuid().optional().nullable(),
   jenis_kontrak_id: z.string().uuid().optional().nullable(),
-  karakteristik: z.string().optional().nullable(),
-  penyedia: z.string().optional().nullable(),
+  karakteristik: z.enum(["TAHUN_TUNGGAL", "TAHUN_JAMAK"]).optional(),
   petugas_id: z.string().uuid().optional(),
 });
 
@@ -91,6 +90,8 @@ export const PATCH = withParamApiHandler<{ id: string }>(
         if (finalMulai && finalSelesai && finalSelesai < finalMulai) {
           throw new ValidationError("Tanggal selesai tidak boleh lebih awal dari tanggal mulai");
         }
+        const finalTahunMulai = finalMulai ? Number(finalMulai.slice(0, 4)) : null;
+        const finalTahunSelesai = finalSelesai ? Number(finalSelesai.slice(0, 4)) : null;
 
         const nextStatus = isAdmin ? "TERVERIFIKASI" : "MENUNGGU_VERIFIKASI";
         await client.query(
@@ -107,10 +108,11 @@ export const PATCH = withParamApiHandler<{ id: string }>(
                nomor_kontrak = COALESCE($15, nomor_kontrak),
                mulai = COALESCE($16::date, mulai),
                selesai = COALESCE($17::date, selesai),
+               tahun_mulai = COALESCE($24::int, tahun_mulai),
+               tahun_selesai = COALESCE($25::int, tahun_selesai),
                sumber_dana_id = CASE WHEN $18::boolean THEN $19::uuid ELSE sumber_dana_id END,
                jenis_kontrak_id = CASE WHEN $20::boolean THEN $21::uuid ELSE jenis_kontrak_id END,
-               karakteristik = CASE WHEN $22::boolean THEN $23 ELSE karakteristik END,
-               penyedia = CASE WHEN $24::boolean THEN $25 ELSE penyedia END,
+               karakteristik = COALESCE($22, karakteristik),
                status_verifikasi = $9,
                alasan_tolak = NULL,
                diverifikasi_oleh_petugas_id = CASE WHEN $10 THEN COALESCE($11, diverifikasi_oleh_petugas_id) ELSE diverifikasi_oleh_petugas_id END,
@@ -141,10 +143,10 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             body.sumber_dana_id ?? null,
             body.jenis_kontrak_id !== undefined,
             body.jenis_kontrak_id ?? null,
-            body.karakteristik !== undefined,
             body.karakteristik ?? null,
-            body.penyedia !== undefined,
-            body.penyedia ?? null,
+            body.karakteristik ?? null,
+            finalTahunMulai,
+            finalTahunSelesai,
           ]
         );
 

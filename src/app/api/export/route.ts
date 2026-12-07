@@ -40,17 +40,17 @@ const TABLE_QUERIES: Record<
   },
   sdm: {
     sheet: "Data SDM Konstruksi",
-    headers: ["Nama", "Jenis Kelamin", "Jabatan Kerja", "Pendidikan", "Status Verifikasi"],
-    sql: "SELECT nama, jenis_kelamin, jabatan_kerja, pendidikan, status_verifikasi FROM sdm_konstruksi WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000",
-    mapRow: (r) => [r.nama, r.jenis_kelamin ?? "-", r.jabatan_kerja ?? "-", r.pendidikan ?? "-", r.status_verifikasi],
+    headers: ["Nama", "Jenis Kelamin", "Keahlian", "Jabatan Kerja", "Status Verifikasi"],
+    sql: "SELECT nama, jenis_kelamin, keahlian, jabatan_kerja, status_verifikasi FROM pemohon_sdm WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000",
+    mapRow: (r) => [r.nama, r.jenis_kelamin ?? "-", r.keahlian ?? "-", r.jabatan_kerja ?? "-", r.status_verifikasi],
   },
   perencanaan_pelatihan: {
     sheet: "Perencanaan Pelatihan",
-    headers: ["Tahun", "Judul", "Target Kegiatan", "Target Peserta", "Status Verifikasi"],
-    sql: "SELECT tahun, judul, target_kegiatan, target_peserta, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL ORDER BY tahun DESC LIMIT 5000",
+    headers: ["Tahun", "Target Pelaksanaan", "Tautan Dokumen", "Status Verifikasi"],
+    sql: "SELECT tahun, target, tautan_dokumen, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL ORDER BY tahun DESC LIMIT 5000",
     filterTahunSql:
-      "SELECT tahun, judul, target_kegiatan, target_peserta, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL AND tahun = $1 ORDER BY tahun DESC LIMIT 5000",
-    mapRow: (r) => [r.tahun, r.judul, r.target_kegiatan, r.target_peserta, r.status_verifikasi],
+      "SELECT tahun, target, tautan_dokumen, status_verifikasi FROM perencanaan_pelatihan WHERE deleted_at IS NULL AND tahun = $1 ORDER BY tahun DESC LIMIT 5000",
+    mapRow: (r) => [r.tahun, r.target, r.tautan_dokumen ?? "-", r.status_verifikasi],
   },
   rekap_pelatihan: {
     sheet: "Rekap Pelatihan",
@@ -93,9 +93,12 @@ const TABLE_QUERIES: Record<
   rekomendasi: {
     sheet: "Rekomendasi Pengawasan",
     headers: ["Jenis Tertib", "Objek", "Uraian", "Tindakan", "Tenggat", "Status"],
-    sql: `SELECT r.jenis_tertib, o.nama AS objek_nama, r.uraian, r.tindakan, r.tenggat, r.status
+    sql: `SELECT COALESCE(sd.jenis_tertib, '-') AS jenis_tertib, o.nama AS objek_nama, r.uraian, r.tindakan, r.tenggat, r.status
           FROM rekomendasi r
           JOIN objek o ON o.id = r.objek_id
+          LEFT JOIN simak_isian si ON si.id = r.simak_isian_id
+          LEFT JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+          LEFT JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
           WHERE r.deleted_at IS NULL
           ORDER BY r.created_at DESC LIMIT 5000`,
     mapRow: (r) => [r.jenis_tertib, r.objek_nama, r.uraian, r.tindakan, String(r.tenggat).slice(0, 10), r.status],
@@ -103,8 +106,11 @@ const TABLE_QUERIES: Record<
   akun: {
     sheet: "Akun Rekanan",
     headers: ["Nama", "Jenis Pemohon", "Sub Jenis", "NIB", "Email", "Status Registrasi", "Status Verifikasi"],
-    sql: `SELECT nama, jenis_pemohon, sub_jenis, nib, email, status_registrasi, status_verifikasi
-          FROM pemohon WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000`,
+    sql: `SELECT p.nama, p.jenis_pemohon, p.sub_jenis, p.nib, u.email, p.status_registrasi, p.status_verifikasi
+          FROM pemohon p
+          LEFT JOIN users u ON u.id = p.user_id
+          WHERE p.deleted_at IS NULL
+          ORDER BY p.created_at DESC LIMIT 5000`,
     mapRow: (r) => [r.nama, r.jenis_pemohon, r.sub_jenis ?? "-", r.nib ?? "-", r.email ?? "-", r.status_registrasi, r.status_verifikasi],
   },
   berita: {

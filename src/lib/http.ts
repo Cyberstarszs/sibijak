@@ -26,7 +26,13 @@ export function getPetugasIdFromReq(
   req: Request,
   body?: { petugas_id?: string | null }
 ): string | null {
-  return req.headers.get("x-petugas-id") ?? body?.petugas_id ?? null;
+  const raw = req.headers.get("x-petugas-id")?.trim() || body?.petugas_id?.trim() || null;
+  if (!raw) return null;
+  const parsed = uuidSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ValidationError("petugas_id harus berupa UUID yang valid");
+  }
+  return parsed.data;
 }
 
 export function withApiHandler(

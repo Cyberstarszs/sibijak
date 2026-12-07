@@ -322,6 +322,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
                     SELECT 1 FROM simak_isian si
                     WHERE si.permintaan_id = ps.id
                       AND si.deleted_at IS NULL
+                      AND si.is_versi_aktif = TRUE
                       AND si.status_verifikasi = 'TERVERIFIKASI'
                   )
                 )::int AS terverifikasi

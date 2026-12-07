@@ -27,8 +27,8 @@ export const GET = withParamApiHandler<{ id: string }>(
 const patchSchema = z.object({
   judul: z.string().trim().min(5).optional(),
   jenis: z.enum(["RUTIN", "INSIDENTAL", "TAHUNAN"]).optional(),
-  periode_awal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  periode_akhir: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  periode: z.string().trim().min(1).optional(),
+  ringkasan: z.record(z.unknown()).optional(),
   ringkasan_json: z.record(z.unknown()).optional(),
   file_id: uuidSchema.optional().nullable(),
   petugas_id: uuidSchema.optional(),
@@ -52,26 +52,25 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           throw new ConflictError("Laporan TERVERIFIKASI tidak dapat diubah langsung");
         }
 
+        const ringkasanObj = body.ringkasan ?? body.ringkasan_json;
         await client.query(
           `UPDATE laporan_pengawasan
            SET judul = COALESCE($1, judul),
                jenis = COALESCE($2, jenis),
-               periode_awal = COALESCE($3::date, periode_awal),
-               periode_akhir = COALESCE($4::date, periode_akhir),
-               ringkasan_json = COALESCE($5::jsonb, ringkasan_json),
-               file_id = CASE WHEN $6::boolean THEN $7::uuid ELSE file_id END,
+               periode = COALESCE($3, periode),
+               ringkasan = COALESCE($4::jsonb, ringkasan),
+               file_id = CASE WHEN $5::boolean THEN $6::uuid ELSE file_id END,
                status = CASE WHEN status = 'DITOLAK' THEN 'DRAFT' ELSE status END,
                alasan_tolak = CASE WHEN status = 'DITOLAK' THEN NULL ELSE alasan_tolak END,
                updated_at = NOW(),
-               updated_by = $8,
+               updated_by = $7,
                version = version + 1
-           WHERE id = $9`,
+           WHERE id = $8`,
           [
             body.judul ?? null,
             body.jenis ?? null,
-            body.periode_awal ?? null,
-            body.periode_akhir ?? null,
-            body.ringkasan_json ? JSON.stringify(body.ringkasan_json) : null,
+            body.periode ?? null,
+            ringkasanObj ? JSON.stringify(ringkasanObj) : null,
             body.file_id !== undefined,
             body.file_id ?? null,
             session.userId,

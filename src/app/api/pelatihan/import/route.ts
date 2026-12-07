@@ -4,11 +4,29 @@ import { ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, withApiHandler } from "@/lib/http";
 import { createPelatihanWithLaporan } from "@/services/sijaki.service";
 
+function cellToString(raw: ExcelJS.CellValue): string {
+  if (raw === null || raw === undefined) return "";
+  if (raw instanceof Date) return raw.toISOString().slice(0, 10);
+  if (typeof raw === "object") {
+    if ("result" in raw && raw.result !== undefined) return cellToString(raw.result as ExcelJS.CellValue);
+    if ("richText" in raw && Array.isArray(raw.richText)) {
+      return raw.richText.map((t) => t.text).join("").trim();
+    }
+    if ("text" in raw && typeof raw.text === "string") return raw.text.trim();
+  }
+  return String(raw).trim();
+}
+
 export const POST = withApiHandler(async (req, { ip }) => {
   const session = await requireAdmin(req);
   const formData = await req.formData();
   const file = formData.get("file");
-  const petugasId = getPetugasIdFromReq(req) ?? (formData.get("petugas_id")?.toString() ?? "");
+  const petugasId = getPetugasIdFromReq(req, {
+    petugas_id: formData.get("petugas_id")?.toString() ?? null,
+  });
+  if (!petugasId) {
+    throw new ValidationError("Petugas penanggung jawab wajib dipilih (INV-16)");
+  }
 
   if (!(file instanceof File)) {
     throw new ValidationError("Berkas Excel wajib diunggah");
@@ -34,13 +52,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const errors: Array<{ row: number; column: string; reason: string }> = [];
   let importedCount = 0;
 
-  for (let r = 2; r <= ws.rowCount; r++) {
+  const maxRows = Math.min(ws.rowCount, 1000);
+  for (let r = 2; r <= maxRows; r++) {
     const row = ws.getRow(r);
     const rec: Record<string, string> = {};
     let hasData = false;
     headers.forEach((h, c) => {
       if (!h) return;
-      const val = String(row.getCell(c).value ?? "").trim();
+      const val = cellToString(row.getCell(c).value);
       if (val) hasData = true;
       rec[h] = val;
     });

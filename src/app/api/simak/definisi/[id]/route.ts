@@ -22,7 +22,7 @@ const updateSchema = z.object({
       z.object({
         kunci: z.string().trim().min(1),
         label: z.string().trim().min(1),
-        tipe: z.enum(["TEXT", "NUMBER", "DATE", "BOOLEAN", "SELECT", "TEXTAREA"]),
+        tipe: z.enum(["TEXT", "NUMBER", "DATE", "BOOLEAN", "SELECT", "TEXTAREA", "TABLE"]),
         wajib: z.boolean().default(false),
         urutan: z.coerce.number().int().min(1),
         opsi: z.unknown().optional(),

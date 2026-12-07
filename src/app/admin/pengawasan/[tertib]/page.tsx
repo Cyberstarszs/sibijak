@@ -185,6 +185,7 @@ export default function AdminPengawasanTertibPage() {
 
   // Buat Permintaan Simak
   const [showCreateSimakModal, setShowCreateSimakModal] = useState(false);
+  const [showSimakDocsModal, setShowSimakDocsModal] = useState(false);
   const [reqRencanaId, setReqRencanaId] = useState("");
   const [reqJenisPengawasan, setReqJenisPengawasan] = useState<"RUTIN" | "INSIDENTAL">("RUTIN");
   const [reqPemicuInsidental, setReqPemicuInsidental] = useState<
@@ -637,7 +638,6 @@ export default function AdminPengawasanTertibPage() {
   }
 
   function openTambahSimakModal(kode?: string) {
-    if (!reqRencanaId && selectedRencanaId) setReqRencanaId(selectedRencanaId);
     const targetKode = kode || activeKode;
     if (targetKode) {
       const found = simakDefs.find((d) => d.kode === targetKode);
@@ -647,54 +647,58 @@ export default function AdminPengawasanTertibPage() {
     }
     setReqJawaban({});
     setReqTglPengawasan(new Date().toISOString().slice(0, 10));
-    setReqFillNow(true);
     setShowCreateSimakModal(true);
+  }
+
+  function extractNamaObjekFromJawaban(jawaban: Record<string, unknown>, fallbackKode?: string): string {
+    const candidateKeys = [
+      "nama_produsen",
+      "nama_distributor",
+      "nama_pemilik_peralatan",
+      "nama_usaha",
+      "nama_badan_usaha",
+      "nama_proyek",
+      "nama_bangunan",
+    ];
+    for (const key of candidateKeys) {
+      const val = jawaban[key];
+      if (typeof val === "string" && val.trim().length > 0) {
+        return val.trim();
+      }
+    }
+    return fallbackKode ? `Objek Simak ${fallbackKode}` : "Objek Simak";
   }
 
   async function createPermintaan(e: React.FormEvent, submitIsian = true) {
     e.preventDefault();
-    if (reqJenisPengawasan === "RUTIN" && !reqRencanaId) {
-      await swalError("Rencana pengawasan wajib dipilih.");
-      return;
-    }
-    if (!reqObjekId) {
-      await swalError("Objek pengawasan wajib dipilih.");
-      return;
-    }
     if (!reqSimakDefId) {
       await swalError("Kode Simak wajib dipilih.");
       return;
     }
-    if (reqFillNow && !reqTglPengawasan) {
+    if (!reqTglPengawasan) {
       await swalError("Tanggal pengawasan wajib diisi.");
       return;
     }
     const def = simakDefs.find((d) => d.id === reqSimakDefId);
-    if (reqFillNow && submitIsian && def) {
+    if (submitIsian && def) {
       const errMsg = validateRequiredSimakFields(def.fields, reqJawaban);
       if (errMsg) {
         await swalError(errMsg);
         return;
       }
     }
+    const namaObjek = extractNamaObjekFromJawaban(reqJawaban, def?.kode);
     try {
       const created = await apiFetch<{ id: string }>("/api/simak/permintaan", {
         method: "POST",
         body: {
-          rencana_id: reqJenisPengawasan === "RUTIN" ? (reqRencanaId || null) : null,
-          jenis_pengawasan: reqJenisPengawasan,
-          ...(reqJenisPengawasan === "INSIDENTAL"
-            ? {
-                pemicu_insidental: reqPemicuInsidental,
-                ...(reqJudulInsidental.trim() ? { judul_insidental: reqJudulInsidental.trim() } : {}),
-              }
-            : {}),
-          objek_id: reqObjekId,
+          jenis_pengawasan: "RUTIN",
+          nama_objek: namaObjek,
           simak_definisi_id: reqSimakDefId,
-          sasaran_peran: reqSasaranPeran,
+          sasaran_peran: "PEMILIK",
         },
       });
-      if (reqFillNow && created?.id) {
+      if (created?.id) {
         try {
           await apiFetch("/api/simak/isian", {
             method: "POST",
@@ -712,15 +716,12 @@ export default function AdminPengawasanTertibPage() {
         }
       }
       setShowCreateSimakModal(false);
-      setReqJudulInsidental("");
       setReqJawaban({});
       await loadAll();
       await swalSuccess(
-        reqFillNow
-          ? submitIsian
-            ? `Simak ${def?.kode ?? ""} berhasil disimpan dan dikirim.`
-            : `Draf simak ${def?.kode ?? ""} berhasil disimpan.`
-          : "Permintaan simak terkirim."
+        submitIsian
+          ? `Simak ${def?.kode ?? ""} berhasil disimpan dan dikirim.`
+          : `Draf simak ${def?.kode ?? ""} berhasil disimpan.`
       );
     } catch (e) {
       await swalError((e as Error).message);
@@ -2060,6 +2061,7 @@ export default function AdminPengawasanTertibPage() {
               </div>
               <AppSelect compact style={{ width: "178px" }} aria-label="Filter status simak" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}>
                 <option value="">Semua status</option>
+                <option value="DRAFT">Draf</option>
                 <option value="DIMINTA">Diminta</option>
                 <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
                 <option value="TERVERIFIKASI">Terverifikasi</option>
@@ -2175,17 +2177,77 @@ export default function AdminPengawasanTertibPage() {
                     {curDef ? curDef.judul : "Pilih tab Daftar Simak di atas atau klik Tambah Simak untuk mengisi formulir pengawasan."}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => openTambahSimakModal(activeKode || cfg.codes[0])}
-                >
-                  <Plus size={15} strokeWidth={1.75} />
-                  <span>{activeKode ? `Tambah Simak ${activeKode.toUpperCase()}` : "Tambah Simak"}</span>
-                </button>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowSimakDocsModal(true)}
+                  >
+                    <FileCheck2 size={15} strokeWidth={1.75} />
+                    <span>Lihat Dokumen</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => openTambahSimakModal(activeKode || cfg.codes[0])}
+                  >
+                    <Plus size={15} strokeWidth={1.75} />
+                    <span>{activeKode ? `Tambah Simak ${activeKode.toUpperCase()}` : "Tambah Simak"}</span>
+                  </button>
+                </div>
               </div>
             );
           })()}
+
+          <HeroModal
+            isOpen={showSimakDocsModal}
+            onOpenChange={setShowSimakDocsModal}
+            title={`Dokumen Pelaksanaan Pengawasan (${cfg.title})`}
+            size="lg"
+            maxWidth="760px"
+          >
+            {(() => {
+              const itemsWithIsian = (simakData?.items ?? []).filter((r) => Boolean(r.isian_id));
+              if (itemsWithIsian.length === 0) {
+                return <EmptyState text="Belum ada dokumen isian Simak yang tersedia." />;
+              }
+              return (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Kode</th>
+                        <th>Objek</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {itemsWithIsian.map((r) => (
+                        <tr key={r.id}>
+                          <td className="mono">{r.kode_simak}</td>
+                          <td>{r.objek_nama}</td>
+                          <td><StatusBadge status={r.status_verifikasi ?? r.status_permintaan} /></td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                setShowSimakDocsModal(false);
+                                void openVerifySimak(r);
+                              }}
+                            >
+                              Lihat Detail &amp; Berkas
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </HeroModal>
 
           {(() => {
             const activeSimakDef = activeKode ? simakDefs.find((d) => d.kode === activeKode) : null;
@@ -2293,6 +2355,7 @@ export default function AdminPengawasanTertibPage() {
                                 objekNama: r.objek_nama,
                               });
                               setLuringJawaban({});
+                              setLuringTgl(new Date().toISOString().slice(0, 10));
                               setLuringSurat(null);
                               setLuringBukti(null);
                               setLuringRevisi(r.status_verifikasi === "TERVERIFIKASI");
@@ -2367,16 +2430,18 @@ export default function AdminPengawasanTertibPage() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={async () => {
-                              const ok = await swalConfirm(`Batalkan verifikasi simak ${r.kode_simak} (${r.objek_nama})?`, {
+                              const alasan = await swalPrompt({
                                 title: "Batal Verifikasi",
-                                confirmText: "Ya, Batalkan",
-                                danger: true,
+                                inputLabel: `Masukkan alasan pembatalan verifikasi simak ${r.kode_simak} (${r.objek_nama}) (minimal 10 karakter):`,
+                                placeholder: "Minimal 10 karakter...",
+                                minLength: 10,
+                                input: "textarea",
                               });
-                              if (!ok) return;
+                              if (!alasan) return;
                               try {
                                 await apiFetch(`/api/simak/isian/${r.isian_id}/verify`, {
                                   method: "POST",
-                                  body: { keputusan: "BATAL_VERIFIKASI" },
+                                  body: { keputusan: "BATAL_VERIFIKASI", alasan },
                                 });
                                 await loadAll();
                                 await swalSuccess("Verifikasi simak dibatalkan.");
@@ -2476,36 +2541,7 @@ export default function AdminPengawasanTertibPage() {
                 maxWidth="960px"
               >
                 <form onSubmit={(e) => createPermintaan(e, true)} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                    <div style={{ borderBottom: "1px solid var(--border)", paddingBottom: "8px" }}>
-                      <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                        Identitas Pengawasan &amp; Objek
-                      </div>
-                      <div style={{ fontSize: "12px", color: "var(--ink-muted)", marginTop: "2px" }}>
-                        Pilih objek terverifikasi, tanggal pengawasan, dan jenis pengawasan
-                      </div>
-                    </div>
-                  <div className="grid-3">
-                    <div>
-                      <label className="label" htmlFor="ps-obj">Objek Pengawasan *</label>
-                      <AppSelect id="ps-obj" required value={reqObjekId} onChange={(e) => setReqObjekId(e.target.value)}>
-                        <option value="">Pilih objek</option>
-                        {(reqJenisPengawasan === "INSIDENTAL" ? objekVerified : mappedPlanObjek).map((o) => (
-                          <option key={o.id} value={o.id}>{o.nama}</option>
-                        ))}
-                      </AppSelect>
-                    </div>
-                    <div>
-                      <label className="label" htmlFor="ps-tgl">Tanggal Pengawasan *</label>
-                      <input
-                        id="ps-tgl"
-                        type="date"
-                        className="input mono"
-                        required={reqFillNow}
-                        value={reqTglPengawasan}
-                        onChange={(e) => setReqTglPengawasan(e.target.value)}
-                      />
-                    </div>
+                  <div className="grid-2">
                     <div>
                       <label className="label" htmlFor="ps-def">Kode Simak *</label>
                       <AppSelect
@@ -2518,85 +2554,24 @@ export default function AdminPengawasanTertibPage() {
                         }}
                       >
                         {simakDefs.map((d) => (
-                          <option key={d.id} value={d.id}>{d.kode} — {d.judul.slice(0, 36)}</option>
+                          <option key={d.id} value={d.id}>{d.kode} — {d.judul.slice(0, 48)}</option>
                         ))}
                       </AppSelect>
                     </div>
-                  </div>
-                  <div className="grid-3">
                     <div>
-                      <label className="label" htmlFor="ps-jns">Jenis Pengawasan</label>
-                      <AppSelect
-                        id="ps-jns"
-                        value={reqJenisPengawasan}
-                        onChange={(e) => {
-                          setReqJenisPengawasan(e.target.value as "RUTIN" | "INSIDENTAL");
-                          setReqObjekId("");
-                        }}
-                      >
-                        <option value="RUTIN">Rutin</option>
-                        <option value="INSIDENTAL">Insidental</option>
-                      </AppSelect>
-                    </div>
-                    {reqJenisPengawasan === "RUTIN" ? (
-                      <div>
-                        <label className="label" htmlFor="ps-ren">Rencana *</label>
-                        <AppSelect id="ps-ren" required value={reqRencanaId} onChange={(e) => { setReqRencanaId(e.target.value); setReqObjekId(""); }}>
-                          <option value="">Pilih rencana</option>
-                          {rencanaList.map((r) => (
-                            <option key={r.id} value={r.id}>[{r.tahun}] {r.judul}</option>
-                          ))}
-                        </AppSelect>
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="label" htmlFor="ps-pem">Pemicu Insidental</label>
-                        <AppSelect
-                          id="ps-pem"
-                          value={reqPemicuInsidental}
-                          onChange={(e) => setReqPemicuInsidental(e.target.value as typeof reqPemicuInsidental)}
-                        >
-                          <option value="REKOMENDASI_RUTIN">Rekomendasi Rutin</option>
-                          <option value="KECELAKAAN">Kecelakaan</option>
-                          <option value="KEGAGALAN_BANGUNAN">Kegagalan Bangunan</option>
-                          <option value="SOSIAL_LINGKUNGAN">Sosial / Lingkungan</option>
-                          <option value="PENGADUAN">Pengaduan</option>
-                        </AppSelect>
-                      </div>
-                    )}
-                    <div>
-                      <label className="label" htmlFor="ps-sas">Sasaran *</label>
-                      <AppSelect id="ps-sas" value={reqSasaranPeran} onChange={(e) => setReqSasaranPeran(e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK")}>
-                        <option value="PEMILIK">Pemilik</option>
-                        <option value="PPK">PPK</option>
-                        <option value="PENYEDIA_BUJK">Penyedia BUJK</option>
-                      </AppSelect>
-                    </div>
-                  </div>
-                  {reqJenisPengawasan === "INSIDENTAL" && (
-                    <div>
-                      <label className="label" htmlFor="ps-jdl-ins">Judul Kasus Insidental</label>
+                      <label className="label" htmlFor="ps-tgl">Tanggal Pengawasan *</label>
                       <input
-                        id="ps-jdl-ins"
-                        className="input"
-                        placeholder="Opsional, misal: Tindak lanjut laporan lapangan"
-                        value={reqJudulInsidental}
-                        onChange={(e) => setReqJudulInsidental(e.target.value)}
+                        id="ps-tgl"
+                        type="date"
+                        className="input mono"
+                        required
+                        value={reqTglPengawasan}
+                        onChange={(e) => setReqTglPengawasan(e.target.value)}
                       />
                     </div>
-                  )}
-
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "8px 12px", background: "var(--surface-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
-                    <input
-                      type="checkbox"
-                      checked={reqFillNow}
-                      onChange={(e) => setReqFillNow(e.target.checked)}
-                    />
-                    <span>Langsung isi formulir Simak sekarang (kosongkan untuk kirim permintaan ke Pelaku Usaha)</span>
-                  </label>
                   </div>
 
-                  {reqFillNow && createDef && (
+                  {createDef && (
                     <SimakDynamicFields
                       fields={createDef.fields}
                       value={reqJawaban}
@@ -2609,20 +2584,12 @@ export default function AdminPengawasanTertibPage() {
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateSimakModal(false)}>
                       Batal
                     </button>
-                    {reqFillNow ? (
-                      <>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={(e) => createPermintaan(e, false)}>
-                          Simpan Draf
-                        </button>
-                        <button type="submit" className="btn btn-primary btn-sm">
-                          Simpan
-                        </button>
-                      </>
-                    ) : (
-                      <button type="submit" className="btn btn-primary btn-sm">
-                        Kirim Permintaan
-                      </button>
-                    )}
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={(e) => createPermintaan(e, false)}>
+                      Simpan Draf
+                    </button>
+                    <button type="submit" className="btn btn-primary btn-sm">
+                      Simpan
+                    </button>
                   </div>
                 </form>
               </HeroModal>
@@ -2663,7 +2630,9 @@ export default function AdminPengawasanTertibPage() {
                         {Object.entries(verifyDetail.jawaban).map(([k, val]) => {
                           if (Array.isArray(val)) {
                             const rows = val as Array<Record<string, unknown>>;
-                            const colKeys = rows.length > 0 ? Object.keys(rows[0] ?? {}) : [];
+                            const colKeys = Array.from(
+                              new Set(rows.flatMap((row) => Object.keys(row ?? {})))
+                            );
                             return (
                               <div key={k} style={{ gridColumn: "1 / -1", fontSize: "12.5px" }}>
                                 <div style={{ color: "var(--ink-muted)", fontSize: "11px", marginBottom: "4px" }}>
@@ -2916,11 +2885,6 @@ export default function AdminPengawasanTertibPage() {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
-                      const errMsg = validateRequiredSimakFields(luringDef?.fields ?? [], luringJawaban);
-                      if (errMsg) {
-                        await swalError(errMsg, "Isian Belum Lengkap");
-                        return;
-                      }
                       const kodeLuring = luringTarget.kode;
                       try {
                         const lampiran: Array<{ file_id: string; jenis: "SURAT_PERNYATAAN" | "BUKTI" }> = [];
@@ -3658,7 +3622,7 @@ export default function AdminPengawasanTertibPage() {
             <div className="filter-toolbar-controls">
               <div className="tabs" style={{ borderBottom: "none" }}>
                 {(["SEMUA", "RUTIN", "TAHUNAN", "UJI_PETIK"] as const).map((t) => (
-                  <button key={t} type="button" className={`tab-btn ${lapTab === t ? "active" : ""}`} onClick={() => setLapTab(t)}>
+                  <button key={t} type="button" className={`tab-btn ${lapTab === t ? "active" : ""}`} onClick={() => { setLapTab(t); setSelectedLapIds([]); }}>
                     {t === "UJI_PETIK" ? "Uji Petik" : t.charAt(0) + t.slice(1).toLowerCase()}
                   </button>
                 ))}
@@ -3696,6 +3660,31 @@ export default function AdminPengawasanTertibPage() {
                   Hapus Terpilih ({selectedLapIds.length})
                 </button>
               )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const outline = [
+                    `OUTLINE LAPORAN PENGAWASAN JASA KONSTRUKSI (${cfg.title.toUpperCase()})`,
+                    "Pemerintah Kabupaten Pamekasan",
+                    "",
+                    "1. Pendahuluan (Dasar Hukum, Tujuan, Ruang Lingkup Pengawasan)",
+                    "2. Profil Objek & Jadwal Pelaksanaan Pengawasan",
+                    "3. Hasil Pelaksanaan Pengawasan (Rekapitulasi Daftar Simak)",
+                    "4. Temuan, Rekomendasi, dan Tindak Lanjut",
+                    "5. Penutup & Lampiran Bukti Dukung",
+                  ].join("\n");
+                  const blob = new Blob([outline], { type: "text/plain;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `outline-pelaporan-${cfg.enumVal.toLowerCase()}.txt`;
+                  a.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}
+              >
+                Download Outline
+              </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={generateTahunan}>
                 Buat Tahunan ({activeLapTahun})
               </button>
@@ -3785,7 +3774,7 @@ export default function AdminPengawasanTertibPage() {
                                     id: l.id,
                                     judul: l.judul,
                                     jenis: (l.jenis as "RUTIN" | "INSIDENTAL" | "TAHUNAN") || "RUTIN",
-                                    catatan: "",
+                                    catatan: String((l as { ringkasan?: { catatan?: unknown } | null }).ringkasan?.catatan ?? ""),
                                     file: l.file_id ? { id: l.file_id, nama_asli: "Berkas Terlampir" } : null,
                                   })
                                 }
@@ -3895,7 +3884,7 @@ export default function AdminPengawasanTertibPage() {
                 onUploadFn={uploadFile}
               />
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateLapModal(false)}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setShowCreateLapModal(false); setLapJudul(""); setLapCatatan(""); setLapFile(null); }}>
                   Batal
                 </button>
                 <button type="submit" className="btn btn-primary btn-sm">Simpan Draf</button>

@@ -414,6 +414,7 @@ export default function AdminPublikasiPage() {
   const filteredPeraturan = peraturanList.filter((p) => {
     if (perKatFilter && p.kategori !== perKatFilter) return false;
     if (perStatusFilter && p.status !== perStatusFilter) return false;
+    if (perTahunFilter && String(p.tahun) !== perTahunFilter) return false;
     if (perSearch.trim()) {
       const q = perSearch.trim().toLowerCase();
       if (!p.judul.toLowerCase().includes(q) && !p.nomor.toLowerCase().includes(q)) return false;
@@ -789,7 +790,7 @@ export default function AdminPublikasiPage() {
                     });
                     if (!ok) return;
                     setIsOpdDirty(false);
-                    await load();
+                    await load(true);
                   }}
                 >
                   Batalkan Perubahan
@@ -1479,9 +1480,7 @@ export default function AdminPublikasiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredPeraturan
-                    .filter((p) => !perTahunFilter || String(p.tahun) === perTahunFilter)
-                    .map((p) => (
+                  {filteredPeraturan.map((p) => (
                     <tr key={p.id}>
                       <td>
                         <input

@@ -45,11 +45,21 @@ export function validateRequiredSimakFields(
       for (let i = 0; i < rows.length; i++) {
         for (const col of cols) {
           const v = rows[i]?.[col.kunci];
-          if (col.tipe === "FILE_OR_LINK" && v && typeof v === "object") {
-            const link = String((v as { tautan?: unknown }).tautan ?? "").trim();
+          if (col.tipe === "FILE_OR_LINK") {
+            const fileId = v && typeof v === "object" ? String((v as { file_id?: unknown }).file_id ?? "").trim() : "";
+            const link =
+              v && typeof v === "object"
+                ? String((v as { tautan?: unknown }).tautan ?? "").trim()
+                : typeof v === "string"
+                  ? v.trim()
+                  : "";
             if (link && !/^https?:\/\//i.test(link)) {
               return `Tautan pada baris ${i + 1} (${col.label}) harus diawali http:// atau https://.`;
             }
+            if (col.wajib && !fileId && !link) {
+              return `Kolom "${col.label}" pada baris ${i + 1} (${f.label}) belum diisi.`;
+            }
+            continue;
           }
           if (!col.wajib) continue;
           if (v === undefined || v === null || String(v).trim().length === 0) {
@@ -325,7 +335,8 @@ export function SimakDynamicFields({
                                           onClick={() => {
                                             onChange((prev) => {
                                               const arr = Array.isArray(prev[f.kunci]) ? [...(prev[f.kunci] as Array<Record<string, unknown>>)] : [];
-                                              arr[idx] = { ...(arr[idx] ?? {}), [col.kunci]: { tautan: docObj.tautan ?? "" } };
+                                              const curCell = (arr[idx]?.[col.kunci] as { tautan?: string } | undefined) ?? {};
+                                              arr[idx] = { ...(arr[idx] ?? {}), [col.kunci]: { tautan: curCell.tautan ?? "" } };
                                               return { ...prev, [f.kunci]: arr };
                                             });
                                           }}
@@ -353,9 +364,10 @@ export function SimakDynamicFields({
                                               const up = await uploadFile(file);
                                               onChange((prev) => {
                                                 const arr = Array.isArray(prev[f.kunci]) ? [...(prev[f.kunci] as Array<Record<string, unknown>>)] : [];
+                                                const curCell = (arr[idx]?.[col.kunci] as { tautan?: string } | undefined) ?? {};
                                                 arr[idx] = {
                                                   ...(arr[idx] ?? {}),
-                                                  [col.kunci]: { file_id: up.id, file_nama: up.nama_asli, tautan: docObj.tautan ?? "" },
+                                                  [col.kunci]: { file_id: up.id, file_nama: up.nama_asli, tautan: curCell.tautan ?? "" },
                                                 };
                                                 return { ...prev, [f.kunci]: arr };
                                               });
@@ -378,9 +390,13 @@ export function SimakDynamicFields({
                                         const val = e.target.value;
                                         onChange((prev) => {
                                           const arr = Array.isArray(prev[f.kunci]) ? [...(prev[f.kunci] as Array<Record<string, unknown>>)] : [];
+                                          const curCell =
+                                            arr[idx]?.[col.kunci] && typeof arr[idx]?.[col.kunci] === "object"
+                                              ? (arr[idx]?.[col.kunci] as { file_id?: string; file_nama?: string; tautan?: string })
+                                              : {};
                                           arr[idx] = {
                                             ...(arr[idx] ?? {}),
-                                            [col.kunci]: { ...docObj, tautan: val },
+                                            [col.kunci]: { ...curCell, tautan: val },
                                           };
                                           return { ...prev, [f.kunci]: arr };
                                         });

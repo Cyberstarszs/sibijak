@@ -187,29 +187,78 @@ export async function createPermintaanSimak(params: {
   jenisPengawasan: "RUTIN" | "INSIDENTAL";
   pemicuInsidental?: "KECELAKAAN" | "KEGAGALAN_BANGUNAN" | "SOSIAL_LINGKUNGAN" | "PENGADUAN" | "REKOMENDASI_RUTIN";
   judulInsidental?: string | null;
-  objekId: string;
+  objekId?: string | null;
+  namaObjek?: string | null;
   simakDefinisiId: string;
   sasaranPeran: "PEMILIK" | "PPK" | "PENYEDIA_BUJK";
   tanggalKirim?: Date;
   ip: string;
 }) {
-  if (params.jenisPengawasan === "RUTIN" && !params.rencanaId) {
+  if (params.jenisPengawasan === "RUTIN" && params.objekId && !params.rencanaId) {
     throw new ValidationError("Permintaan pengawasan RUTIN wajib memilih Rencana Kerja");
   }
 
   return withTx(
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
-      const obj = await client.query<{
-        id: string;
-        nama: string;
-        pemohon_id: string | null;
-        status_verifikasi: string;
-      }>(
-        "SELECT id, nama, pemohon_id, status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL",
-        [params.objekId]
-      );
-      if (obj.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
+      let resolvedObjekId: string;
+      let resolvedObjekNama: string;
+
+      if (params.objekId) {
+        const obj = await client.query<{
+          id: string;
+          nama: string;
+          pemohon_id: string | null;
+          status_verifikasi: string;
+          dalam_kewenangan: boolean;
+        }>(
+          "SELECT id, nama, pemohon_id, status_verifikasi, dalam_kewenangan FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          [params.objekId]
+        );
+        if (obj.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
+        if (obj.rows[0].status_verifikasi !== "TERVERIFIKASI") {
+          throw new ValidationError("Objek pengawasan harus berstatus TERVERIFIKASI (INV-08)");
+        }
+        if (!obj.rows[0].dalam_kewenangan) {
+          throw new ValidationError("Objek pengawasan di luar kewenangan (INV-08)");
+        }
+        resolvedObjekId = obj.rows[0].id;
+        resolvedObjekNama = obj.rows[0].nama;
+      } else {
+        const defRes = await client.query<{ kode: string; jenis_tertib: string }>(
+          "SELECT kode, jenis_tertib FROM simak_definisi WHERE id = $1 AND deleted_at IS NULL",
+          [params.simakDefinisiId]
+        );
+        if (defRes.rowCount === 0) {
+          throw new NotFoundError("Definisi Simak tidak ditemukan");
+        }
+        const tipeObjek =
+          defRes.rows[0].jenis_tertib === "TERTIB_PENYELENGGARAAN"
+            ? "PAKET"
+            : defRes.rows[0].jenis_tertib === "TERTIB_PEMANFAATAN"
+              ? "BANGUNAN"
+              : "USAHA";
+        const namaBaru = params.namaObjek?.trim() || `Objek Simak ${defRes.rows[0].kode}`;
+        const existingObj = await client.query<{ id: string; nama: string }>(
+          `SELECT id, nama FROM objek
+           WHERE deleted_at IS NULL AND tipe = $1 AND LOWER(nama) = LOWER($2) AND status_verifikasi = 'TERVERIFIKASI'
+           ORDER BY created_at DESC LIMIT 1`,
+          [tipeObjek, namaBaru]
+        );
+        if (existingObj.rowCount && existingObj.rows[0]) {
+          resolvedObjekId = existingObj.rows[0].id;
+          resolvedObjekNama = existingObj.rows[0].nama;
+        } else {
+          const insObj = await client.query<{ id: string; nama: string }>(
+            `INSERT INTO objek (tipe, nama, dalam_kewenangan, status_verifikasi, created_by)
+             VALUES ($1, $2, TRUE, 'TERVERIFIKASI', $3)
+             RETURNING id, nama`,
+            [tipeObjek, namaBaru, params.adminUserId]
+          );
+          resolvedObjekId = insObj.rows[0].id;
+          resolvedObjekNama = insObj.rows[0].nama;
+        }
+      }
 
       let resolvedRencanaId: string | null = params.rencanaId ?? null;
       let resolvedInsidentalId: string | null = params.insidentalId ?? null;
@@ -223,8 +272,8 @@ export async function createPermintaanSimak(params: {
              RETURNING id`,
             [
               params.pemicuInsidental ?? "REKOMENDASI_RUTIN",
-              params.objekId,
-              params.judulInsidental?.trim() || `Pengawasan Insidental: ${obj.rows[0].nama}`,
+              resolvedObjekId,
+              params.judulInsidental?.trim() || `Pengawasan Insidental: ${resolvedObjekNama}`,
               params.adminUserId,
             ]
           );
@@ -249,7 +298,7 @@ export async function createPermintaanSimak(params: {
           resolvedRencanaId,
           resolvedInsidentalId,
           params.jenisPengawasan,
-          params.objekId,
+          resolvedObjekId,
           params.simakDefinisiId,
           params.sasaranPeran,
           sendDate,
@@ -273,7 +322,7 @@ export async function createPermintaanSimak(params: {
          END
          JOIN users u ON u.id = pem.user_id
          WHERE o.id = $1`,
-        [params.objekId, params.sasaranPeran]
+        [resolvedObjekId, params.sasaranPeran]
       );
       if (targetUser.rows[0]?.user_id) {
         await client.query(
@@ -391,13 +440,28 @@ export async function submitOrSaveSimakIsian(params: {
           for (let i = 0; i < rows.length; i++) {
             for (const col of cols) {
               const cellVal = rows[i]?.[col.kunci];
-              if (col.tipe === "FILE_OR_LINK" && cellVal && typeof cellVal === "object") {
-                const link = String((cellVal as { tautan?: unknown }).tautan ?? "").trim();
+              if (col.tipe === "FILE_OR_LINK") {
+                const fileId =
+                  cellVal && typeof cellVal === "object"
+                    ? String((cellVal as { file_id?: unknown }).file_id ?? "").trim()
+                    : "";
+                const link =
+                  cellVal && typeof cellVal === "object"
+                    ? String((cellVal as { tautan?: unknown }).tautan ?? "").trim()
+                    : typeof cellVal === "string"
+                      ? cellVal.trim()
+                      : "";
                 if (link && !/^https?:\/\//i.test(link)) {
                   throw new ValidationError(
                     `Tautan pada baris ${i + 1} (${col.label}) harus diawali http:// atau https://`
                   );
                 }
+                if (col.wajib && !fileId && !link) {
+                  throw new ValidationError(
+                    `Kolom "${col.label}" pada baris ${i + 1} (${f.label}) belum diisi`
+                  );
+                }
+                continue;
               }
               if (col.wajib && (cellVal === undefined || cellVal === null || String(cellVal).trim().length === 0)) {
                 throw new ValidationError(
@@ -528,8 +592,16 @@ export async function submitOrSaveSimakIsian(params: {
       isianId = ins.rows[0].id;
     }
 
-    if (params.lampiran?.length) {
+    if (params.lampiran !== undefined) {
+      await client.query(
+        "UPDATE simak_lampiran SET deleted_at = NOW() WHERE simak_isian_id = $1 AND deleted_at IS NULL",
+        [isianId]
+      );
+      const seen = new Set<string>();
       for (const l of params.lampiran) {
+        const key = `${l.file_id}:${l.jenis}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
         await client.query(
           `INSERT INTO simak_lampiran (simak_isian_id, file_id, jenis)
            VALUES ($1, $2, $3)`,

@@ -100,7 +100,7 @@ export default function AdminSijakiPage() {
   const router = useRouter();
   const [tab, setTab] = useTabQueryState(
     "paket",
-    ["paket", "sdm", "objek", "kecelakaan"] as const
+    ["paket", "kecelakaan"] as const
   );
 
   // Redirect old Publikasi tabs cleanly to /admin/publikasi
@@ -149,6 +149,11 @@ export default function AdminSijakiPage() {
   const [paketTahunFilter, setPaketTahunFilter] = useState("");
   const [paketSearch, setPaketSearch] = useState("");
   const paketSearchTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (paketSearchTimerRef.current) window.clearTimeout(paketSearchTimerRef.current);
+    };
+  }, []);
   const [paketPage, setPaketPage] = useState(1);
   const paketPageSize = 20;
   const [showAddPaket, setShowAddPaket] = useState(false);
@@ -547,24 +552,6 @@ export default function AdminSijakiPage() {
           onClick={() => setTab("paket")}
         >
           Paket Pekerjaan
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "sdm"}
-          className={`tab-btn ${tab === "sdm" ? "active" : ""}`}
-          onClick={() => setTab("sdm")}
-        >
-          Tenaga Konstruksi / SDM ({sdmList.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "objek"}
-          className={`tab-btn ${tab === "objek" ? "active" : ""}`}
-          onClick={() => setTab("objek")}
-        >
-          Objek Pengawasan ({objekTotal})
         </button>
         <button
           type="button"
@@ -1017,7 +1004,7 @@ export default function AdminSijakiPage() {
         </div>
       )}
 
-      {tab === "sdm" && (
+      {(tab as string) === "sdm" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div className="filter-toolbar">
             <div className="filter-toolbar-controls">
@@ -1278,7 +1265,7 @@ export default function AdminSijakiPage() {
         </div>
       )}
 
-      {tab === "objek" && (
+      {(tab as string) === "objek" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <div className="filter-toolbar">
             <div className="filter-toolbar-controls">
@@ -2378,19 +2365,6 @@ export default function AdminSijakiPage() {
                 <option value="PAKET">Paket</option>
                 <option value="BANGUNAN">Bangunan</option>
               </AppSelect>
-              <AppSelect
-                compact
-                aria-label="Filter status objek"
-                style={{ width: "185px" }}
-                value={objekStatusFilter}
-                onChange={(e) => setObjekStatusFilter(e.target.value)}
-              >
-                <option value="">Semua status</option>
-                <option value="DRAFT">Draf</option>
-                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
-                <option value="TERVERIFIKASI">Terverifikasi</option>
-                <option value="DITOLAK">Ditolak</option>
-              </AppSelect>
             </div>
             <div>
               <label className="label" htmlFor="no-nama">Nama Objek *</label>
@@ -2549,7 +2523,7 @@ export default function AdminSijakiPage() {
                 method: editKecId ? "PATCH" : "POST",
                 body: {
                   paket_id: kecPaketId,
-                  pemohon_id: null,
+                  ...(editKecId ? {} : { pemohon_id: null }),
                   lokasi: kecLokasi,
                   waktu: waktuIso,
                   deskripsi: kecDesk,

@@ -1154,6 +1154,7 @@ export default function AdminAdministrasiPage() {
                         ...(totp ? { code: totp } : {}),
                       },
                     });
+                    setMfaEnabled(false);
                     setMfaSetup(null);
                     setMfaQrDataUrl(null);
                     await swalSuccess("MFA dinonaktifkan.");
@@ -1250,6 +1251,7 @@ export default function AdminAdministrasiPage() {
                             current_password: mfaPass,
                           },
                         });
+                        setMfaEnabled(true);
                         setMfaCode("");
                         setMfaPass("");
                         setMfaSetup(null);
