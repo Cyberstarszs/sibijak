@@ -91,8 +91,8 @@ export const paginationSchema = z.object({
     .coerce
     .number()
     .int()
-    .refine((v) => [10, 20, 25, 50, 100].includes(v), {
-      message: "pageSize harus 10, 20, 25, 50, atau 100",
+    .refine((v) => [10, 20, 25, 50, 100, 500].includes(v), {
+      message: "pageSize harus 10, 20, 25, 50, 100, atau 500",
     })
     .default(10),
   search: z.string().trim().max(120).optional(),
