@@ -239,7 +239,7 @@ export default function PortalTindakLanjutPage() {
                 <textarea
                   id="portal-tl-uraian"
                   className="textarea"
-                  placeholder="Ringkasan perbaikan yang dilakukan"
+                  placeholder="Uraian"
                   required
                   minLength={10}
                   value={tlUraian}

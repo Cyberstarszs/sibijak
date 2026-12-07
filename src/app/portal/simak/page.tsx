@@ -221,7 +221,7 @@ export default function PortalSimakPage() {
               type="search"
               className="input"
               aria-label="Cari objek atau kode simak"
-              placeholder="Cari objek atau kode"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

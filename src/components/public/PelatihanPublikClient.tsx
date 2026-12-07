@@ -147,7 +147,7 @@ export function PelatihanPublikClient({
               className="input"
               aria-label="Cari program pelatihan"
               style={{ maxWidth: "320px" }}
-              placeholder="Cari pelatihan atau lokasi…"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

@@ -194,7 +194,7 @@ export default function PortalPaketPage() {
               type="search"
               className="input"
               aria-label="Cari paket atau nomor kontrak"
-              placeholder="Cari paket atau kontrak"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

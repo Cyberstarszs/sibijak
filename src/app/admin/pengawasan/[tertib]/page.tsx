@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, Fil
 import { AppSelect } from "@/components/AppSelect";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { HeroModal } from "@/components/HeroModal";
+import { SumberDanaField } from "@/components/SumberDanaField";
 import { YearSelect } from "@/components/YearSelect";
 import { PerencanaanRekapPanel } from "@/components/PerencanaanRekapPanel";
 import { SimakDynamicFields, SimakFieldDef, validateRequiredSimakFields } from "@/components/SimakDynamicFields";
@@ -1617,12 +1618,19 @@ export default function AdminPengawasanTertibPage() {
                   </div>
                   <div>
                     <label className="label" htmlFor="r-sumber">Sumber Dana</label>
-                    <AppSelect id="r-sumber" value={renSumberDanaId} onChange={(e) => setRenSumberDanaId(e.target.value)}>
-                      <option value="">Pilih</option>
-                      {sumberDanaList.map((s) => (
-                        <option key={s.id} value={s.id}>{s.nama}</option>
-                      ))}
-                    </AppSelect>
+                    <SumberDanaField
+                      id="r-sumber"
+                      value={renSumberDanaId}
+                      onChange={setRenSumberDanaId}
+                      items={sumberDanaList}
+                      onCreated={(created) =>
+                        setSumberDanaList((prev) =>
+                          prev.some((x) => x.id === created.id)
+                            ? prev.map((x) => (x.id === created.id ? created : x))
+                            : [...prev, created]
+                        )
+                      }
+                    />
                   </div>
                 </div>
                 <div className="grid-2">
@@ -1636,11 +1644,11 @@ export default function AdminPengawasanTertibPage() {
                     />
                   </div>
                   <div>
-                    <label className="label" htmlFor="r-target">Target</label>
+                    <label className="label" htmlFor="r-target">Catatan Target &amp; Sasaran</label>
                     <input
                       id="r-target"
                       className="input"
-                      placeholder="Target"
+                      placeholder="Sasaran"
                       value={renCatatanTarget}
                       onChange={(e) => setRenCatatanTarget(e.target.value)}
                     />
@@ -1877,7 +1885,7 @@ export default function AdminPengawasanTertibPage() {
                 </div>
                 <div className="grid-2">
                   <div>
-                    <label className="label" htmlFor="sch-start">Mulai *</label>
+                    <label className="label" htmlFor="sch-start">Tanggal Mulai *</label>
                     <input
                       id="sch-start"
                       type="date"
@@ -1888,7 +1896,7 @@ export default function AdminPengawasanTertibPage() {
                     />
                   </div>
                   <div>
-                    <label className="label" htmlFor="sch-end">Selesai *</label>
+                    <label className="label" htmlFor="sch-end">Tanggal Selesai *</label>
                     <input
                       id="sch-end"
                       type="date"
@@ -1922,12 +1930,19 @@ export default function AdminPengawasanTertibPage() {
               <form onSubmit={updateRencanaFinansial} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
                   <label className="label" htmlFor="fin-sd">Sumber Dana</label>
-                  <AppSelect id="fin-sd" value={editSumberDanaId} onChange={(e) => setEditSumberDanaId(e.target.value)}>
-                    <option value="">Pilih</option>
-                    {sumberDanaList.map((s) => (
-                      <option key={s.id} value={s.id}>{s.nama}</option>
-                    ))}
-                  </AppSelect>
+                  <SumberDanaField
+                    id="fin-sd"
+                    value={editSumberDanaId}
+                    onChange={setEditSumberDanaId}
+                    items={sumberDanaList}
+                    onCreated={(created) =>
+                      setSumberDanaList((prev) =>
+                        prev.some((x) => x.id === created.id)
+                          ? prev.map((x) => (x.id === created.id ? created : x))
+                          : [...prev, created]
+                      )
+                    }
+                  />
                 </div>
                 <div className="grid-2">
                   <div>
@@ -1994,18 +2009,18 @@ export default function AdminPengawasanTertibPage() {
             <HeroModal
               isOpen={showTargetModal}
               onOpenChange={setShowTargetModal}
-              title="Target Kualitatif"
+              title="Catatan Target & Sasaran"
               icon={<Target size={18} strokeWidth={1.75} />}
               size="md"
               maxWidth="540px"
             >
               <form onSubmit={updateRencanaTarget} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
-                  <label className="label" htmlFor="tgt-catatan">Catatan Target</label>
+                  <label className="label" htmlFor="tgt-catatan">Catatan Target &amp; Sasaran</label>
                   <textarea
                     id="tgt-catatan"
                     className="textarea"
-                    placeholder="Target"
+                    placeholder="Sasaran"
                     value={editCatatanTarget}
                     onChange={(e) => setEditCatatanTarget(e.target.value)}
                   />
@@ -2053,7 +2068,7 @@ export default function AdminPengawasanTertibPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari objek atau kode"
+                  placeholder="Cari"
                   aria-label="Cari daftar simak"
                   value={searchText}
                   onChange={(e) => { setSearchText(e.target.value); setPage(1); }}
@@ -2432,7 +2447,7 @@ export default function AdminPengawasanTertibPage() {
                               const alasan = await swalPrompt({
                                 title: "Batal Verifikasi",
                                 inputLabel: `Masukkan alasan pembatalan verifikasi simak ${r.kode_simak} (${r.objek_nama}) (minimal 10 karakter):`,
-                                placeholder: "Minimal 10 karakter...",
+                                placeholder: "Alasan",
                                 minLength: 10,
                                 input: "textarea",
                               });
@@ -3274,7 +3289,7 @@ export default function AdminPengawasanTertibPage() {
                     <textarea
                       id="rek-uraian"
                       className="textarea"
-                      placeholder="Catatan temuan"
+                      placeholder="Temuan"
                       required
                       minLength={10}
                       value={rekUraian}
@@ -3286,7 +3301,7 @@ export default function AdminPengawasanTertibPage() {
                     <textarea
                       id="rek-tindakan"
                       className="textarea"
-                      placeholder="Tindakan perbaikan"
+                      placeholder="Tindakan"
                       required
                       minLength={10}
                       value={rekTindakan}
@@ -3418,11 +3433,11 @@ export default function AdminPengawasanTertibPage() {
                       <div style={{ fontSize: "13px", fontWeight: 600 }}>Catat Bukti Luring</div>
                       <div className="grid-2" style={{ alignItems: "end" }}>
                         <div>
-                          <label className="label" htmlFor="adm-tl-ur">Catatan Bukti *</label>
+                          <label className="label" htmlFor="adm-tl-ur">Uraian Tindak Lanjut *</label>
                           <input
                             id="adm-tl-ur"
                             className="input"
-                            placeholder="Catatan bukti luring"
+                            placeholder="Catatan"
                             required
                             minLength={10}
                             value={admTlUraian}
@@ -3913,11 +3928,11 @@ export default function AdminPengawasanTertibPage() {
               </div>
               <div>
                 <label className="label" htmlFor="lp-jdl">Judul Laporan *</label>
-                <input id="lp-jdl" className="input" placeholder="Judul laporan" required value={lapJudul} onChange={(e) => setLapJudul(e.target.value)} />
+                <input id="lp-jdl" className="input" placeholder="Judul" required value={lapJudul} onChange={(e) => setLapJudul(e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="lp-cat">Catatan</label>
-                <input id="lp-cat" className="input" placeholder="Catatan ringkasan" value={lapCatatan} onChange={(e) => setLapCatatan(e.target.value)} />
+                <input id="lp-cat" className="input" placeholder="Ringkasan" value={lapCatatan} onChange={(e) => setLapCatatan(e.target.value)} />
               </div>
               <FileUploadInput
                 label="Berkas Laporan"

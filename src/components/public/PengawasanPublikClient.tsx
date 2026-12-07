@@ -100,7 +100,7 @@ export function PengawasanPublikClient({
               className="input"
               aria-label="Cari catatan keselamatan kerja"
               style={{ maxWidth: "340px" }}
-              placeholder="Cari paket, lokasi, atau kejadian…"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

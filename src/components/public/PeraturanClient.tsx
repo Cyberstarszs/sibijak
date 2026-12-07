@@ -84,7 +84,7 @@ export function PeraturanClient({
               className="input"
               aria-label="Cari nomor atau judul peraturan"
               style={{ maxWidth: "320px" }}
-              placeholder="Cari nomor atau judul…"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

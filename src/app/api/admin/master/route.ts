@@ -155,14 +155,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
       }
 
       if (body.type === "UPSERT_SUMBER_DANA") {
-        await client.query(
+        const upRes = await client.query<{ id: string; kode: string; nama: string }>(
           `INSERT INTO master_sumber_dana (kode, nama, dalam_kewenangan_kabupaten, aktif)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (kode) DO UPDATE
            SET nama = EXCLUDED.nama,
                dalam_kewenangan_kabupaten = EXCLUDED.dalam_kewenangan_kabupaten,
                aktif = EXCLUDED.aktif,
-               updated_at = NOW()`,
+               updated_at = NOW()
+           RETURNING id, kode, nama`,
           [body.kode, body.nama, body.dalam_kewenangan_kabupaten, body.aktif]
         );
         await writeAuditLog(client, {
@@ -174,7 +175,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
           nilaiBaru: { kode: body.kode, nama: body.nama, aktif: body.aktif },
           ip,
         });
-        return { kode: body.kode };
+        return upRes.rows[0];
       }
 
       if (body.type === "UPSERT_JENIS_KONTRAK") {

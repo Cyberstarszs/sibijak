@@ -158,13 +158,7 @@ export function DataJakonClient({
               className="input"
               aria-label="Cari data jasa konstruksi"
               style={{ maxWidth: "320px" }}
-              placeholder={
-                tab === "opd"
-                  ? "Cari bidang atau seksi…"
-                  : tab === "paket"
-                    ? "Cari paket atau penyedia…"
-                    : "Cari badan usaha atau keahlian…"
-              }
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

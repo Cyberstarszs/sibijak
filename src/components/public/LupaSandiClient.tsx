@@ -334,7 +334,7 @@ export function LupaSandiClient() {
                       autoComplete="one-time-code"
                       spellCheck={false}
                       className="input auth-input mono"
-                      placeholder="Tempel kode pemulihan…"
+                      placeholder="Kode"
                       required
                       minLength={10}
                       value={token}
@@ -354,7 +354,7 @@ export function LupaSandiClient() {
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
                       className="input auth-input auth-input-pass"
-                      placeholder="Minimal 8 karakter"
+                      placeholder="Sandi"
                       required
                       minLength={8}
                       value={newPassword}
@@ -382,7 +382,7 @@ export function LupaSandiClient() {
                       type={showConfirm ? "text" : "password"}
                       autoComplete="new-password"
                       className="input auth-input auth-input-pass"
-                      placeholder="Ulangi kata sandi baru"
+                      placeholder="Konfirmasi"
                       required
                       minLength={8}
                       value={confirmPassword}

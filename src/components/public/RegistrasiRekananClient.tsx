@@ -228,7 +228,7 @@ export function RegistrasiRekananClient({
                   <input
                     id="reg-nama"
                     className="input"
-                    placeholder="PT / CV ..."
+                    placeholder="Perusahaan"
                     required
                     value={namaPerusahaan}
                     onBlur={() => markTouched("nama")}
@@ -248,7 +248,7 @@ export function RegistrasiRekananClient({
                       id="reg-npwp"
                       className="input mono"
                       inputMode="numeric"
-                      placeholder="15–16 digit"
+                      placeholder="NPWP"
                       required
                       maxLength={20}
                       value={npwp}
@@ -267,7 +267,7 @@ export function RegistrasiRekananClient({
                       id="reg-nib"
                       className="input mono"
                       inputMode="numeric"
-                      placeholder="13 digit NIB"
+                      placeholder="NIB"
                       required
                       maxLength={20}
                       value={nib}
@@ -287,7 +287,7 @@ export function RegistrasiRekananClient({
                   <input
                     id="reg-alamat"
                     className="input"
-                    placeholder="Jl. & wilayah"
+                    placeholder="Alamat"
                     required
                     value={alamat}
                     onBlur={() => markTouched("alamat")}
@@ -306,7 +306,7 @@ export function RegistrasiRekananClient({
                     <input
                       id="reg-pemilik"
                       className="input"
-                      placeholder="Nama direktur"
+                      placeholder="Pemilik"
                       required
                       value={namaPemilik}
                       onBlur={() => markTouched("pemilik")}

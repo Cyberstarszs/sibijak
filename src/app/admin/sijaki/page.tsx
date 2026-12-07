@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { HeroModal } from "@/components/HeroModal";
+import { SumberDanaField } from "@/components/SumberDanaField";
 import { YearSelect } from "@/components/YearSelect";
 import { CompactCell, DetailIconButton } from "@/components/TableDetail";
 import {
@@ -612,7 +613,7 @@ export default function AdminSijakiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari nama paket atau penyedia..."
+                  placeholder="Cari"
                   aria-label="Cari paket pekerjaan"
                   value={paketSearch}
                   onChange={(e) => {
@@ -1044,7 +1045,7 @@ export default function AdminSijakiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari nama SDM, perusahaan, atau jabatan..."
+                  placeholder="Cari"
                   aria-label="Cari tenaga konstruksi"
                   value={sdmSearch}
                   onChange={(e) => setSdmSearch(e.target.value)}
@@ -1305,7 +1306,7 @@ export default function AdminSijakiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari objek pengawasan..."
+                  placeholder="Cari"
                   aria-label="Cari objek pengawasan"
                   value={objekSearch}
                   onChange={(e) => {
@@ -1633,7 +1634,7 @@ export default function AdminSijakiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari paket atau lokasi kecelakaan..."
+                  placeholder="Cari"
                   aria-label="Cari kecelakaan konstruksi"
                   value={kecSearch}
                   onChange={(e) => setKecSearch(e.target.value)}
@@ -1854,12 +1855,20 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="pk-sumber">Sumber Dana *</label>
-              <AppSelect id="pk-sumber" required value={pkSumberId} onChange={(e) => setPkSumberId(e.target.value)}>
-                <option value="">Pilih sumber dana</option>
-                {sumberDanaList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.nama}</option>
-                ))}
-              </AppSelect>
+              <SumberDanaField
+                id="pk-sumber"
+                required
+                value={pkSumberId}
+                onChange={setPkSumberId}
+                items={sumberDanaList}
+                onCreated={(created) =>
+                  setSumberDanaList((prev) =>
+                    prev.some((x) => x.id === created.id)
+                      ? prev.map((x) => (x.id === created.id ? created : x))
+                      : [...prev, created]
+                  )
+                }
+              />
             </div>
             <div>
               <label className="label" htmlFor="pk-jenis">Jenis Kontrak *</label>
@@ -1871,11 +1880,11 @@ export default function AdminSijakiPage() {
               </AppSelect>
             </div>
             <div>
-              <label className="label" htmlFor="pk-fis">Fisik Awal (%)</label>
+              <label className="label" htmlFor="pk-fis">Progres Fisik (%)</label>
               <input id="pk-fis" type="number" min={0} max={100} className="input mono" value={pkFisik} onChange={(e) => setPkFisik(e.target.value)} />
             </div>
             <div>
-              <label className="label" htmlFor="pk-keu">Keuangan Awal (%)</label>
+              <label className="label" htmlFor="pk-keu">Progres Keuangan (%)</label>
               <input id="pk-keu" type="number" min={0} max={100} className="input mono" value={pkKeu} onChange={(e) => setPkKeu(e.target.value)} />
             </div>
           </div>
@@ -1956,12 +1965,19 @@ export default function AdminSijakiPage() {
               </div>
               <div>
                 <label className="label" htmlFor="ep-sumber">Sumber Dana</label>
-                <AppSelect id="ep-sumber" value={epSumberId} onChange={(e) => setEpSumberId(e.target.value)}>
-                  <option value="">Pilih sumber dana</option>
-                  {sumberDanaList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.nama}</option>
-                  ))}
-                </AppSelect>
+                <SumberDanaField
+                  id="ep-sumber"
+                  value={epSumberId}
+                  onChange={setEpSumberId}
+                  items={sumberDanaList}
+                  onCreated={(created) =>
+                    setSumberDanaList((prev) =>
+                      prev.some((x) => x.id === created.id)
+                        ? prev.map((x) => (x.id === created.id ? created : x))
+                        : [...prev, created]
+                    )
+                  }
+                />
               </div>
               <div>
                 <label className="label" htmlFor="ep-jenis">Jenis Kontrak</label>
@@ -2111,11 +2127,11 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="asdm-nm">Nama SDM *</label>
-              <input id="asdm-nm" className="input" placeholder="Nama lengkap..." required value={sdmNama} onChange={(e) => setSdmNama(e.target.value)} />
+              <input id="asdm-nm" className="input" placeholder="Nama" required value={sdmNama} onChange={(e) => setSdmNama(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="asdm-nik">NIK</label>
-              <input id="asdm-nik" className="input mono" placeholder="16 digit NIK" minLength={16} maxLength={20} value={sdmNik} onChange={(e) => setSdmNik(e.target.value)} />
+              <input id="asdm-nik" className="input mono" placeholder="NIK" minLength={16} maxLength={20} value={sdmNik} onChange={(e) => setSdmNik(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="asdm-jk">Jenis Kelamin</label>
@@ -2126,12 +2142,12 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="asdm-jb">Jabatan / Keahlian *</label>
-              <input id="asdm-jb" className="input" placeholder="Contoh: Pelaksana Lapangan" required value={sdmJabatan} onChange={(e) => setSdmJabatan(e.target.value)} />
+              <input id="asdm-jb" className="input" placeholder="Jabatan" required value={sdmJabatan} onChange={(e) => setSdmJabatan(e.target.value)} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <div>
                 <label className="label" htmlFor="asdm-pd">Pendidikan</label>
-                <input id="asdm-pd" className="input" placeholder="S1 Teknik..." value={sdmPendidikan} onChange={(e) => setSdmPendidikan(e.target.value)} />
+                <input id="asdm-pd" className="input" placeholder="Pendidikan" value={sdmPendidikan} onChange={(e) => setSdmPendidikan(e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="asdm-tl">Telepon</label>
@@ -2197,7 +2213,7 @@ export default function AdminSijakiPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor="ac-no">Nomor Sertifikat *</label>
-                  <input id="ac-no" className="input mono" placeholder="Nomor sertifikat" required value={admCertNo} onChange={(e) => setAdmCertNo(e.target.value)} />
+                  <input id="ac-no" className="input mono" placeholder="Nomor" required value={admCertNo} onChange={(e) => setAdmCertNo(e.target.value)} />
                 </div>
                 <div>
                   <label className="label" htmlFor="ac-kls">Klasifikasi *</label>
@@ -2439,16 +2455,23 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="no-koor">Koordinat</label>
-              <input id="no-koor" className="input mono" placeholder="-7.156, 113.474" value={newObjKoor} onChange={(e) => setNewObjKoor(e.target.value)} />
+              <input id="no-koor" className="input mono" placeholder="Koordinat" value={newObjKoor} onChange={(e) => setNewObjKoor(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="no-sd">Sumber Dana</label>
-              <AppSelect id="no-sd" value={newObjSumberId} onChange={(e) => setNewObjSumberId(e.target.value)}>
-                <option value="">Pilih sumber dana</option>
-                {sumberDanaList.map((sd) => (
-                  <option key={sd.id} value={sd.id}>{sd.nama}</option>
-                ))}
-              </AppSelect>
+              <SumberDanaField
+                id="no-sd"
+                value={newObjSumberId}
+                onChange={setNewObjSumberId}
+                items={sumberDanaList}
+                onCreated={(created) =>
+                  setSumberDanaList((prev) =>
+                    prev.some((x) => x.id === created.id)
+                      ? prev.map((x) => (x.id === created.id ? created : x))
+                      : [...prev, created]
+                  )
+                }
+              />
             </div>
           </div>
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px" }}>
@@ -2626,7 +2649,7 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="kec-lok">Lokasi Kejadian *</label>
-              <input id="kec-lok" className="input" placeholder="Lokasi kejadian" required value={kecLokasi} onChange={(e) => setKecLokasi(e.target.value)} />
+              <input id="kec-lok" className="input" placeholder="Lokasi" required value={kecLokasi} onChange={(e) => setKecLokasi(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="kec-wkt">Waktu Kejadian *</label>
@@ -2660,7 +2683,7 @@ export default function AdminSijakiPage() {
           </div>
           <div>
             <label className="label" htmlFor="kec-desk">Kronologi / Deskripsi Kejadian *</label>
-            <textarea id="kec-desk" className="textarea" placeholder="Kronologi kejadian" required minLength={5} value={kecDesk} onChange={(e) => setKecDesk(e.target.value)} />
+            <textarea id="kec-desk" className="textarea" placeholder="Kronologi" required minLength={5} value={kecDesk} onChange={(e) => setKecDesk(e.target.value)} />
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
             <button type="button" className="btn btn-secondary" onClick={() => setShowAddKec(false)}>Batal</button>

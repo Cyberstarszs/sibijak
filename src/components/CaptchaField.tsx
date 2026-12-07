@@ -105,7 +105,7 @@ export function CaptchaField({
           id={id}
           type="text"
           className="input mono captcha-input"
-          placeholder="Ketik kode"
+          placeholder="Kode"
           autoComplete="off"
           autoCapitalize="none"
           autoCorrect="off"

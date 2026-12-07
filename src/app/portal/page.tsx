@@ -240,7 +240,7 @@ export default function PortalProfilPage() {
               type="password"
               className="input"
               minLength={8}
-              placeholder="Minimal 8 karakter"
+              placeholder="Sandi"
               required
               value={newPass}
               onChange={(e) => setNewPass(e.target.value)}

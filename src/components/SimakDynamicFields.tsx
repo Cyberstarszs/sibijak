@@ -186,7 +186,7 @@ export function SimakDynamicFields({
                         });
                       }}
                     >
-                      <option value="">-- Pilih --</option>
+                      <option value="">Pilih</option>
                       <option value="true">Ya / Ada / Sah</option>
                       <option value="false">Tidak</option>
                     </AppSelect>
@@ -206,7 +206,7 @@ export function SimakDynamicFields({
                       value={String(cur ?? "")}
                       onChange={(e) => onChange((prev) => ({ ...prev, [f.kunci]: e.target.value }))}
                     >
-                      <option value="">-- Pilih --</option>
+                      <option value="">Pilih</option>
                       {opts.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
@@ -227,7 +227,7 @@ export function SimakDynamicFields({
                       id={inputId}
                       className="textarea"
                       rows={2}
-                      placeholder={f.label}
+                      placeholder="Isi"
                       value={String(cur ?? "")}
                       onChange={(e) => onChange((prev) => ({ ...prev, [f.kunci]: e.target.value }))}
                     />
@@ -260,7 +260,7 @@ export function SimakDynamicFields({
                     id={inputId}
                     type={f.tipe === "NUMBER" ? "number" : f.tipe === "DATE" ? "date" : "text"}
                     className={`input${f.tipe === "NUMBER" || f.tipe === "DATE" ? " mono" : ""}`}
-                    placeholder={f.tipe === "TEXT" ? f.label : undefined}
+                    placeholder={f.tipe === "TEXT" ? "Teks" : undefined}
                     value={String(cur ?? "")}
                     onChange={(e) => onChange((prev) => ({ ...prev, [f.kunci]: e.target.value }))}
                   />
@@ -401,7 +401,7 @@ export function SimakDynamicFields({
                                     <input
                                       type="url"
                                       className="input input-compact"
-                                      placeholder="Tautan Drive / OneDrive"
+                                      placeholder="Tautan"
                                       value={docObj.tautan ?? ""}
                                       onChange={(e) => {
                                         const val = e.target.value;
@@ -434,7 +434,7 @@ export function SimakDynamicFields({
                                     });
                                   }}
                                 >
-                                  <option value="">-- Pilih --</option>
+                                  <option value="">Pilih</option>
                                   {(col.opsi ?? []).map((o) => (
                                     <option key={o} value={o}>{o}</option>
                                   ))}
@@ -443,7 +443,7 @@ export function SimakDynamicFields({
                                 <input
                                   type={col.tipe === "NUMBER" ? "number" : col.tipe === "DATE" ? "date" : "text"}
                                   className="input input-compact"
-                                  placeholder={col.label}
+                                  placeholder="Isi"
                                   value={cellVal}
                                   onChange={(e) => {
                                     const val = e.target.value;

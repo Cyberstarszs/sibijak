@@ -517,7 +517,7 @@ export default function AdminPublikasiPage() {
                 <input id="opd-tipe" className="input" value={opdTipe} onChange={(e) => { setOpdTipe(e.target.value); setIsOpdDirty(true); }} />
               </div>
               <div>
-                <label className="label" htmlFor="opd-lvl">Level Suburusan Jasa Konstruksi</label>
+                <label className="label" htmlFor="opd-lvl">Level Suburusan</label>
                 <input id="opd-lvl" className="input" value={opdLevel} onChange={(e) => { setOpdLevel(e.target.value); setIsOpdDirty(true); }} />
               </div>
               <div>
@@ -574,11 +574,11 @@ export default function AdminPublikasiPage() {
               </div>
               <div>
                 <label className="label" htmlFor="opd-pd">Catatan Data Pendukung</label>
-                <input id="opd-pd" className="input" placeholder="Ringkasan dokumen pendukung" value={opdPendukung} onChange={(e) => { setOpdPendukung(e.target.value); setIsOpdDirty(true); }} />
+                <input id="opd-pd" className="input" placeholder="Ringkasan" value={opdPendukung} onChange={(e) => { setOpdPendukung(e.target.value); setIsOpdDirty(true); }} />
               </div>
               <div>
                 <label className="label" htmlFor="opd-pl">Catatan Pelaksanaan</label>
-                <input id="opd-pl" className="input" placeholder="Catatan pelaksanaan pengawasan" value={opdPelaksanaan} onChange={(e) => { setOpdPelaksanaan(e.target.value); setIsOpdDirty(true); }} />
+                <input id="opd-pl" className="input" placeholder="Catatan" value={opdPelaksanaan} onChange={(e) => { setOpdPelaksanaan(e.target.value); setIsOpdDirty(true); }} />
               </div>
             </div>
 
@@ -609,7 +609,7 @@ export default function AdminPublikasiPage() {
                 <textarea
                   id="opd-tentang-bidang"
                   className="textarea"
-                  placeholder="Tugas dan fungsi bidang"
+                  placeholder="Tusi"
                   value={opdTentangBidang}
                   onChange={(e) => { setOpdTentangBidang(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -658,7 +658,7 @@ export default function AdminPublikasiPage() {
                     id="opd-renstra"
                     className="textarea"
                     rows={2}
-                    placeholder="Rencana strategis"
+                    placeholder="Renstra"
                     value={opdRenstra}
                     onChange={(e) => { setOpdRenstra(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -687,7 +687,7 @@ export default function AdminPublikasiPage() {
                     id="opd-tupoksi"
                     className="textarea"
                     rows={2}
-                    placeholder="Tugas pokok dan fungsi"
+                    placeholder="Tupoksi"
                     value={opdTupoksi}
                     onChange={(e) => { setOpdTupoksi(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -716,7 +716,7 @@ export default function AdminPublikasiPage() {
                     id="opd-struktur-teks"
                     className="textarea"
                     rows={2}
-                    placeholder="Keterangan bagan"
+                    placeholder="Keterangan"
                     value={opdStrukturTeks}
                     onChange={(e) => { setOpdStrukturTeks(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -860,7 +860,7 @@ export default function AdminPublikasiPage() {
                   id="hal-sekilas"
                   className="textarea"
                   rows={4}
-                  placeholder="Ringkasan layanan SIBIJAK"
+                  placeholder="Ringkasan"
                   value={opdSekilas}
                   onChange={(e) => { setOpdSekilas(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -883,12 +883,12 @@ export default function AdminPublikasiPage() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <div>
-                <label className="label" htmlFor="hal-faq">FAQ (pisahkan tiap tanya-jawab dengan baris kosong)</label>
+                <label className="label" htmlFor="hal-faq">Daftar FAQ</label>
                 <textarea
                   id="hal-faq"
                   className="textarea"
                   rows={4}
-                  placeholder={"T: ...\nJ: ..."}
+                  placeholder="FAQ"
                   value={opdFaq}
                   onChange={(e) => { setOpdFaq(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -946,7 +946,7 @@ export default function AdminPublikasiPage() {
                     id={`smap-${item.id}-teks`}
                     className="textarea"
                     rows={2}
-                    placeholder={`Uraian ${item.title.toLowerCase()}...`}
+                    placeholder="Uraian"
                     value={item.teks}
                     onChange={(e) => { item.setTeks(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -983,7 +983,7 @@ export default function AdminPublikasiPage() {
                   id="hal-data-jakon"
                   className="textarea"
                   rows={2}
-                  placeholder="Ringkasan Data Jakon"
+                  placeholder="Ringkasan"
                   value={opdDataJakonTeks}
                   onChange={(e) => { setOpdDataJakonTeks(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -994,18 +994,18 @@ export default function AdminPublikasiPage() {
                   id="hal-pelatihan"
                   className="textarea"
                   rows={2}
-                  placeholder="Ringkasan Pelatihan"
+                  placeholder="Ringkasan"
                   value={opdPelatihanTeks}
                   onChange={(e) => { setOpdPelatihanTeks(e.target.value); setIsOpdDirty(true); }}
                 />
               </div>
               <div>
-                <label className="label" htmlFor="hal-pengawasan">Pengantar Pengawasan / Data Kecelakaan</label>
+                <label className="label" htmlFor="hal-pengawasan">Pengantar Pengawasan</label>
                 <textarea
                   id="hal-pengawasan"
                   className="textarea"
                   rows={2}
-                  placeholder="Ringkasan Kecelakaan"
+                  placeholder="Ringkasan"
                   value={opdPengawasanTeks}
                   onChange={(e) => { setOpdPengawasanTeks(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -1015,19 +1015,19 @@ export default function AdminPublikasiPage() {
                 <input
                   id="hal-reg-sub"
                   className="input"
-                  placeholder={DEFAULT_REGISTRASI_SUBJUDUL}
+                  placeholder="Subjudul"
                   value={opdRegistrasiSubjudul}
                   onChange={(e) => { setOpdRegistrasiSubjudul(e.target.value); setIsOpdDirty(true); }}
                 />
               </div>
             </div>
             <div>
-              <label className="label" htmlFor="hal-reg-panduan">Catatan / Panduan Tambahan Registrasi Rekanan</label>
+              <label className="label" htmlFor="hal-reg-panduan">Panduan Registrasi</label>
               <textarea
                 id="hal-reg-panduan"
                 className="textarea"
                 rows={2}
-                placeholder="Syarat dokumen NIB, NPWP, SBU/SKK yang tampil sebelum formulir pendaftaran..."
+                placeholder="Persyaratan"
                 value={opdRegistrasiPanduan}
                 onChange={(e) => { setOpdRegistrasiPanduan(e.target.value); setIsOpdDirty(true); }}
               />
@@ -1051,7 +1051,7 @@ export default function AdminPublikasiPage() {
                     <input
                       id={`vid-${idx}-j`}
                       className="input"
-                      placeholder={def.judul}
+                      placeholder="Judul"
                       value={cur.judul}
                       onChange={(e) => updateField("judul", e.target.value)}
                     />
@@ -1061,7 +1061,7 @@ export default function AdminPublikasiPage() {
                     <input
                       id={`vid-${idx}-s`}
                       className="input"
-                      placeholder={def.subjudul}
+                      placeholder="Subjudul"
                       value={cur.subjudul}
                       onChange={(e) => updateField("subjudul", e.target.value)}
                     />
@@ -1071,7 +1071,7 @@ export default function AdminPublikasiPage() {
                     <input
                       id={`vid-${idx}-u`}
                       className="input mono"
-                      placeholder={def.src}
+                      placeholder="URL"
                       value={cur.url}
                       onChange={(e) => updateField("url", e.target.value)}
                     />
@@ -1140,7 +1140,7 @@ export default function AdminPublikasiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari judul berita..."
+                  placeholder="Cari"
                   aria-label="Cari berita"
                   value={berSearch}
                   onChange={(e) => setBerSearch(e.target.value)}
@@ -1370,7 +1370,7 @@ export default function AdminPublikasiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari nomor atau judul..."
+                  placeholder="Cari"
                   aria-label="Cari peraturan"
                   value={perSearch}
                   onChange={(e) => setPerSearch(e.target.value)}
@@ -1680,7 +1680,7 @@ export default function AdminPublikasiPage() {
               <input
                 id="ber-judul"
                 className="input"
-                placeholder="Judul berita..."
+                placeholder="Judul"
                 required
                 minLength={3}
                 value={berJudul}
@@ -1701,7 +1701,7 @@ export default function AdminPublikasiPage() {
               id="ber-isi"
               className="textarea"
               style={{ minHeight: "140px" }}
-              placeholder="Tuliskan isi berita..."
+              placeholder="Isi"
               required
               minLength={10}
               value={berIsi}
@@ -1820,7 +1820,7 @@ export default function AdminPublikasiPage() {
             </div>
             <div>
               <label className="label" htmlFor="per-no">Nomor Peraturan *</label>
-              <input id="per-no" className="input mono" placeholder="Contoh: 14" required value={perNomor} onChange={(e) => setPerNomor(e.target.value)} />
+              <input id="per-no" className="input mono" placeholder="Nomor" required value={perNomor} onChange={(e) => setPerNomor(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="per-thn">Tahun *</label>
@@ -1829,11 +1829,11 @@ export default function AdminPublikasiPage() {
           </div>
           <div>
             <label className="label" htmlFor="per-jdl">Judul Peraturan *</label>
-            <input id="per-jdl" className="input" placeholder="Judul peraturan" required value={perJudul} onChange={(e) => setPerJudul(e.target.value)} />
+            <input id="per-jdl" className="input" placeholder="Judul" required value={perJudul} onChange={(e) => setPerJudul(e.target.value)} />
           </div>
           <div className="grid-2" style={{ alignItems: "flex-end" }}>
             <div>
-              <label className="label" htmlFor="per-url">Tautan Eksternal (Opsional)</label>
+              <label className="label" htmlFor="per-url">Tautan Eksternal</label>
               <input id="per-url" className="input" placeholder="https://..." value={perTautan} onChange={(e) => setPerTautan(e.target.value)} />
             </div>
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>

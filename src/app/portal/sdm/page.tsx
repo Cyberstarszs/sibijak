@@ -212,7 +212,7 @@ export default function PortalSdmPage() {
               type="search"
               className="input"
               aria-label="Cari nama atau jabatan SDM"
-              placeholder="Cari nama atau jabatan"
+              placeholder="Cari"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -359,7 +359,7 @@ export default function PortalSdmPage() {
             {!editId && (
               <div>
                 <label className="label" htmlFor="sdm-nik">NIK</label>
-                <input id="sdm-nik" className="input mono" placeholder="16 digit" minLength={16} maxLength={20} value={nik} onChange={(e) => setNik(e.target.value)} />
+                <input id="sdm-nik" className="input mono" placeholder="NIK" minLength={16} maxLength={20} value={nik} onChange={(e) => setNik(e.target.value)} />
               </div>
             )}
             <div>
@@ -371,11 +371,11 @@ export default function PortalSdmPage() {
             </div>
             <div>
               <label className="label" htmlFor="sdm-jb">Jabatan / Keahlian *</label>
-              <input id="sdm-jb" className="input" placeholder="Contoh: Pelaksana Lapangan" required value={jabatan} onChange={(e) => setJabatan(e.target.value)} />
+              <input id="sdm-jb" className="input" placeholder="Jabatan" required value={jabatan} onChange={(e) => setJabatan(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="sdm-pd">Pendidikan</label>
-              <input id="sdm-pd" className="input" placeholder="Contoh: S1 Teknik Sipil" value={pendidikan} onChange={(e) => setPendidikan(e.target.value)} />
+              <input id="sdm-pd" className="input" placeholder="Pendidikan" value={pendidikan} onChange={(e) => setPendidikan(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="sdm-tl">Telepon</label>
@@ -422,7 +422,7 @@ export default function PortalSdmPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor="ct-kls">Klasifikasi *</label>
-                  <input id="ct-kls" className="input" placeholder="Contoh: Bangunan Gedung" required value={klasifikasiCert} onChange={(e) => setKlasifikasiCert(e.target.value)} />
+                  <input id="ct-kls" className="input" placeholder="Klasifikasi" required value={klasifikasiCert} onChange={(e) => setKlasifikasiCert(e.target.value)} />
                 </div>
                 <div>
                   <label className="label" htmlFor="ct-sub">Subklasifikasi</label>
@@ -430,7 +430,7 @@ export default function PortalSdmPage() {
                 </div>
                 <div>
                   <label className="label" htmlFor="ct-jen">Jenjang</label>
-                  <input id="ct-jen" className="input" placeholder="Contoh: Jenjang 7" value={jenjangCert} onChange={(e) => setJenjangCert(e.target.value)} />
+                  <input id="ct-jen" className="input" placeholder="Jenjang" value={jenjangCert} onChange={(e) => setJenjangCert(e.target.value)} />
                 </div>
                 <div>
                   <label className="label" htmlFor="ct-pen">Penerbit</label>

@@ -197,7 +197,7 @@ export default function AdminAdministrasiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari nama, NIB, atau email..."
+                  placeholder="Cari"
                   aria-label="Cari rekanan"
                   value={akunSearch}
                   onChange={(e) => {
@@ -605,7 +605,7 @@ export default function AdminAdministrasiPage() {
           >
             <div style={{ flex: 1, minWidth: "180px" }}>
               <label className="label" htmlFor="pet-nama">Nama Lengkap *</label>
-              <input id="pet-nama" className="input" placeholder="Nama petugas" required value={petNama} onChange={(e) => setPetNama(e.target.value)} />
+              <input id="pet-nama" className="input" placeholder="Nama" required value={petNama} onChange={(e) => setPetNama(e.target.value)} />
             </div>
             <div style={{ width: "180px" }}>
               <label className="label" htmlFor="pet-nip">NIP *</label>
@@ -648,7 +648,7 @@ export default function AdminAdministrasiPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari nama, NIP, atau jabatan petugas..."
+                  placeholder="Cari"
                   aria-label="Cari petugas"
                   value={petSearch}
                   onChange={(e) => setPetSearch(e.target.value)}
@@ -827,7 +827,7 @@ export default function AdminAdministrasiPage() {
             </div>
             <div style={{ flex: 1, minWidth: "220px" }}>
               <label className="label" htmlFor="libur-ket">Keterangan Hari Libur *</label>
-              <input id="libur-ket" className="input" placeholder="Contoh: Hari Raya Idul Fitri" value={liburKet} onChange={(e) => setLiburKet(e.target.value)} required />
+              <input id="libur-ket" className="input" placeholder="Keterangan" value={liburKet} onChange={(e) => setLiburKet(e.target.value)} required />
             </div>
             <button type="submit" className="btn btn-primary btn-sm">Tambah Libur</button>
           </form>
@@ -1190,7 +1190,7 @@ export default function AdminAdministrasiPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="label" htmlFor="mfa-uri">URI Autentikator (otpauth)</label>
+                  <label className="label" htmlFor="mfa-uri">Tautan Autentikator</label>
                   <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                     <input
                       id="mfa-uri"
@@ -1218,7 +1218,7 @@ export default function AdminAdministrasiPage() {
                     id="mfa-pass"
                     type="password"
                     className="input"
-                    placeholder="Kata sandi admin"
+                    placeholder="Sandi"
                     value={mfaPass}
                     onChange={(e) => setMfaPass(e.target.value)}
                   />
@@ -1305,14 +1305,14 @@ export default function AdminAdministrasiPage() {
                 id="adm-cur-pass"
                 type="password"
                 className="input"
-                placeholder="Kata sandi saat ini"
+                placeholder="Sandi"
                 required
                 value={curPass}
                 onChange={(e) => setCurPass(e.target.value)}
               />
             </div>
             <div>
-              <label className="label" htmlFor="adm-new-email">Email Admin Baru (Opsional)</label>
+              <label className="label" htmlFor="adm-new-email">Email Baru</label>
               <input
                 id="adm-new-email"
                 type="email"
@@ -1323,7 +1323,7 @@ export default function AdminAdministrasiPage() {
               />
             </div>
             <div>
-              <label className="label" htmlFor="adm-new-pass">Kata Sandi Baru (Opsional, min. 10 karakter)</label>
+              <label className="label" htmlFor="adm-new-pass">Kata Sandi Baru</label>
               <input
                 id="adm-new-pass"
                 type="password"
@@ -1340,7 +1340,7 @@ export default function AdminAdministrasiPage() {
             </label>
             {resetMfa && (
               <div>
-                <label className="label" htmlFor="reset-mfa-totp">Kode TOTP Aktif (jika MFA aktif)</label>
+                <label className="label" htmlFor="reset-mfa-totp">Kode Autentikator</label>
                 <input
                   id="reset-mfa-totp"
                   className="input mono"

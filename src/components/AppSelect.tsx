@@ -106,12 +106,27 @@ export function AppSelect({
     return extractOptionsFromChildren(children);
   }, [options, children]);
 
-  const selectedOption = useMemo(
-    () => resolvedOptions.find((o) => o.value === strValue) ?? null,
-    [resolvedOptions, strValue]
+  const selectedOption = useMemo(() => {
+    const match = resolvedOptions.find((o) => o.value === strValue) ?? null;
+    if (
+      match &&
+      match.value === "" &&
+      /^(-+\s*)?pilih(\s*-+)?$/i.test(match.label.trim())
+    ) {
+      return null;
+    }
+    return match;
+  }, [resolvedOptions, strValue]);
+
+  const cleanedOptions = useMemo(
+    () =>
+      resolvedOptions.filter(
+        (o) => !(o.value === "" && /^(-+\s*)?pilih(\s*-+)?$/i.test(o.label.trim()))
+      ),
+    [resolvedOptions]
   );
 
-  const searchable = isSearchable ?? resolvedOptions.length >= 6;
+  const searchable = isSearchable ?? cleanedOptions.length >= 6;
 
   const customStyles: StylesConfig<SelectOption, false> = useMemo(() => {
     const isTopbar = variant === "topbar";
@@ -286,9 +301,14 @@ export function AppSelect({
         classNamePrefix="sipjaki-select"
         aria-label={ariaLabel}
         value={selectedOption}
-        options={resolvedOptions}
+        options={cleanedOptions}
         isDisabled={disabled}
         isSearchable={searchable}
+        isClearable={
+          !required &&
+          strValue !== "" &&
+          resolvedOptions.some((o) => o.value === "" && /^(-+\s*)?pilih(\s*-+)?$/i.test(o.label.trim()))
+        }
         placeholder={placeholder}
         noOptionsMessage={() => "Data tidak ditemukan"}
         menuPlacement="auto"

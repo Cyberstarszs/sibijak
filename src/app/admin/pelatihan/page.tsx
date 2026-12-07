@@ -352,7 +352,7 @@ export default function AdminPelatihanPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari kegiatan atau lokasi"
+                  placeholder="Cari"
                   aria-label="Cari kegiatan pelatihan"
                   value={kegSearch}
                   onChange={(e) => setKegSearch(e.target.value)}
@@ -620,7 +620,7 @@ export default function AdminPelatihanPage() {
                 <Search size={14} strokeWidth={1.75} className="filter-search-icon" aria-hidden="true" />
                 <input
                   className="input"
-                  placeholder="Cari tahun atau status..."
+                  placeholder="Cari"
                   aria-label="Cari target perencanaan"
                   value={planSearch}
                   onChange={(e) => setPlanSearch(e.target.value)}
@@ -1073,7 +1073,7 @@ export default function AdminPelatihanPage() {
             <div className="grid-2" style={{ alignItems: "start" }}>
               <div>
                 <label className="label" htmlFor="ep-cat">Catatan Laporan</label>
-                <textarea id="ep-cat" className="textarea" placeholder="Ringkasan hasil kegiatan" value={editLapCatatan} onChange={(e) => setEditLapCatatan(e.target.value)} />
+                <textarea id="ep-cat" className="textarea" placeholder="Ringkasan" value={editLapCatatan} onChange={(e) => setEditLapCatatan(e.target.value)} />
               </div>
               <div>
                 <FileUploadInput
@@ -1152,7 +1152,7 @@ export default function AdminPelatihanPage() {
                 </div>
                 <div style={{ width: "190px" }}>
                   <label className="label" htmlFor="pes-nik">NIK *</label>
-                  <input id="pes-nik" className="input mono" placeholder="16 digit" required minLength={16} value={pesNik} onChange={(e) => setPesNik(e.target.value)} />
+                  <input id="pes-nik" className="input mono" placeholder="NIK" required minLength={16} value={pesNik} onChange={(e) => setPesNik(e.target.value)} />
                 </div>
                 <button type="submit" className="btn btn-primary btn-sm">Tambah</button>
               </form>
@@ -1209,7 +1209,7 @@ export default function AdminPelatihanPage() {
                               style={{ minWidth: "145px" }}
                               minLength={16}
                               maxLength={16}
-                              placeholder="NIK baru (opsional)"
+                              placeholder="NIK"
                               aria-label="Ubah NIK peserta"
                               value={editPesNik}
                               onChange={(e) => setEditPesNik(e.target.value)}
@@ -1375,7 +1375,7 @@ export default function AdminPelatihanPage() {
               />
             </div>
             <div>
-              <label className="label" htmlFor="pp-tgt">Jumlah Target Pelaksanaan Pelatihan dan/atau Sertifikasi *</label>
+              <label className="label" htmlFor="pp-tgt">Target Peserta (TKK) *</label>
               <input id="pp-tgt" type="number" min={0} className="input mono" required value={planTarget} onChange={(e) => setPlanTarget(Number(e.target.value))} />
             </div>
           </div>
