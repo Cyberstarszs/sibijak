@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { extractSessionFromRequest, requireAdmin } from "@/lib/auth";
+import { NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { httpUrlSchema, uuidSchema } from "@/lib/validation";
 
@@ -16,7 +17,7 @@ export const GET = withApiHandler(async (req) => {
         `SELECT p.id, p.kategori, p.judul, p.nomor, p.tahun, p.status,
                 p.tautan_eksternal, p.file_id, f.nama_asli AS file_nama, p.created_at
          FROM peraturan p
-         LEFT JOIN file f ON f.id = p.file_id
+         LEFT JOIN file f ON f.id = p.file_id AND f.deleted_at IS NULL
          WHERE p.deleted_at IS NULL
          ORDER BY p.tahun DESC, p.created_at DESC`
       );
@@ -45,6 +46,13 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const created = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
+      if (body.file_id) {
+        const fCheck = await client.query<{ id: string }>(
+          "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+          [body.file_id]
+        );
+        if (fCheck.rowCount === 0) throw new NotFoundError("Berkas peraturan tidak ditemukan");
+      }
       const res = await client.query<{ id: string }>(
         `INSERT INTO peraturan (
            kategori, judul, nomor, tahun, status, tautan_eksternal, file_id, created_by

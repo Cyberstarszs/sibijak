@@ -60,10 +60,16 @@ export function safeExternalHref(url: string | null | undefined): string | null 
 
 export function getCookieValue(name: string): string | null {
   if (typeof document === "undefined") return null;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = document.cookie.match(
-    new RegExp(`(?:^|;\\s*)${name}=([^;]+)`)
+    new RegExp(`(?:^|;\\s*)${escaped}=([^;]+)`)
   );
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
 export function getActivePetugasId(): string | null {
@@ -128,7 +134,7 @@ export async function apiFetch<T = unknown>(
     throw new ApiClientError(res.status, code, msg);
   }
 
-  return json.data as T;
+  return (json?.data ?? undefined) as T;
 }
 
 export async function uploadFile(
@@ -160,5 +166,5 @@ export async function uploadFile(
       json?.error?.message ?? "Unggah berkas gagal"
     );
   }
-  return json.data;
+  return json?.data;
 }

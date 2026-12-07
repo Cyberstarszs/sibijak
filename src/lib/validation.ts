@@ -130,12 +130,13 @@ export async function assertFilesOwnedByUser(
   fileIds: string[],
   userId: string
 ): Promise<void> {
-  if (fileIds.length === 0) return;
+  const uniqIds = Array.from(new Set(fileIds));
+  if (uniqIds.length === 0) return;
   const res = await client.query<{ id: string; pemilik_id: string | null }>(
     "SELECT id, pemilik_id FROM file WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL",
-    [fileIds]
+    [uniqIds]
   );
-  if (res.rows.length !== fileIds.length) {
+  if (res.rows.length !== uniqIds.length) {
     throw new ForbiddenError("Salah satu berkas tidak ditemukan atau akses ditolak");
   }
   for (const row of res.rows) {

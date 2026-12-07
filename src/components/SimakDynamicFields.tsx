@@ -435,8 +435,8 @@ export function SimakDynamicFields({
                                   }}
                                 >
                                   <option value="">Pilih</option>
-                                  {(col.opsi ?? []).map((o) => (
-                                    <option key={o} value={o}>{o}</option>
+                                  {normalizeOptions(col.opsi).map((o) => (
+                                    <option key={o.value} value={o.value}>{o.label}</option>
                                   ))}
                                 </AppSelect>
                               ) : (
@@ -462,6 +462,7 @@ export function SimakDynamicFields({
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
+                            disabled={Boolean(uploadingCell?.startsWith(`${f.kunci}-`))}
                             aria-label={`Hapus baris ${idx + 1}`}
                             onClick={() =>
                               onChange((prev) => {

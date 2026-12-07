@@ -30,11 +30,15 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           id: string;
           rekomendasi_id: string;
           status_verifikasi: string;
+          rek_status: string;
+          rek_tenggat: Date;
         }>(
-          `SELECT id, rekomendasi_id, status_verifikasi
-           FROM tindak_lanjut
-           WHERE id = $1 AND deleted_at IS NULL
-           FOR UPDATE`,
+          `SELECT tl.id, tl.rekomendasi_id, tl.status_verifikasi,
+                  r.status AS rek_status, r.tenggat AS rek_tenggat
+           FROM tindak_lanjut tl
+           JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL
+           WHERE tl.id = $1 AND tl.deleted_at IS NULL
+           FOR UPDATE OF tl, r`,
           [params.tlId]
         );
         if (curRes.rowCount === 0) {
@@ -45,10 +49,18 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           if (cur.status_verifikasi === "MENUNGGU_VERIFIKASI") {
             throw new ValidationError("Bukti masih berstatus MENUNGGU_VERIFIKASI");
           }
-        } else if (cur.status_verifikasi !== "MENUNGGU_VERIFIKASI") {
-          throw new ValidationError(
-            `Bukti dengan status ${cur.status_verifikasi} tidak dapat diverifikasi ulang`
-          );
+        } else {
+          if (cur.rek_status === "SELESAI") {
+            throw new ValidationError("Rekomendasi sudah berstatus SELESAI");
+          }
+          if (body.tutup_selesai && cur.rek_status === "DRAFT") {
+            throw new ValidationError("Rekomendasi berstatus DRAFT belum disampaikan ke pelaku usaha");
+          }
+          if (cur.status_verifikasi !== "MENUNGGU_VERIFIKASI") {
+            throw new ValidationError(
+              `Bukti dengan status ${cur.status_verifikasi} tidak dapat diverifikasi ulang`
+            );
+          }
         }
 
         const nextStatus =
@@ -83,18 +95,30 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           );
           rekomendasiStatus = "SELESAI";
         } else if (body.keputusan === "BATAL_VERIFIKASI") {
-          const reopen = await client.query<{ id: string }>(
-            `UPDATE rekomendasi
-             SET status = 'MENUNGGU_TINDAK_LANJUT',
-                 updated_at = NOW(),
-                 updated_by = $1,
-                 version = version + 1
-             WHERE id = $2 AND status = 'SELESAI' AND deleted_at IS NULL
-             RETURNING id`,
-            [session.userId, cur.rekomendasi_id]
+          const otherVerified = await client.query<{ cnt: number }>(
+            `SELECT COUNT(*)::int AS cnt
+             FROM tindak_lanjut
+             WHERE rekomendasi_id = $1 AND deleted_at IS NULL AND id <> $2 AND status_verifikasi = 'TERVERIFIKASI'`,
+            [cur.rekomendasi_id, params.tlId]
           );
-          if ((reopen.rowCount ?? 0) > 0) {
-            rekomendasiStatus = "MENUNGGU_TINDAK_LANJUT";
+          if ((otherVerified.rows[0]?.cnt ?? 0) === 0) {
+            const fallbackStatus =
+              new Date(cur.rek_tenggat).getTime() < Date.now()
+                ? "LEWAT_TENGGAT"
+                : "MENUNGGU_TINDAK_LANJUT";
+            const reopen = await client.query<{ id: string }>(
+              `UPDATE rekomendasi
+               SET status = $3,
+                   updated_at = NOW(),
+                   updated_by = $1,
+                   version = version + 1
+               WHERE id = $2 AND status = 'SELESAI' AND deleted_at IS NULL
+               RETURNING id`,
+              [session.userId, cur.rekomendasi_id, fallbackStatus]
+            );
+            if ((reopen.rowCount ?? 0) > 0) {
+              rekomendasiStatus = fallbackStatus;
+            }
           }
         }
 

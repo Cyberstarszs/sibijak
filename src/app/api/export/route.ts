@@ -84,9 +84,12 @@ const TABLE_QUERIES: Record<
                  ps.tenggat, ps.status AS status_permintaan, si.status_verifikasi, si.skor_total
           FROM permintaan_simak ps
           JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-          JOIN objek o ON o.id = ps.objek_id
+          JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
+          LEFT JOIN rencana r ON r.id = ps.rencana_id AND r.deleted_at IS NULL
           LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
           WHERE ps.deleted_at IS NULL
+            AND ($1::int IS NULL OR COALESCE(r.tahun, EXTRACT(YEAR FROM ps.tanggal_kirim AT TIME ZONE 'Asia/Jakarta')::int) = $1)
+            AND ($2::text IS NULL OR sd.jenis_tertib = $2)
           ORDER BY ps.created_at DESC LIMIT 5000`,
     mapRow: (r) => [r.kode_simak, r.objek_nama, r.jenis_pengawasan, r.sasaran_peran, String(r.tenggat).slice(0, 10), r.status_permintaan, r.status_verifikasi ?? "-", r.skor_total ?? "-"],
   },
@@ -95,11 +98,13 @@ const TABLE_QUERIES: Record<
     headers: ["Jenis Tertib", "Objek", "Uraian", "Tindakan", "Tenggat", "Status"],
     sql: `SELECT COALESCE(sd.jenis_tertib, '-') AS jenis_tertib, o.nama AS objek_nama, r.uraian, r.tindakan, r.tenggat, r.status
           FROM rekomendasi r
-          JOIN objek o ON o.id = r.objek_id
-          LEFT JOIN simak_isian si ON si.id = r.simak_isian_id
-          LEFT JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+          JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL
+          LEFT JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
+          LEFT JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
           LEFT JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
           WHERE r.deleted_at IS NULL
+            AND ($1::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan::timestamptz, r.created_at) AT TIME ZONE 'Asia/Jakarta')::int = $1)
+            AND ($2::text IS NULL OR sd.jenis_tertib = $2)
           ORDER BY r.created_at DESC LIMIT 5000`,
     mapRow: (r) => [r.jenis_tertib, r.objek_nama, r.uraian, r.tindakan, String(r.tenggat).slice(0, 10), r.status],
   },
@@ -137,6 +142,11 @@ export const GET = withApiHandler(async (req) => {
   const table = url.searchParams.get("table") ?? "";
   const format = url.searchParams.get("format") === "csv" ? "csv" : "xlsx";
   const tahunNum = parseOptionalYearParam(url.searchParams.get("tahun"));
+  const rawTertib = url.searchParams.get("jenis_tertib")?.toUpperCase();
+  const jenisTertib =
+    rawTertib && ["USAHA", "PENYELENGGARAAN", "PEMANFAATAN"].includes(rawTertib)
+      ? rawTertib
+      : null;
 
   if (!Object.hasOwn(TABLE_QUERIES, table)) {
     throw new ValidationError("Parameter 'table' tidak valid");
@@ -147,9 +157,11 @@ export const GET = withApiHandler(async (req) => {
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
       const res =
-        tahunNum !== null && cfg.filterTahunSql
-          ? await client.query(cfg.filterTahunSql, [tahunNum])
-          : await client.query(cfg.sql);
+        table === "simak" || table === "rekomendasi"
+          ? await client.query(cfg.sql, [tahunNum, jenisTertib])
+          : tahunNum !== null && cfg.filterTahunSql
+            ? await client.query(cfg.filterTahunSql, [tahunNum])
+            : await client.query(cfg.sql);
       return res.rows.map(cfg.mapRow);
     }
   );

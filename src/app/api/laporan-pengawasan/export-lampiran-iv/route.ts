@@ -9,6 +9,11 @@ export const GET = withApiHandler(async (req) => {
   const session = await requireAdmin(req);
   const url = new URL(req.url);
   const tahun = parseOptionalYearParam(url.searchParams.get("tahun")) ?? new Date().getUTCFullYear();
+  const rawTertib = url.searchParams.get("jenis_tertib")?.toUpperCase();
+  const jenisTertib =
+    rawTertib && ["USAHA", "PENYELENGGARAAN", "PEMANFAATAN"].includes(rawTertib)
+      ? rawTertib
+      : null;
 
   const rows = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
@@ -24,10 +29,11 @@ export const GET = withApiHandler(async (req) => {
          FROM laporan_pengawasan
          WHERE deleted_at IS NULL
            AND tahun = $1
+           AND ($2::text IS NULL OR jenis_tertib IS NULL OR jenis_tertib = $2)
            AND jenis IN ('RUTIN', 'INSIDENTAL')
            AND status = 'TERVERIFIKASI'
          ORDER BY jenis, jenis_tertib, created_at`,
-        [tahun]
+        [tahun, jenisTertib]
       );
       return res.rows;
     }

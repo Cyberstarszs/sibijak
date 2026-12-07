@@ -7,6 +7,7 @@ import { PublicFooter } from "@/components/PublicFooter";
 import { PublicPageBanner } from "@/components/PublicPageBanner";
 import { EmptyState } from "@/components/ui";
 import { apiFetch } from "@/lib/api-client";
+import { swalError } from "@/lib/swal";
 import type { PublicBeritaRow } from "@/lib/public-data";
 
 export function BeritaClient({
@@ -39,8 +40,8 @@ export function BeritaClient({
         window.history.replaceState(null, "", `/berita?id=${encodeURIComponent(id)}`);
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      await swalError((err as Error).message || "Gagal memuat detail berita.");
     }
   }
 

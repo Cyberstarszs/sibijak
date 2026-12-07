@@ -25,7 +25,11 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ status_verifikasi: string }>(
-          "SELECT status_verifikasi FROM laporan_pelatihan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          `SELECT lp.status_verifikasi
+           FROM laporan_pelatihan lp
+           JOIN pelatihan p ON p.id = lp.pelatihan_id AND p.deleted_at IS NULL
+           WHERE lp.id = $1 AND lp.deleted_at IS NULL
+           FOR UPDATE OF lp`,
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Laporan pelatihan tidak ditemukan");

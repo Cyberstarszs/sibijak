@@ -182,6 +182,8 @@ export default function PortalProfilPage() {
               <option value="KECIL">Kecil</option>
               <option value="MENENGAH">Menengah</option>
               <option value="BESAR">Besar</option>
+              <option value="SPESIALIS">Spesialis</option>
+              <option value="PERORANGAN">Perorangan</option>
             </AppSelect>
           </div>
           <div>

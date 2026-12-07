@@ -9,7 +9,7 @@ export const GET = withApiHandler(async (req) => {
   const session = await requireAdmin(req);
   const url = new URL(req.url);
   const tahunNum = parseOptionalYearParam(url.searchParams.get("tahun"));
-  const jenisTertib = url.searchParams.get("jenis_tertib");
+  const jenisTertib = url.searchParams.get("jenis_tertib")?.trim() || null;
 
   const data = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },

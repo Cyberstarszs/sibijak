@@ -27,7 +27,13 @@ export const GET = withParamApiHandler<{ id: string }>(
         const wil = await client.query<{ provinsi: string; kabupaten: string }>(
           "SELECT provinsi, kabupaten FROM konfigurasi_wilayah WHERE id = 1"
         );
-        return { laporan: lap.rows[0], wilayah: wil.rows[0] };
+        return {
+          laporan: lap.rows[0],
+          wilayah: wil.rows[0] ?? {
+            provinsi: "Jawa Timur",
+            kabupaten: "Kabupaten Pamekasan",
+          },
+        };
       }
     );
 

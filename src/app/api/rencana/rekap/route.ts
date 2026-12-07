@@ -30,7 +30,7 @@ export const GET = withApiHandler(async (req) => {
       const rows = await client.query(
         `SELECT pr.*, f.nama_asli AS file_nama
          FROM perencanaan_rekap_tahunan pr
-         LEFT JOIN file f ON f.id = pr.file_id
+         LEFT JOIN file f ON f.id = pr.file_id AND f.deleted_at IS NULL
          WHERE pr.deleted_at IS NULL
            AND ($1::text IS NULL OR pr.modul = $1)
            AND ($2::text IS NULL OR pr.status_verifikasi = $2)
@@ -98,6 +98,13 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const res = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
+      if (body.file_id) {
+        const fCheck = await client.query<{ id: string }>(
+          "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+          [body.file_id]
+        );
+        if (fCheck.rowCount === 0) throw new NotFoundError("Berkas rekap tidak ditemukan");
+      }
       const status = body.verifikasi_langsung ? "TERVERIFIKASI" : "DRAFT";
       await client.query("SELECT pg_advisory_xact_lock(hashtext('rekap:' || $1 || ':' || $2))", [
         String(body.tahun),
@@ -120,13 +127,13 @@ export const POST = withApiHandler(async (req, { ip }) => {
         recordId = existing.rows[0].id;
         await client.query(
           `UPDATE perencanaan_rekap_tahunan
-           SET jumlah_sdm = COALESCE($1, jumlah_sdm),
-               jumlah_anggaran = COALESCE($2, jumlah_anggaran),
+           SET jumlah_sdm = CASE WHEN $11 THEN $1 ELSE jumlah_sdm END,
+               jumlah_anggaran = CASE WHEN $12 THEN $2 ELSE jumlah_anggaran END,
                target_usaha = $3,
                target_penyelenggaraan = $4,
                target_pemanfaatan = $5,
-               file_id = COALESCE($6, file_id),
-               catatan = COALESCE($7, catatan),
+               file_id = CASE WHEN $13 THEN $6 ELSE file_id END,
+               catatan = CASE WHEN $14 THEN $7 ELSE catatan END,
                status_verifikasi = $8,
                updated_at = NOW(),
                updated_by = $9
@@ -142,6 +149,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
             status,
             session.userId,
             recordId,
+            body.jumlah_sdm !== undefined,
+            body.jumlah_anggaran !== undefined,
+            body.file_id !== undefined,
+            body.catatan !== undefined,
           ]
         );
       } else {
@@ -200,14 +211,17 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
   const res = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
-      const upd = await client.query<{ id: string }>(
+      const cur = await client.query<{ status_verifikasi: string }>(
+        "SELECT status_verifikasi FROM perencanaan_rekap_tahunan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        [body.id]
+      );
+      if (cur.rowCount === 0) throw new NotFoundError("Data rekap perencanaan tidak ditemukan");
+      await client.query(
         `UPDATE perencanaan_rekap_tahunan
          SET status_verifikasi = $1, updated_at = NOW(), updated_by = $2
-         WHERE id = $3 AND deleted_at IS NULL
-         RETURNING id`,
+         WHERE id = $3 AND deleted_at IS NULL`,
         [body.status_verifikasi, session.userId, body.id]
       );
-      if (upd.rowCount === 0) throw new NotFoundError("Data rekap perencanaan tidak ditemukan");
 
       await writeAuditLog(client, {
         aktorTipe: "ADMIN_DINAS",
@@ -216,6 +230,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
         aksi: `VERIFY_PERENCANAAN_REKAP_${body.status_verifikasi}`,
         entitas: "perencanaan_rekap_tahunan",
         entitasId: body.id,
+        nilaiLama: { status_verifikasi: cur.rows[0].status_verifikasi },
         nilaiBaru: { status_verifikasi: body.status_verifikasi },
         ip,
       });

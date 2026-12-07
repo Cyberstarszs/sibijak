@@ -24,7 +24,7 @@ export const GET = withParamApiHandler<{ id: string }>(
                   lp.file_id AS laporan_file_id, f.nama_asli AS laporan_file_nama
            FROM pelatihan p
            LEFT JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL
-           LEFT JOIN file f ON f.id = lp.file_id
+           LEFT JOIN file f ON f.id = lp.file_id AND f.deleted_at IS NULL
            WHERE p.id = $1 AND p.deleted_at IS NULL`,
           [params.id]
         );
@@ -139,13 +139,21 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           ]
         );
 
+        if (body.laporan_file_id) {
+          const fCheck = await client.query<{ id: string }>(
+            "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+            [body.laporan_file_id]
+          );
+          if (fCheck.rowCount === 0) throw new NotFoundError("Berkas laporan tidak ditemukan");
+        }
         if (body.laporan_catatan !== undefined || body.laporan_file_id !== undefined) {
           await client.query(
             `UPDATE laporan_pelatihan
              SET catatan = CASE WHEN $1::boolean THEN $2 ELSE catatan END,
                  file_id = CASE WHEN $3::boolean THEN $4::uuid ELSE file_id END,
                  updated_at = NOW(),
-                 updated_by = $5
+                 updated_by = $5,
+                 version = version + 1
              WHERE pelatihan_id = $6 AND deleted_at IS NULL`,
             [
               body.laporan_catatan !== undefined,

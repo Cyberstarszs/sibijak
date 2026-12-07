@@ -10,7 +10,7 @@ export const GET = withApiHandler(async (req) => {
   const { page, pageSize, search } = paginationSchema.parse(
     Object.fromEntries(url.searchParams)
   );
-  const tipe = url.searchParams.get("tipe");
+  const tipe = url.searchParams.get("tipe")?.trim() || null;
 
   const data = await withTx(
     {

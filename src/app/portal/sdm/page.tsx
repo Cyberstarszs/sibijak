@@ -303,13 +303,15 @@ export default function PortalSdmPage() {
                       >
                         Sertifikat
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openEditSdm(s)}
-                      >
-                        Ubah
-                      </button>
+                      {s.status_verifikasi !== "TERVERIFIKASI" && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openEditSdm(s)}
+                        >
+                          Ubah
+                        </button>
+                      )}
                       {s.status_verifikasi !== "TERVERIFIKASI" && (
                         <button
                           type="button"
@@ -386,8 +388,8 @@ export default function PortalSdmPage() {
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowSdmModal(false)}>
               Batal
             </button>
-            <button type="submit" className="btn btn-primary btn-sm">
-              Simpan
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {busy ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>
@@ -452,7 +454,9 @@ export default function PortalSdmPage() {
                 />
               </div>
               <div>
-                <button type="submit" className="btn btn-primary btn-sm">Tambah Sertifikat</button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                  {busy ? "Menyimpan..." : "Tambah Sertifikat"}
+                </button>
               </div>
             </form>
 

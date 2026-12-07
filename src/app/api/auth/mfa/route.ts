@@ -73,7 +73,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
              pending_mfa_expires_at = NOW() + INTERVAL '15 minutes',
              updated_at = NOW(),
              updated_by = $2
-         WHERE id = $2`,
+         WHERE id = $2 AND deleted_at IS NULL`,
         [pendingEncrypted, session.userId]
       );
     });
@@ -145,7 +145,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
              session_version = session_version + 1,
              updated_at = NOW(),
              updated_by = $3
-         WHERE id = $3
+         WHERE id = $3 AND deleted_at IS NULL
          RETURNING session_version`,
         [encryptedSecret, totpCheck.step, session.userId]
       );
@@ -204,7 +204,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
            session_version = session_version + 1,
            updated_at = NOW(),
            updated_by = $1
-       WHERE id = $1
+       WHERE id = $1 AND deleted_at IS NULL
        RETURNING session_version`,
       [session.userId]
     );

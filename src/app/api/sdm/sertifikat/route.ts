@@ -39,8 +39,16 @@ export const POST = withApiHandler(async (req, { ip }) => {
       );
       if (sdm.rowCount === 0) throw new NotFoundError("Data SDM tidak ditemukan");
 
-      if (!isAdmin && body.file_id) {
-        await assertFilesOwnedByUser(client, [body.file_id], session.userId);
+      if (body.file_id) {
+        if (!isAdmin) {
+          await assertFilesOwnedByUser(client, [body.file_id], session.userId);
+        } else {
+          const fCheck = await client.query<{ id: string }>(
+            "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+            [body.file_id]
+          );
+          if (fCheck.rowCount === 0) throw new NotFoundError("Berkas sertifikat tidak ditemukan");
+        }
       }
 
       const res = await client.query<{ id: string }>(
@@ -142,8 +150,16 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
         throw new ValidationError("Tanggal berlaku sertifikat tidak boleh lebih awal dari tanggal terbit");
       }
 
-      if (!isAdmin && body.file_id) {
-        await assertFilesOwnedByUser(client, [body.file_id], session.userId);
+      if (body.file_id) {
+        if (!isAdmin) {
+          await assertFilesOwnedByUser(client, [body.file_id], session.userId);
+        } else {
+          const fCheck = await client.query<{ id: string }>(
+            "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+            [body.file_id]
+          );
+          if (fCheck.rowCount === 0) throw new NotFoundError("Berkas sertifikat tidak ditemukan");
+        }
       }
 
       const nextStatus = isAdmin ? cur.rows[0].status_verifikasi : "MENUNGGU_VERIFIKASI";
@@ -159,6 +175,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
              tanggal_berlaku = CASE WHEN $12::boolean THEN $13::date ELSE tanggal_berlaku END,
              file_id = CASE WHEN $14::boolean THEN $15::uuid ELSE file_id END,
              status_verifikasi = $16,
+             alasan_tolak = CASE WHEN $16 = 'MENUNGGU_VERIFIKASI' THEN NULL ELSE alasan_tolak END,
              updated_at = NOW(),
              updated_by = $17,
              version = version + 1

@@ -223,9 +223,19 @@ export async function registerPublik(
   return withTx({ role: "SYSTEM" }, async (client) => {
     await verifyAndConsumeCaptcha(client, input.captchaToken, env.captchaBypassDev);
 
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
-      normalizedNib,
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_email:' || $1))", [
+      input.email.toLowerCase(),
     ]);
+    if (normalizedNib) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
+        normalizedNib,
+      ]);
+    }
+    if (npwpHash) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_npwp:' || $1))", [
+        npwpHash,
+      ]);
+    }
 
     await assertUniqueRegistration(client, {
       email: input.email,
@@ -252,7 +262,8 @@ export async function registerPublik(
            WHERE regexp_replace(nib, '[\\s-]+', '', 'g') = $1
              AND user_id IS NULL
              AND status_registrasi = 'TAMU_BELUM_TERDAFTAR'
-             AND deleted_at IS NULL`,
+             AND deleted_at IS NULL
+           FOR UPDATE`,
           [normalizedNib]
         )
       : { rowCount: 0, rows: [] };
@@ -452,9 +463,19 @@ export async function registerRekanan(
       requiredMode: "image",
     });
 
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
-      normalizedNib,
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_email:' || $1))", [
+      input.email.toLowerCase(),
     ]);
+    if (normalizedNib) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_nib:' || $1))", [
+        normalizedNib,
+      ]);
+    }
+    if (npwpHash) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('reg_npwp:' || $1))", [
+        npwpHash,
+      ]);
+    }
 
     await assertUniqueRegistration(client, {
       email: input.email,
@@ -893,7 +914,7 @@ export async function verifyPemohonAccountByAdmin(params: {
                 p.kualifikasi_usaha, p.klasifikasi_usaha, p.asosiasi, p.kontak, p.alamat,
                 p.status_verifikasi, u.status_akun, u.email
          FROM pemohon p
-         LEFT JOIN users u ON u.id = p.user_id
+         LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
          WHERE p.id = $1 AND p.deleted_at IS NULL
          FOR UPDATE OF p`,
         [params.pemohonId]
@@ -902,12 +923,47 @@ export async function verifyPemohonAccountByAdmin(params: {
         throw new NotFoundError("Pemohon tidak ditemukan");
       }
       const row = existing.rows[0];
+      if (row.status_verifikasi === "TERVERIFIKASI" && params.keputusan === "TERVERIFIKASI") {
+        return { id: params.pemohonId, status_verifikasi: "TERVERIFIKASI" };
+      }
       if (params.keputusan === "BATAL_VERIFIKASI") {
         if (row.status_verifikasi !== "TERVERIFIKASI") {
           throw new ValidationError("Hanya akun TERVERIFIKASI yang dapat dibatalkan verifikasinya");
         }
+        const linkedObj = await client.query<{ id: string }>(
+          `SELECT id FROM objek
+           WHERE pemohon_id = $1 AND tipe = 'USAHA' AND deleted_at IS NULL
+           ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
+          [params.pemohonId]
+        );
+        if (linkedObj.rows[0]) {
+          const inUse = await client.query<{ id: string }>(
+            `SELECT id FROM rencana_objek WHERE objek_id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM permintaan_simak WHERE objek_id = $1 AND deleted_at IS NULL
+             LIMIT 1`,
+            [linkedObj.rows[0].id]
+          );
+          if ((inUse.rowCount ?? 0) > 0) {
+            throw new ConflictError(
+              "Objek usaha sudah terdaftar dalam rencana atau permintaan simak aktif sehingga verifikasi akun tidak dapat dibatalkan"
+            );
+          }
+          await client.query(
+            `UPDATE objek
+             SET status_verifikasi = 'MENUNGGU_VERIFIKASI',
+                 updated_at = NOW(),
+                 updated_by = $1,
+                 version = version + 1
+             WHERE id = $2`,
+            [params.adminUserId, linkedObj.rows[0].id]
+          );
+        }
       } else if (row.status_verifikasi === "TERVERIFIKASI" && params.keputusan === "DITOLAK") {
         throw new ConflictError("Akun sudah TERVERIFIKASI; gunakan BATAL_VERIFIKASI terlebih dahulu");
+      }
+      if (!row.user_id) {
+        throw new ValidationError("Entri tamu belum terdaftar tidak dapat diverifikasi sebelum mendaftar akun");
       }
       if (row.status_akun === "BELUM_VERIFIKASI_KONTAK") {
         throw new ValidationError(

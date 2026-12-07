@@ -13,8 +13,10 @@ export const GET = withApiHandler(async (req) => {
     async (client) => {
       const summary = await client.query(
         `SELECT COUNT(*)::int AS total_kejadian,
-                COUNT(*) FILTER (WHERE EXTRACT(YEAR FROM waktu AT TIME ZONE 'Asia/Jakarta')::int = EXTRACT(YEAR FROM NOW() AT TIME ZONE 'Asia/Jakarta')::int)::int AS kejadian_tahun_berjalan
-         FROM kecelakaan WHERE deleted_at IS NULL`
+                COUNT(*) FILTER (WHERE EXTRACT(YEAR FROM k.waktu AT TIME ZONE 'Asia/Jakarta')::int = EXTRACT(YEAR FROM NOW() AT TIME ZONE 'Asia/Jakarta')::int)::int AS kejadian_tahun_berjalan
+         FROM kecelakaan k
+         JOIN paket_pekerjaan pk ON pk.id = k.paket_id AND pk.deleted_at IS NULL
+         WHERE k.deleted_at IS NULL`
       );
       const items = await client.query(
         `SELECT k.*, pk.nama AS paket_nama, pem.nama AS perusahaan_nama
@@ -69,6 +71,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
       );
       if (pkCheck.rowCount === 0) {
         throw new NotFoundError("Paket pekerjaan tidak ditemukan atau sudah dihapus");
+      }
+      if (body.pemohon_id) {
+        const pemCheck = await client.query<{ id: string }>(
+          "SELECT id FROM pemohon WHERE id = $1 AND deleted_at IS NULL",
+          [body.pemohon_id]
+        );
+        if (pemCheck.rowCount === 0) {
+          throw new NotFoundError("Perusahaan (pemohon) tidak ditemukan atau sudah dihapus");
+        }
       }
 
       const res = await client.query<{ id: string }>(

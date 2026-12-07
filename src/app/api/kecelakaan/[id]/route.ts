@@ -60,6 +60,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             throw new NotFoundError("Paket pekerjaan tidak ditemukan atau sudah dihapus");
           }
         }
+        if (body.pemohon_id) {
+          const pemCheck = await client.query<{ id: string }>(
+            "SELECT id FROM pemohon WHERE id = $1 AND deleted_at IS NULL",
+            [body.pemohon_id]
+          );
+          if (pemCheck.rowCount === 0) {
+            throw new NotFoundError("Perusahaan (pemohon) tidak ditemukan atau sudah dihapus");
+          }
+        }
 
         await client.query(
           `UPDATE kecelakaan

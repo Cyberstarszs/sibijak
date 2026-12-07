@@ -321,8 +321,8 @@ export async function fetchPublicSipjakiData(
          (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI' AND ($1::int IS NULL OR tahun = $1 OR ($1 BETWEEN tahun_mulai AND tahun_selesai))) AS total_paket_terverifikasi,
          (SELECT COALESCE(SUM(pk.nilai_kontrak), 0)::text FROM paket_pekerjaan pk JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id WHERE pk.deleted_at IS NULL AND pk.status_verifikasi = 'TERVERIFIKASI' AND sd.kode <> 'NON_APBN_APBD' AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))) AS total_nilai_kontrak,
          (SELECT COUNT(*)::int FROM pemohon WHERE deleted_at IS NULL AND status_registrasi = 'TERDAFTAR' AND status_verifikasi = 'TERVERIFIKASI' AND jenis_pemohon IN ('BUJK', 'RANTAI_PASOK') AND (sub_jenis IS NULL OR sub_jenis <> 'PERORANGAN')) AS total_rekanan_terverifikasi,
-         (SELECT COUNT(*)::int FROM pemohon_sdm WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sdm_terverifikasi,
-         (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat WHERE deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI') AS total_sertifikat_terverifikasi,
+         (SELECT COUNT(*)::int FROM pemohon_sdm ps JOIN pemohon p ON p.id = ps.pemohon_id AND p.deleted_at IS NULL WHERE ps.deleted_at IS NULL AND ps.status_verifikasi = 'TERVERIFIKASI') AS total_sdm_terverifikasi,
+         (SELECT COUNT(*)::int FROM pemohon_sdm_sertifikat pss JOIN pemohon_sdm ps ON ps.id = pss.sdm_id AND ps.deleted_at IS NULL JOIN pemohon p ON p.id = ps.pemohon_id AND p.deleted_at IS NULL WHERE pss.deleted_at IS NULL AND pss.status_verifikasi = 'TERVERIFIKASI') AS total_sertifikat_terverifikasi,
          (SELECT COUNT(*)::int FROM berita WHERE deleted_at IS NULL AND status = 'PUBLISHED') AS total_berita_published,
          (SELECT COUNT(*)::int FROM peraturan WHERE deleted_at IS NULL AND status = 'PUBLISHED') AS total_peraturan_published`,
       [tahunFilter]
@@ -345,7 +345,7 @@ export async function fetchPublicSipjakiData(
               sd.nama AS sumber_dana_nama,
               jk.nama AS jenis_kontrak_nama
        FROM paket_pekerjaan pk
-       JOIN pemohon pem ON pem.id = pk.penyedia_pemohon_id
+       JOIN pemohon pem ON pem.id = pk.penyedia_pemohon_id AND pem.deleted_at IS NULL
        JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id
        JOIN master_jenis_kontrak jk ON jk.id = pk.jenis_kontrak_id
        WHERE pk.deleted_at IS NULL
@@ -360,7 +360,7 @@ export async function fetchPublicSipjakiData(
       `SELECT b.id, b.judul, b.slug, b.isi, b.dilihat, b.tgl_publish, b.created_at,
               b.file_id, f.nama_asli AS file_nama, f.mime AS file_mime
        FROM berita b
-       LEFT JOIN file f ON f.id = b.file_id
+       LEFT JOIN file f ON f.id = b.file_id AND f.deleted_at IS NULL
        WHERE b.deleted_at IS NULL AND b.status = 'PUBLISHED'
        ORDER BY COALESCE(b.tgl_publish, b.created_at) DESC
        LIMIT 12`
@@ -500,7 +500,7 @@ export async function safePublishedBeritaList(): Promise<PublicBeritaRow[]> {
         `SELECT b.id, b.judul, b.slug, b.isi, b.dilihat, b.tgl_publish, b.created_at,
                 b.file_id, f.nama_asli AS file_nama, f.mime AS file_mime
          FROM berita b
-         LEFT JOIN file f ON f.id = b.file_id
+         LEFT JOIN file f ON f.id = b.file_id AND f.deleted_at IS NULL
          WHERE b.deleted_at IS NULL
          ORDER BY COALESCE(b.tgl_publish, b.created_at) DESC`
       );
@@ -524,7 +524,7 @@ export async function safePublishedBeritaById(
         `SELECT b.id, b.judul, b.slug, b.isi, b.dilihat, b.tgl_publish, b.created_at,
                 b.file_id, f.nama_asli AS file_nama, f.mime AS file_mime
          FROM berita b
-         LEFT JOIN file f ON f.id = b.file_id
+         LEFT JOIN file f ON f.id = b.file_id AND f.deleted_at IS NULL
          WHERE b.id = $1 AND b.deleted_at IS NULL`,
         [id]
       );

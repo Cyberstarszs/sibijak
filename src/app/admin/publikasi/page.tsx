@@ -153,7 +153,7 @@ export default function AdminPublikasiPage() {
   const [perStatusFilter, setPerStatusFilter] = useState("");
   const [showPerModal, setShowPerModal] = useState(false);
   const [editPerId, setEditPerId] = useState<string | null>(null);
-  const [perKat, setPerKat] = useState("PERMEN");
+  const [perKat, setPerKat] = useState("PERATURAN MENTERI");
   const [perJudul, setPerJudul] = useState("");
   const [perNomor, setPerNomor] = useState("");
   const [perTahun, setPerTahun] = useState(2023);
@@ -303,7 +303,7 @@ export default function AdminPublikasiPage() {
           alamat: opdAlamat,
           telepon: opdTelp,
           email: opdEmail,
-          website: opdWebsite || null,
+          website: opdWebsite.trim() || null,
           jumlah_pns: opdPns,
           pejabat_manajerial: opdManajerial,
           pejabat_fungsional: opdFungsional,
@@ -397,7 +397,7 @@ export default function AdminPublikasiPage() {
 
   function openNewPeraturan() {
     setEditPerId(null);
-    setPerKat(kategoriPeraturanList[0]?.kode ?? "PERMEN");
+    setPerKat(kategoriPeraturanList[0]?.nama ?? "PERATURAN MENTERI");
     setPerJudul("");
     setPerNomor("");
     setPerTahun(new Date().getFullYear());
@@ -1342,6 +1342,7 @@ export default function AdminPublikasiPage() {
                               if (!ok) return;
                               try {
                                 await apiFetch(`/api/berita/${b.id}`, { method: "DELETE" });
+                                setSelectedBerIds((prev) => prev.filter((id) => id !== b.id));
                                 await load();
                                 await swalSuccess("Berita dihapus.");
                               } catch (e2) {
@@ -1604,6 +1605,7 @@ export default function AdminPublikasiPage() {
                               if (!ok) return;
                               try {
                                 await apiFetch(`/api/peraturan/${p.id}`, { method: "DELETE" });
+                                setSelectedPerIds((prev) => prev.filter((id) => id !== p.id));
                                 await load();
                                 await swalSuccess("Peraturan dihapus.");
                               } catch (e2) {
@@ -1774,8 +1776,8 @@ export default function AdminPublikasiPage() {
               const wasEdit = Boolean(editPerId);
               setShowPerModal(false);
               setEditPerId(null);
-              setPerKat("PERATURAN MENTERI");
-              setPerTahun(2026);
+              setPerKat(kategoriPeraturanList[0]?.nama ?? "PERATURAN MENTERI");
+              setPerTahun(new Date().getFullYear());
               setPerStatus("PUBLISHED");
               setPerJudul("");
               setPerNomor("");

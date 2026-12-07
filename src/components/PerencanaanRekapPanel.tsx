@@ -239,8 +239,8 @@ export function PerencanaanRekapPanel({
                 target_pemanfaatan: Number(targetPemanfaatan || 0),
               }
             : {}),
-          ...(file ? { file_id: file.id } : {}),
-          ...(catatan.trim() ? { catatan: catatan.trim() } : {}),
+          file_id: file ? file.id : null,
+          catatan: catatan.trim() || null,
           verifikasi_langsung: verifikasiLangsung,
         },
       });
@@ -404,6 +404,7 @@ export function PerencanaanRekapPanel({
                 max={2100}
                 className="input mono"
                 required
+                disabled={isEditing}
                 value={tahun}
                 onChange={(e) => setTahun(Number(e.target.value))}
               />

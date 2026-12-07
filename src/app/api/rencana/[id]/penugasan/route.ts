@@ -23,12 +23,20 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const ren = await client.query<{ id: string; status: string }>(
-          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
         if (ren.rows[0].status === "SELESAI") {
           throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
+
+        const dup = await client.query<{ id: string }>(
+          "SELECT id FROM penugasan WHERE rencana_id = $1 AND petugas_id = $2 AND deleted_at IS NULL LIMIT 1",
+          [params.id, body.petugas_ditugaskan_id]
+        );
+        if ((dup.rowCount ?? 0) > 0) {
+          throw new ConflictError("Petugas tersebut sudah ditugaskan pada rencana ini");
         }
 
         const pet = await client.query<{ id: string; aktif: boolean }>(
@@ -85,6 +93,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ id: string; status: string }>(
+          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+        if (ren.rows[0].status === "SELESAI") {
+          throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
+
         const upd = await client.query<{ id: string }>(
           `UPDATE penugasan
            SET no_sk = $1, tanggal_sk = $2::date, updated_at = NOW(), updated_by = $3
@@ -120,6 +137,24 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const ren = await client.query<{ id: string; status: string }>(
+          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [params.id]
+        );
+        if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+        if (ren.rows[0].status === "SELESAI") {
+          throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
+        if (ren.rows[0].status === "AKTIF_DISAHKAN") {
+          const cntRes = await client.query<{ cnt: number }>(
+            "SELECT COUNT(*)::int AS cnt FROM penugasan WHERE rencana_id = $1 AND deleted_at IS NULL",
+            [params.id]
+          );
+          if ((cntRes.rows[0]?.cnt ?? 0) <= 1) {
+            throw new ConflictError("Rencana yang sudah disahkan harus memiliki minimal 1 petugas ditugaskan");
+          }
+        }
+
         const del = await client.query<{ id: string }>(
           `UPDATE penugasan SET deleted_at = NOW()
            WHERE id = $1 AND rencana_id = $2 AND deleted_at IS NULL

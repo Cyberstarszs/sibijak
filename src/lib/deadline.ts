@@ -167,34 +167,37 @@ export async function evaluateDeadlinesIdempotent(
     });
   }
 
-  // 4. FR-SIM-09: Pengingat otomatis H-3 dan H-1 sebelum tenggat (idempoten)
+  // 4. FR-SIM-09: Pengingat otomatis H-3 dan H-1 sebelum tenggat (idempoten, basis hari kalender WIB)
   const reminderTargets = await client.query<{
     permintaan_id: string;
     user_id: string;
     tenggat: Date;
     kode: string;
   }>(
-    `SELECT ps.id AS permintaan_id, u.id AS user_id, ps.tenggat, sd.kode
+    `SELECT DISTINCT ps.id AS permintaan_id, u.id AS user_id, ps.tenggat, sd.kode
      FROM permintaan_simak ps
      JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
      JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
      LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
      JOIN pemohon pem ON pem.id = CASE
        WHEN ps.sasaran_peran = 'PPK' THEN COALESCE(pk.pengguna_jasa_pemohon_id, o.pemohon_id)
-       WHEN ps.sasaran_peran = 'PENYEDIA_BUJK' THEN pk.penyedia_pemohon_id
+       WHEN ps.sasaran_peran = 'PENYEDIA_BUJK' THEN COALESCE(pk.penyedia_pemohon_id, CASE WHEN o.tipe = 'USAHA' THEN o.pemohon_id ELSE NULL END)
        ELSE o.pemohon_id
      END AND pem.deleted_at IS NULL
      JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
      WHERE ps.deleted_at IS NULL
        AND ps.status = 'DIMINTA'
        AND ps.tenggat > $1
-       AND ps.tenggat <= ($1 + INTERVAL '3 days')`,
+       AND ps.tenggat <= ($1 + INTERVAL '4 days')`,
     [now]
   );
 
+  const todayWibMs = Date.parse(`${toWibDateString(now)}T00:00:00Z`);
   for (const r of reminderTargets.rows) {
-    const msLeft = new Date(r.tenggat).getTime() - now.getTime();
-    const isH1 = msLeft <= 24 * 60 * 60 * 1000;
+    const tenggatWibMs = Date.parse(`${toWibDateString(new Date(r.tenggat))}T00:00:00Z`);
+    const daysLeft = Math.round((tenggatWibMs - todayWibMs) / 86_400_000);
+    if (daysLeft > 3) continue;
+    const isH1 = daysLeft <= 1;
     const jenis = isH1 ? "REMINDER_SIMAK_H1" : "REMINDER_SIMAK_H3";
     const marker = `[ref:${r.permintaan_id}]`;
 

@@ -3,7 +3,7 @@ import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
 import { blindIndex, encryptSensitive } from "@/lib/crypto";
-import { ValidationError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { normalizeDigitsId, validateNikDigits } from "@/lib/registration-validation";
 import { uuidSchema } from "@/lib/validation";
@@ -47,7 +47,7 @@ export const GET = withApiHandler(async (req) => {
                 s.jenis_kelamin, s.jabatan_kerja, s.pendidikan, s.telepon,
                 s.status_verifikasi, s.alasan_tolak, s.created_at
          FROM pemohon_sdm s
-         JOIN pemohon p ON p.id = s.pemohon_id
+         JOIN pemohon p ON p.id = s.pemohon_id AND p.deleted_at IS NULL
          WHERE s.deleted_at IS NULL
            AND ($1::uuid IS NULL OR s.pemohon_id = $1)
            AND ($2::text IS NULL OR s.status_verifikasi = $2)
@@ -96,7 +96,7 @@ export const GET = withApiHandler(async (req) => {
                   sc.file_id, f.nama_asli AS file_nama,
                   sc.status_verifikasi, sc.alasan_tolak
            FROM pemohon_sdm_sertifikat sc
-           LEFT JOIN file f ON f.id = sc.file_id
+           LEFT JOIN file f ON f.id = sc.file_id AND f.deleted_at IS NULL
            WHERE sc.sdm_id = ANY($1::uuid[]) AND sc.deleted_at IS NULL
            ORDER BY sc.created_at DESC`,
           [sdmIds]
@@ -163,6 +163,15 @@ export const POST = withApiHandler(async (req, { ip }) => {
       pemohonId: session.pemohonId,
     },
     async (client) => {
+      if (isAdmin) {
+        const pemCheck = await client.query<{ id: string }>(
+          "SELECT id FROM pemohon WHERE id = $1 AND deleted_at IS NULL",
+          [ownerPemohonId]
+        );
+        if (pemCheck.rowCount === 0) {
+          throw new NotFoundError("Perusahaan (pemohon) tidak ditemukan atau sudah dihapus");
+        }
+      }
       const res = await client.query<{ id: string }>(
         `INSERT INTO pemohon_sdm (
            pemohon_id, nama, nik_encrypted, nik_hash, nik_masked,

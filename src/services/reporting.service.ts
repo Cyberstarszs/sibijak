@@ -279,6 +279,25 @@ export async function createLaporanPengawasan(params: {
   return withTx(
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
+      if (params.fileId) {
+        const fCheck = await client.query<{ id: string }>(
+          "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+          [params.fileId]
+        );
+        if (fCheck.rowCount === 0) {
+          throw new NotFoundError("Berkas laporan tidak ditemukan");
+        }
+      }
+      if (params.rekomendasiIds?.length) {
+        const uniqRek = Array.from(new Set(params.rekomendasiIds));
+        const rCheck = await client.query<{ id: string }>(
+          "SELECT id FROM rekomendasi WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL",
+          [uniqRek]
+        );
+        if ((rCheck.rowCount ?? 0) !== uniqRek.length) {
+          throw new NotFoundError("Sebagian rekomendasi terkait tidak ditemukan");
+        }
+      }
       const ins = await client.query<{ id: string }>(
         `INSERT INTO laporan_pengawasan (
            jenis, jenis_tertib, tahun, periode, judul, ringkasan, file_id,
@@ -334,6 +353,9 @@ export async function generateLaporanTahunanOtomatis(params: {
   return withTx(
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        `tahunan:${params.tahun}:${params.jenisTertib ?? "__ALL__"}`,
+      ]);
       const existing = await client.query<{ id: string }>(
         `SELECT id FROM laporan_pengawasan
          WHERE deleted_at IS NULL

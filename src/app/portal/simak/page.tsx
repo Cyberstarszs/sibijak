@@ -98,10 +98,16 @@ export default function PortalSimakPage() {
     load();
   }, [load]);
 
+  const effectiveStatus = (it: SimakPermintaanItem) =>
+    it.status_permintaan === "TIDAK_MENYAMPAIKAN" ||
+    it.status_permintaan === "LEWAT_TENGGAT_PERBAIKAN"
+      ? it.status_permintaan
+      : it.status_verifikasi ?? it.status_permintaan;
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      const st = item.status_verifikasi ?? item.status_permintaan;
+      const st = effectiveStatus(item);
       if (statusFilter === "PERLU_DIISI" && !["DIMINTA", "DRAFT", "DITOLAK"].includes(st)) {
         return false;
       }
@@ -124,10 +130,10 @@ export default function PortalSimakPage() {
     let menunggu = 0;
     let terverifikasi = 0;
     for (const it of items) {
-      const st = it.status_verifikasi ?? it.status_permintaan;
+      const st = effectiveStatus(it);
       if (st === "TERVERIFIKASI") terverifikasi += 1;
       else if (st === "MENUNGGU_VERIFIKASI") menunggu += 1;
-      else perluDiisi += 1;
+      else if (["DIMINTA", "DRAFT", "DITOLAK"].includes(st)) perluDiisi += 1;
     }
     return { total: items.length, perluDiisi, menunggu, terverifikasi };
   }, [items]);
@@ -152,6 +158,10 @@ export default function PortalSimakPage() {
           setTglPengawasan(latest.tanggal_pengawasan.slice(0, 10));
         }
         setJawaban((latest.jawaban as Record<string, unknown>) ?? {});
+        const surat = latest.lampiran?.find((l) => l.jenis === "SURAT_PERNYATAAN");
+        const bukti = latest.lampiran?.find((l) => l.jenis === "BUKTI");
+        if (surat) setSuratFile({ id: surat.file_id, nama_asli: surat.nama_asli });
+        if (bukti) setBuktiFile({ id: bukti.file_id, nama_asli: bukti.nama_asli });
       }
     } catch (err) {
       await swalError((err as Error).message);
@@ -198,9 +208,7 @@ export default function PortalSimakPage() {
   }
 
   const activeDef = activeItem ? defs.find((d) => d.kode === activeItem.kode_simak) ?? null : null;
-  const activeStatus = activeItem
-    ? activeItem.status_verifikasi ?? activeItem.status_permintaan
-    : "";
+  const activeStatus = activeItem ? effectiveStatus(activeItem) : "";
   const isEditable =
     !activeStatus || ["DIMINTA", "DRAFT", "DITOLAK"].includes(activeStatus);
 
@@ -268,7 +276,7 @@ export default function PortalSimakPage() {
             </thead>
             <tbody>
               {filteredItems.map((it) => {
-                const st = it.status_verifikasi ?? it.status_permintaan;
+                const st = effectiveStatus(it);
                 const editable = ["DIMINTA", "DRAFT", "DITOLAK"].includes(st);
                 return (
                   <tr key={it.id}>

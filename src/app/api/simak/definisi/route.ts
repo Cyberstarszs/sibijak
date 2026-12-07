@@ -5,8 +5,8 @@ import { ok, withApiHandler } from "@/lib/http";
 export const GET = withApiHandler(async (req) => {
   const session = await requireAdminOrVerifiedPublik(req);
   const url = new URL(req.url);
-  const kode = url.searchParams.get("kode");
-  const jenisTertib = url.searchParams.get("jenis_tertib");
+  const kode = url.searchParams.get("kode")?.trim() || null;
+  const jenisTertib = url.searchParams.get("jenis_tertib")?.trim() || null;
 
   const items = await withTx(
     { role: session.role, userId: session.userId, pemohonId: session.pemohonId },

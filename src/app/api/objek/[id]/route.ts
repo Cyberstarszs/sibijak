@@ -44,7 +44,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
       async (client) => {
         const cur = await client.query<{ status_verifikasi: string }>(
-          "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
@@ -115,7 +115,7 @@ export const DELETE = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ status_verifikasi: string }>(
-          "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
+import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 
 export const GET = withApiHandler(async (req) => {
@@ -124,7 +125,12 @@ export const POST = withApiHandler(async (req, { ip }) => {
       }
 
       if (body.type === "DELETE_HOLIDAY") {
-        await client.query("DELETE FROM hari_libur WHERE tanggal = $1::date", [body.tanggal]);
+        const del = await client.query("DELETE FROM hari_libur WHERE tanggal = $1::date", [
+          body.tanggal,
+        ]);
+        if (del.rowCount === 0) {
+          throw new NotFoundError("Hari libur tidak ditemukan");
+        }
         await writeAuditLog(client, {
           aktorTipe: "ADMIN_DINAS",
           userId: session.userId,
@@ -258,6 +264,21 @@ export const POST = withApiHandler(async (req, { ip }) => {
         return { kode: body.kode };
       }
 
+      if (body.kecelakaan_nihil === true) {
+        const acc = await client.query<{ id: string }>(
+          `SELECT id FROM kecelakaan
+           WHERE deleted_at IS NULL
+             AND EXTRACT(YEAR FROM waktu AT TIME ZONE 'Asia/Jakarta')::int = $1
+           LIMIT 1`,
+          [body.tahun]
+        );
+        if ((acc.rowCount ?? 0) > 0) {
+          throw new ConflictError(
+            `Tahun ${body.tahun} sudah memiliki catatan kecelakaan konstruksi sehingga tidak dapat ditandai kecelakaan nihil`
+          );
+        }
+      }
+
       await client.query(
         `INSERT INTO konfigurasi_tahun (
            tahun, aktif, kecelakaan_nihil, kecelakaan_nihil_catatan,
@@ -266,7 +287,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
          ON CONFLICT (tahun) DO UPDATE SET
            aktif = EXCLUDED.aktif,
            kecelakaan_nihil = COALESCE($3, konfigurasi_tahun.kecelakaan_nihil),
-           kecelakaan_nihil_catatan = COALESCE($4, konfigurasi_tahun.kecelakaan_nihil_catatan),
+           kecelakaan_nihil_catatan = CASE WHEN $6::boolean THEN $4 ELSE konfigurasi_tahun.kecelakaan_nihil_catatan END,
            kecelakaan_nihil_oleh_petugas_id = CASE WHEN $3 IS TRUE THEN $5 WHEN $3 IS FALSE THEN NULL ELSE konfigurasi_tahun.kecelakaan_nihil_oleh_petugas_id END,
            kecelakaan_nihil_at = CASE WHEN $3 IS TRUE THEN NOW() WHEN $3 IS FALSE THEN NULL ELSE konfigurasi_tahun.kecelakaan_nihil_at END,
            updated_at = NOW()`,
@@ -276,6 +297,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
           body.kecelakaan_nihil ?? null,
           body.kecelakaan_nihil_catatan ?? null,
           petugasId,
+          body.kecelakaan_nihil_catatan !== undefined,
         ]
       );
 

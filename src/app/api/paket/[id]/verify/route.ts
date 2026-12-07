@@ -39,12 +39,18 @@ export const POST = withParamApiHandler<{ id: string }>(
             `SELECT id FROM rencana_objek WHERE objek_id = $1 AND deleted_at IS NULL
              UNION ALL
              SELECT id FROM permintaan_simak WHERE objek_id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM kecelakaan WHERE paket_id = $2 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM insidental WHERE objek_id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM pengaduan WHERE objek_id = $1 AND deleted_at IS NULL
              LIMIT 1`,
-            [cur.rows[0].objek_id]
+            [cur.rows[0].objek_id, params.id]
           );
           if (inUse.rowCount && inUse.rowCount > 0) {
             throw new ConflictError(
-              "Paket sudah terdaftar dalam rencana atau permintaan simak aktif sehingga verifikasi tidak dapat dibatalkan"
+              "Paket sudah memiliki data rencana, permintaan simak, kecelakaan, atau pengaduan aktif sehingga verifikasi tidak dapat dibatalkan"
             );
           }
         } else if (currentStatus === "TERVERIFIKASI") {
@@ -83,7 +89,7 @@ export const POST = withParamApiHandler<{ id: string }>(
                updated_at = NOW(),
                updated_by = $3,
                version = version + 1
-           WHERE id = $4`,
+           WHERE id = $4 AND deleted_at IS NULL`,
           [nextStatus, alasanTolak, session.userId, cur.rows[0].objek_id]
         );
 

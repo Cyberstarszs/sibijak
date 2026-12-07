@@ -22,7 +22,7 @@ export const GET = withApiHandler(async (req) => {
                 COUNT(pes.id) FILTER (WHERE pes.deleted_at IS NULL AND pes.jenis_kelamin = 'P')::int AS peserta_p
          FROM pelatihan p
          LEFT JOIN laporan_pelatihan lp ON lp.pelatihan_id = p.id AND lp.deleted_at IS NULL
-         LEFT JOIN file f ON f.id = lp.file_id
+         LEFT JOIN file f ON f.id = lp.file_id AND f.deleted_at IS NULL
          LEFT JOIN pelatihan_peserta pes ON pes.pelatihan_id = p.id
          WHERE p.deleted_at IS NULL
            AND ($1::int IS NULL OR p.tahun = $1)

@@ -227,7 +227,10 @@ export default function AdminAdministrasiPage() {
                 style={{ width: "160px" }}
                 aria-label="Filter jenis registrasi"
                 value={akunRegFilter}
-                onChange={(e) => setAkunRegFilter(e.target.value)}
+                onChange={(e) => {
+                  setAkunRegFilter(e.target.value);
+                  setSelectedAkunIds([]);
+                }}
               >
                 <option value="">Semua tipe</option>
                 <option value="TERDAFTAR">Terdaftar</option>
@@ -281,24 +284,22 @@ export default function AdminAdministrasiPage() {
           </div>
 
           <div className="table-wrap">
-            {akunList.length === 0 ? (
-              <EmptyState text="Belum ada pendaftar rekanan." />
-            ) : (
+            {(() => {
+              const visibleAkun = akunList.filter((a) => !akunRegFilter || a.status_registrasi === akunRegFilter);
+              if (visibleAkun.length === 0) {
+                return <EmptyState text="Belum ada pendaftar rekanan." />;
+              }
+              return (
               <table className="table">
                 <thead>
                   <tr>
                     <th style={{ width: "36px" }}>
-                      {(() => {
-                        const visibleAkun = akunList.filter((a) => !akunRegFilter || a.status_registrasi === akunRegFilter);
-                        return (
-                          <input
-                            type="checkbox"
-                            aria-label="Pilih semua rekanan"
-                            checked={visibleAkun.length > 0 && visibleAkun.every((a) => selectedAkunIds.includes(a.id))}
-                            onChange={(e) => setSelectedAkunIds(e.target.checked ? visibleAkun.map((a) => a.id) : [])}
-                          />
-                        );
-                      })()}
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua rekanan"
+                        checked={visibleAkun.length > 0 && visibleAkun.every((a) => selectedAkunIds.includes(a.id))}
+                        onChange={(e) => setSelectedAkunIds(e.target.checked ? visibleAkun.map((a) => a.id) : [])}
+                      />
                     </th>
                     <th>Perusahaan</th>
                     <th>NIB &amp; Kualifikasi</th>
@@ -308,9 +309,7 @@ export default function AdminAdministrasiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {akunList
-                    .filter((a) => !akunRegFilter || a.status_registrasi === akunRegFilter)
-                    .map((a) => (
+                  {visibleAkun.map((a) => (
                     <tr key={a.id}>
                       <td>
                         <input
@@ -537,7 +536,8 @@ export default function AdminAdministrasiPage() {
                   ))}
                 </tbody>
               </table>
-            )}
+              );
+            })()}
           </div>
 
           {akunTotal > 0 && (
@@ -1376,7 +1376,9 @@ export default function AdminAdministrasiPage() {
                   body: {
                     nama: editAkunTarget.nama,
                     nib: editAkunTarget.nib ?? null,
-                    kualifikasi_usaha: editAkunTarget.kualifikasi_usaha ?? null,
+                    kualifikasi_usaha: editAkunTarget.kualifikasi_usaha?.trim()
+                      ? editAkunTarget.kualifikasi_usaha.trim().toUpperCase()
+                      : null,
                     klasifikasi_usaha: editAkunTarget.klasifikasi_usaha ?? null,
                     asosiasi: editAkunTarget.asosiasi ?? null,
                     kontak: editAkunTarget.kontak ?? null,
@@ -1409,7 +1411,15 @@ export default function AdminAdministrasiPage() {
             <div className="grid-2">
               <div>
                 <label className="label">Kualifikasi Usaha</label>
-                <input className="input" value={editAkunTarget.kualifikasi_usaha ?? ""} onChange={(e) => setEditAkunTarget({ ...editAkunTarget, kualifikasi_usaha: e.target.value })} />
+                <AppSelect
+                  value={(editAkunTarget.kualifikasi_usaha ?? "").toUpperCase()}
+                  onChange={(e) => setEditAkunTarget({ ...editAkunTarget, kualifikasi_usaha: e.target.value })}
+                >
+                  <option value="">-- Pilih Kualifikasi --</option>
+                  <option value="KECIL">Kecil</option>
+                  <option value="MENENGAH">Menengah</option>
+                  <option value="BESAR">Besar</option>
+                </AppSelect>
               </div>
               <div>
                 <label className="label">Klasifikasi</label>

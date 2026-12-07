@@ -25,8 +25,8 @@ export const POST = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const ren = await client.query<{ id: string; status: string }>(
-          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+        const ren = await client.query<{ id: string; status: string; jenis_tertib: string }>(
+          "SELECT id, status, jenis_tertib FROM rencana WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
@@ -35,13 +35,25 @@ export const POST = withParamApiHandler<{ id: string }>(
         }
 
         const obj = await client.query<{
+          tipe: string;
           dalam_kewenangan: boolean;
           status_verifikasi: string;
         }>(
-          "SELECT dalam_kewenangan, status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT tipe, dalam_kewenangan, status_verifikasi FROM objek WHERE id = $1 AND deleted_at IS NULL FOR SHARE",
           [body.objek_id]
         );
         if (obj.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
+        const expectedTipe =
+          ren.rows[0].jenis_tertib === "USAHA"
+            ? "USAHA"
+            : ren.rows[0].jenis_tertib === "PENYELENGGARAAN"
+              ? "PAKET"
+              : "BANGUNAN";
+        if (obj.rows[0].tipe !== expectedTipe) {
+          throw new ValidationError(
+            `Objek bertipe ${obj.rows[0].tipe} tidak sesuai untuk rencana ${ren.rows[0].jenis_tertib} (wajib ${expectedTipe})`
+          );
+        }
         if (!obj.rows[0].dalam_kewenangan) {
           throw new ValidationError(
             "INV-08: Objek di luar kewenangan tidak dapat ditambahkan ke rencana pengawasan"
@@ -169,6 +181,15 @@ export const DELETE = withParamApiHandler<{ id: string }>(
         );
         if (usedSimak.rowCount && usedSimak.rowCount > 0) {
           throw new ConflictError("Objek tidak dapat dihapus karena sudah memiliki permintaan Simak pada rencana ini");
+        }
+        if (ren.rows[0].status === "AKTIF_DISAHKAN") {
+          const cntRes = await client.query<{ cnt: number }>(
+            "SELECT COUNT(*)::int AS cnt FROM rencana_objek WHERE rencana_id = $1 AND deleted_at IS NULL",
+            [params.id]
+          );
+          if ((cntRes.rows[0]?.cnt ?? 0) <= 1) {
+            throw new ConflictError("Rencana yang sudah disahkan harus memiliki minimal 1 objek pengawasan");
+          }
         }
 
         const del = await client.query<{ id: string }>(

@@ -111,7 +111,7 @@ export const GET = withApiHandler(async (req) => {
            (SELECT COUNT(*)::int FROM paket_pekerjaan WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS paket,
            (SELECT COUNT(*)::int FROM objek WHERE status_verifikasi = 'MENUNGGU_VERIFIKASI' AND deleted_at IS NULL) AS objek,
            (SELECT COUNT(*)::int FROM simak_isian si JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL WHERE si.is_versi_aktif = TRUE AND si.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND si.deleted_at IS NULL) AS simak,
-           (SELECT COUNT(*)::int FROM tindak_lanjut tl JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND tl.deleted_at IS NULL) AS tl`
+           (SELECT COUNT(*)::int FROM tindak_lanjut tl JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL WHERE tl.status_verifikasi = 'MENUNGGU_VERIFIKASI' AND tl.deleted_at IS NULL) AS tl`
       );
 
       const items = [

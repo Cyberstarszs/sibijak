@@ -59,7 +59,7 @@ export const GET = withApiHandler(async (req) => {
                 o.nama AS objek_nama, o.tipe AS objek_tipe, pem.nama AS pemohon_nama,
                 sd.kode AS kode_simak, sd.jenis_tertib,
                 si.tanggal_pengawasan::text AS tanggal_pengawasan,
-                EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan, r.created_at))::int AS tahun_pengawasan,
+                EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan::timestamptz, r.created_at) AT TIME ZONE 'Asia/Jakarta')::int AS tahun_pengawasan,
                 r.uraian, r.tindakan, r.tenggat, r.status, r.created_at,
                 COALESCE(
                   (SELECT json_agg(
@@ -75,20 +75,21 @@ export const GET = withApiHandler(async (req) => {
                      ) ORDER BY tl.versi DESC, tl.created_at DESC
                    )
                    FROM tindak_lanjut tl
-                   LEFT JOIN file f ON f.id = tl.file_id
+                   LEFT JOIN file f ON f.id = tl.file_id AND f.deleted_at IS NULL
                    WHERE tl.rekomendasi_id = r.id AND tl.deleted_at IS NULL),
                   '[]'::json
                 ) AS tindak_lanjut
          FROM rekomendasi r
-         JOIN simak_isian si ON si.id = r.simak_isian_id
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         JOIN objek o ON o.id = r.objek_id
-         LEFT JOIN pemohon pem ON pem.id = o.pemohon_id
+         JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL
+         LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
          WHERE r.deleted_at IS NULL
+           AND ($4::boolean = FALSE OR r.status <> 'DRAFT')
            AND ($1::text IS NULL OR sd.jenis_tertib = $1)
            AND ($2::text IS NULL OR r.status = $2)
-           AND ($3::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan, r.created_at))::int = $3)
+           AND ($3::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan::timestamptz, r.created_at) AT TIME ZONE 'Asia/Jakarta')::int = $3)
          ORDER BY
            CASE r.status
              WHEN 'LEWAT_TENGGAT' THEN 0
@@ -97,7 +98,7 @@ export const GET = withApiHandler(async (req) => {
              ELSE 3
            END,
            r.tenggat ASC`,
-        [jenisTertib, statusFilter, tahunNum]
+        [jenisTertib, statusFilter, tahunNum, session.role === "PUBLIK"]
       );
 
       const allRes = await client.query<{
@@ -110,13 +111,15 @@ export const GET = withApiHandler(async (req) => {
                    AND tl.deleted_at IS NULL
                    AND tl.status_verifikasi = 'MENUNGGU_VERIFIKASI') AS pending_tl
          FROM rekomendasi r
-         JOIN simak_isian si ON si.id = r.simak_isian_id
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
+         JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE r.deleted_at IS NULL
+           AND ($3::boolean = FALSE OR r.status <> 'DRAFT')
            AND ($1::text IS NULL OR sd.jenis_tertib = $1)
-           AND ($2::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan, r.created_at))::int = $2)`,
-        [jenisTertib, tahunNum]
+           AND ($2::int IS NULL OR EXTRACT(YEAR FROM COALESCE(si.tanggal_pengawasan::timestamptz, r.created_at) AT TIME ZONE 'Asia/Jakarta')::int = $2)`,
+        [jenisTertib, tahunNum, session.role === "PUBLIK"]
       );
 
       const kartu = {
@@ -162,10 +165,11 @@ export const POST = withApiHandler(async (req, { ip }) => {
         `SELECT si.id, si.status_verifikasi, ps.objek_id, o.nama AS objek_nama,
                 sd.kode AS kode_simak, sd.jenis_tertib
          FROM simak_isian si
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
-         JOIN objek o ON o.id = ps.objek_id
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         WHERE si.id = $1 AND si.deleted_at IS NULL`,
+         WHERE si.id = $1 AND si.deleted_at IS NULL
+         FOR SHARE OF si`,
         [body.simak_isian_id]
       );
       if (isianRes.rowCount === 0) {

@@ -51,6 +51,7 @@ export const GET = withApiHandler(async (req) => {
            )::int AS ditolak
          FROM permintaan_simak ps
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
          LEFT JOIN rencana r ON r.id = ps.rencana_id
          LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
          WHERE ps.deleted_at IS NULL
@@ -68,7 +69,7 @@ export const GET = withApiHandler(async (req) => {
                 si.alasan_tolak, si.skor_total, si.kesimpulan, si.tanggal_pengawasan, si.jawaban
          FROM permintaan_simak ps
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         JOIN objek o ON o.id = ps.objek_id
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
          LEFT JOIN rencana r ON r.id = ps.rencana_id
          LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
          WHERE ps.deleted_at IS NULL
@@ -92,7 +93,7 @@ export const GET = withApiHandler(async (req) => {
         `SELECT COUNT(*)::int AS total
          FROM permintaan_simak ps
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
-         JOIN objek o ON o.id = ps.objek_id
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
          LEFT JOIN rencana r ON r.id = ps.rencana_id
          LEFT JOIN simak_isian si ON si.permintaan_id = ps.id AND si.deleted_at IS NULL AND si.is_versi_aktif = TRUE
          WHERE ps.deleted_at IS NULL

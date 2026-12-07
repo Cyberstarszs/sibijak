@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { rejectReasonSchema } from "@/lib/validation";
 
@@ -22,10 +22,25 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ dalam_kewenangan: boolean }>(
-          "SELECT dalam_kewenangan FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT dalam_kewenangan FROM objek WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
+
+        if (!body.dalam_kewenangan) {
+          const inUse = await client.query<{ id: string }>(
+            `SELECT id FROM rencana_objek WHERE objek_id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT id FROM permintaan_simak WHERE objek_id = $1 AND deleted_at IS NULL
+             LIMIT 1`,
+            [params.id]
+          );
+          if ((inUse.rowCount ?? 0) > 0) {
+            throw new ConflictError(
+              "Objek sudah terdaftar dalam rencana atau permintaan simak aktif sehingga tidak dapat diubah ke luar kewenangan"
+            );
+          }
+        }
 
         await client.query(
           `UPDATE objek

@@ -15,7 +15,7 @@ export const DELETE = withParamApiHandler<{ tlId: string }>(
         const cur = await client.query<{ id: string; rek_status: string }>(
           `SELECT tl.id, r.status AS rek_status
            FROM tindak_lanjut tl
-           JOIN rekomendasi r ON r.id = tl.rekomendasi_id
+           JOIN rekomendasi r ON r.id = tl.rekomendasi_id AND r.deleted_at IS NULL
            WHERE tl.id = $1 AND tl.deleted_at IS NULL`,
           [params.tlId]
         );

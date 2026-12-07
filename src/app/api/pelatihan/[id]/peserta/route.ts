@@ -50,12 +50,17 @@ const patchPesertaSchema = z.object({
   nik: z
     .string()
     .trim()
-    .transform((v) => normalizeDigitsId(v))
     .superRefine((val, ctx) => {
       if (!val) return;
-      const err = validateNikDigits(val);
+      const digits = normalizeDigitsId(val);
+      if (!digits) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Format NIK harus berupa digit angka" });
+        return;
+      }
+      const err = validateNikDigits(digits);
       if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
     })
+    .transform((v) => normalizeDigitsId(v))
     .optional(),
   petugas_id: z.string().uuid().optional(),
 });
@@ -70,6 +75,11 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const pelCheck = await client.query<{ id: string }>(
+          "SELECT id FROM pelatihan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [pelatihanId]
+        );
+        if (pelCheck.rowCount === 0) throw new NotFoundError("Pelatihan tidak ditemukan");
         const lap = await client.query<{ status_verifikasi: string | null }>(
           "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL FOR UPDATE",
           [pelatihanId]
@@ -127,8 +137,13 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const pelCheck = await client.query<{ id: string }>(
+          "SELECT id FROM pelatihan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [pelatihanId]
+        );
+        if (pelCheck.rowCount === 0) throw new NotFoundError("Pelatihan tidak ditemukan");
         const lap = await client.query<{ status_verifikasi: string | null }>(
-          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL",
+          "SELECT status_verifikasi FROM laporan_pelatihan WHERE pelatihan_id = $1 AND deleted_at IS NULL FOR UPDATE",
           [pelatihanId]
         );
         if (lap.rows[0]?.status_verifikasi === "TERVERIFIKASI") {

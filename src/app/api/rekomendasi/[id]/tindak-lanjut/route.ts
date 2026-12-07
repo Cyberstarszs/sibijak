@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { assertFilesOwnedByUser, uuidSchema } from "@/lib/validation";
 
@@ -25,6 +25,7 @@ export const POST = withParamApiHandler<{ id: string }>(
         pemohonId: session.pemohonId,
       },
       async (client) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [params.id]);
         const rekRes = await client.query<{ id: string; status: string }>(
           "SELECT id, status FROM rekomendasi WHERE id = $1 AND deleted_at IS NULL",
           [params.id]
@@ -39,6 +40,16 @@ export const POST = withParamApiHandler<{ id: string }>(
           );
         }
 
+        const pendingRes = await client.query<{ id: string }>(
+          `SELECT id FROM tindak_lanjut
+           WHERE rekomendasi_id = $1 AND deleted_at IS NULL AND status_verifikasi = 'MENUNGGU_VERIFIKASI'
+           LIMIT 1`,
+          [params.id]
+        );
+        if ((pendingRes.rowCount ?? 0) > 0) {
+          throw new ConflictError("Masih ada bukti tindak lanjut yang menunggu verifikasi admin");
+        }
+
         if (session.role === "PUBLIK" && body.file_id) {
           await assertFilesOwnedByUser(client, [body.file_id], session.userId);
         }
@@ -46,7 +57,6 @@ export const POST = withParamApiHandler<{ id: string }>(
           throw new ForbiddenError("Akun belum memiliki profil pemohon terkait");
         }
 
-        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [params.id]);
         const verRes = await client.query<{ next_ver: number }>(
           `SELECT COALESCE(MAX(versi), 0)::int + 1 AS next_ver
            FROM tindak_lanjut

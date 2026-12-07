@@ -160,7 +160,9 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
         body.klasifikasi_usaha !== undefined ||
         body.asosiasi !== undefined;
       const nextStatusVerifikasi =
-        identityChanged && curPem.rows[0].status_verifikasi === "TERVERIFIKASI"
+        identityChanged &&
+        (curPem.rows[0].status_verifikasi === "TERVERIFIKASI" ||
+          curPem.rows[0].status_verifikasi === "DITOLAK")
           ? "MENUNGGU_VERIFIKASI"
           : curPem.rows[0].status_verifikasi;
 
@@ -174,6 +176,7 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
              klasifikasi_usaha = COALESCE($6, klasifikasi_usaha),
              asosiasi = COALESCE($7, asosiasi),
              status_verifikasi = $10,
+             alasan_tolak = CASE WHEN $11 THEN NULL ELSE alasan_tolak END,
              updated_at = NOW(),
              updated_by = $8,
              version = version + 1
@@ -189,8 +192,21 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
           session.userId,
           session.pemohonId,
           nextStatusVerifikasi,
+          identityChanged,
         ]
       );
+
+      if (body.nama !== undefined || body.alamat !== undefined) {
+        await client.query(
+          `UPDATE objek
+           SET nama = COALESCE($1, nama),
+               lokasi = COALESCE($2, lokasi),
+               updated_at = NOW(),
+               updated_by = $3
+           WHERE pemohon_id = $4 AND tipe = 'USAHA' AND deleted_at IS NULL`,
+          [body.nama ?? null, body.alamat ?? null, session.userId, session.pemohonId]
+        );
+      }
 
       if (body.kualifikasi_usaha !== undefined) {
         const nextKewenangan = computeAutomaticKewenangan({

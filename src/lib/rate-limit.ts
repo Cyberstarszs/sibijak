@@ -41,6 +41,13 @@ export function checkRateLimit(
         buckets.delete(bKey);
       }
     }
+    if (buckets.size > 5000) {
+      let pruned = 0;
+      for (const bKey of buckets.keys()) {
+        buckets.delete(bKey);
+        if (++pruned >= 1000) break;
+      }
+    }
   }
 }
 

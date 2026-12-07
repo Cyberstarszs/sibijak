@@ -1,10 +1,18 @@
 import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
-import { decodeStoredMfaSecret, requireAdmin, verifyTotpCodeWithStep } from "@/lib/auth";
+import {
+  attachSessionCookies,
+  decodeStoredMfaSecret,
+  requireAdmin,
+  signSessionToken,
+  verifyTotpCodeWithStep,
+} from "@/lib/auth";
+import { generateRandomToken } from "@/lib/crypto";
 import { UnauthorizedError, ValidationError } from "@/lib/errors";
-import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
+import { getPetugasIdFromReq, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
@@ -65,7 +73,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
         ? await bcrypt.hash(body.new_password, 10)
         : cur.rows[0].password_hash;
 
-      await client.query(
+      const updRes = await client.query<{ session_version: number }>(
         `UPDATE users
          SET email = COALESCE($1, email),
              password_hash = $2,
@@ -77,7 +85,8 @@ export const POST = withApiHandler(async (req, { ip }) => {
              updated_at = NOW(),
              updated_by = $4,
              version = version + 1
-         WHERE id = $4`,
+         WHERE id = $4
+         RETURNING session_version`,
         [body.new_email?.toLowerCase() ?? null, nextHash, body.reset_mfa, session.userId]
       );
 
@@ -103,9 +112,19 @@ export const POST = withApiHandler(async (req, { ip }) => {
         ip,
       });
 
-      return { email: body.new_email?.toLowerCase() ?? cur.rows[0].email };
+      return {
+        email: body.new_email?.toLowerCase() ?? cur.rows[0].email,
+        sessionVersion: updRes.rows[0].session_version,
+      };
     }
   );
 
-  return ok(result);
+  const sessionToken = await signSessionToken({
+    userId: session.userId,
+    role: "ADMIN_DINAS",
+    sessionVersion: result.sessionVersion,
+  });
+  const csrfToken = generateRandomToken(16);
+  const res = NextResponse.json({ data: { email: result.email } });
+  return attachSessionCookies(res, req, sessionToken, csrfToken);
 });

@@ -19,7 +19,7 @@ export const GET = withParamApiHandler<{ id: string }>(
         const res = await client.query(
           `SELECT pk.*, o.dalam_kewenangan, sd.nama AS sumber_dana_nama, jk.nama AS jenis_kontrak_nama
            FROM paket_pekerjaan pk
-           JOIN objek o ON o.id = pk.objek_id
+           JOIN objek o ON o.id = pk.objek_id AND o.deleted_at IS NULL
            JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id
            JOIN master_jenis_kontrak jk ON jk.id = pk.jenis_kontrak_id
            WHERE pk.id = $1 AND pk.deleted_at IS NULL`,
@@ -208,7 +208,7 @@ export const DELETE = withParamApiHandler<{ id: string }>(
       },
       async (client) => {
         const cur = await client.query<{ id: string; objek_id: string; status_verifikasi: string }>(
-          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, objek_id, status_verifikasi FROM paket_pekerjaan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Paket pekerjaan tidak ditemukan");

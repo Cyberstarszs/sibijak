@@ -33,7 +33,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
     }
     const userId = consumed.rows[0].user_id;
     const userRow = await client.query<{ role: "ADMIN_DINAS" | "PUBLIK" }>(
-      "SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL",
+      "SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL AND status_akun <> 'NONAKTIF'",
       [userId]
     );
     if (userRow.rowCount === 0) {

@@ -71,9 +71,16 @@ export const POST = withApiHandler(async (req, { ip }) => {
     const tahun = Number(rec.tahun || 0);
     const nama = rec.nama || "";
     const metode = rec.metode || "REGULER";
-    const katRaw = (rec.kategori_peserta || "UMUM").toUpperCase();
-    const kategoriPeserta =
-      katRaw === "TENAGA_AHLI" || katRaw === "TENAGA_TERAMPIL" ? katRaw : "UMUM";
+    const katRaw = (rec.kategori_peserta || "UMUM").trim().toUpperCase();
+    if (!["UMUM", "TENAGA_AHLI", "TENAGA_TERAMPIL"].includes(katRaw)) {
+      errors.push({
+        row: r,
+        column: "kategori_peserta",
+        reason: `Kategori "${rec.kategori_peserta}" tidak valid (gunakan UMUM, TENAGA_AHLI, atau TENAGA_TERAMPIL)`,
+      });
+      continue;
+    }
+    const kategoriPeserta = katRaw as "UMUM" | "TENAGA_AHLI" | "TENAGA_TERAMPIL";
     const lokasi = rec.lokasi || "";
     const mulai = (rec.tanggal_mulai || "").slice(0, 10);
     const selesai = (rec.tanggal_selesai || "").slice(0, 10);

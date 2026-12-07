@@ -310,7 +310,7 @@ export default function AdminSijakiPage() {
 
       const [pk, pkAll, kec, ms, sdmRes, rekRes] = await Promise.all([
         apiFetch<typeof paketData>(`/api/paket?${qs.toString()}`),
-        apiFetch<{ items: Array<{ id: string; nama: string }> }>("/api/paket?page=1&pageSize=100").catch(() => ({ items: [] })),
+        apiFetch<{ items: Array<{ id: string; nama: string }> }>("/api/paket?page=1&pageSize=500").catch(() => ({ items: [] })),
         apiFetch<typeof kecData>("/api/kecelakaan"),
         apiFetch<{
           tahun: typeof tahunList;
@@ -318,7 +318,7 @@ export default function AdminSijakiPage() {
           jenis_kontrak: Array<{ id: string; kode: string; nama: string }>;
         }>("/api/admin/master"),
         apiFetch<{ items: SdmRow[] }>("/api/sdm").catch(() => ({ items: [] })),
-        apiFetch<{ items: typeof rekananList }>("/api/admin/akun?page=1&pageSize=100").catch(() => ({ items: [] })),
+        apiFetch<{ items: typeof rekananList }>("/api/admin/akun?page=1&pageSize=500").catch(() => ({ items: [] })),
       ]);
 
       setPaketData(pk);
@@ -345,6 +345,10 @@ export default function AdminSijakiPage() {
 
   async function createPaketManual(e: React.FormEvent) {
     e.preventDefault();
+    if (pkSelesai < pkMulai) {
+      await swalError("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.");
+      return;
+    }
     try {
       await apiFetch("/api/paket", {
         method: "POST",
@@ -1359,17 +1363,18 @@ export default function AdminSijakiPage() {
           </div>
 
           <div className="table-wrap">
-            {objekList.length === 0 ? (
-              <EmptyState text="Belum ada objek pengawasan." />
-            ) : (
+            {(() => {
+              const filteredObjek = objekList.filter((o) => !objekStatusFilter || o.status_verifikasi === objekStatusFilter);
+              if (filteredObjek.length === 0) {
+                return <EmptyState text="Belum ada objek pengawasan." />;
+              }
+              return (
               <table className="table">
                 <thead>
                   <tr><th>Tipe</th><th>Nama</th><th>Kewenangan</th><th>Status</th><th>Aksi</th></tr>
                 </thead>
                 <tbody>
-                  {objekList
-                    .filter((o) => !objekStatusFilter || o.status_verifikasi === objekStatusFilter)
-                    .map((o) => (
+                  {filteredObjek.map((o) => (
                     <tr key={o.id}>
                       <td className="mono">{o.tipe}</td>
                       <td>
@@ -1542,7 +1547,8 @@ export default function AdminSijakiPage() {
                   ))}
                 </tbody>
               </table>
-            )}
+              );
+            })()}
           </div>
 
           {objekTotal > 0 && (
@@ -1692,9 +1698,17 @@ export default function AdminSijakiPage() {
           </div>
 
           <div className="table-wrap">
-            {!kecData || kecData.items.length === 0 ? (
-              <EmptyState text="Belum ada catatan kecelakaan konstruksi." />
-            ) : (
+            {(() => {
+              const filteredKec = (kecData?.items ?? []).filter((k) => {
+                if (kecTahunFilter && !k.waktu.startsWith(kecTahunFilter)) return false;
+                const q = kecSearch.trim().toLowerCase();
+                if (!q) return true;
+                return k.paket_nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q);
+              });
+              if (filteredKec.length === 0) {
+                return <EmptyState text="Belum ada catatan kecelakaan konstruksi." />;
+              }
+              return (
               <table className="table">
                 <thead>
                   <tr>
@@ -1708,14 +1722,7 @@ export default function AdminSijakiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {kecData.items
-                    .filter((k) => {
-                      if (kecTahunFilter && !k.waktu.startsWith(kecTahunFilter)) return false;
-                      const q = kecSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      return k.paket_nama.toLowerCase().includes(q) || k.lokasi.toLowerCase().includes(q);
-                    })
-                    .map((k) => (
+                  {filteredKec.map((k) => (
                     <tr key={k.id}>
                       <td>
                         <CompactCell
@@ -1798,7 +1805,8 @@ export default function AdminSijakiPage() {
                   ))}
                 </tbody>
               </table>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}
@@ -2711,8 +2719,8 @@ export default function AdminSijakiPage() {
                     nama: editSdmTarget.nama,
                     jenis_kelamin: editSdmTarget.jenis_kelamin,
                     jabatan_kerja: editSdmTarget.jabatan_kerja,
-                    pendidikan: editSdmTarget.pendidikan ?? undefined,
-                    telepon: editSdmTarget.telepon ?? undefined,
+                    pendidikan: editSdmTarget.pendidikan?.trim() || null,
+                    telepon: editSdmTarget.telepon?.trim() || null,
                   },
                 });
                 setEditSdmTarget(null);

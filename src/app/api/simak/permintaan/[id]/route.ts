@@ -22,11 +22,31 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const cur = await client.query<{ id: string }>(
-          "SELECT id FROM permintaan_simak WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        const cur = await client.query<{ id: string; status: string }>(
+          "SELECT id, status FROM permintaan_simak WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Permintaan simak tidak ditemukan");
+        if (
+          ["TERVERIFIKASI", "TIDAK_MENYAMPAIKAN", "LEWAT_TENGGAT_PERBAIKAN"].includes(
+            cur.rows[0].status
+          )
+        ) {
+          throw new ConflictError(
+            `Permintaan simak berstatus ${cur.rows[0].status} tidak dapat diubah`
+          );
+        }
+        if (body.sasaran_peran || body.jenis_pengawasan) {
+          const hasIsian = await client.query<{ id: string }>(
+            "SELECT id FROM simak_isian WHERE permintaan_id = $1 AND deleted_at IS NULL LIMIT 1",
+            [params.id]
+          );
+          if ((hasIsian.rowCount ?? 0) > 0) {
+            throw new ConflictError(
+              "Sasaran peran atau jenis pengawasan tidak dapat diubah setelah isian Simak dibuat"
+            );
+          }
+        }
 
         await client.query(
           `UPDATE permintaan_simak
@@ -34,7 +54,8 @@ export const PATCH = withParamApiHandler<{ id: string }>(
                sasaran_peran = COALESCE($2, sasaran_peran),
                jenis_pengawasan = COALESCE($3, jenis_pengawasan),
                updated_at = NOW(),
-               updated_by = $4
+               updated_by = $4,
+               version = version + 1
            WHERE id = $5`,
           [
             body.tenggat ? `${body.tenggat}T23:59:59+07:00` : null,
@@ -70,6 +91,12 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const cur = await client.query<{ id: string }>(
+          "SELECT id FROM permintaan_simak WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+          [params.id]
+        );
+        if (cur.rowCount === 0) throw new NotFoundError("Permintaan simak tidak ditemukan");
+
         const locked = await client.query<{ id: string }>(
           `SELECT si.id
            FROM simak_isian si
@@ -86,6 +113,17 @@ export const DELETE = withParamApiHandler<{ id: string }>(
           );
         }
 
+        await client.query(
+          `UPDATE simak_lampiran
+           SET deleted_at = NOW()
+           WHERE deleted_at IS NULL
+             AND simak_isian_id IN (SELECT id FROM simak_isian WHERE permintaan_id = $1 AND deleted_at IS NULL)`,
+          [params.id]
+        );
+        await client.query(
+          "UPDATE simak_isian SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1 WHERE permintaan_id = $2 AND deleted_at IS NULL",
+          [session.userId, params.id]
+        );
         const del = await client.query<{ id: string }>(
           `UPDATE permintaan_simak
            SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1

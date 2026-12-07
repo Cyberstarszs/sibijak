@@ -63,6 +63,9 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           if (cur.status === "SELESAI") {
             throw new ValidationError("Rekomendasi yang sudah SELESAI tidak dapat diperpanjang");
           }
+          if (body.tenggat < toWibDateString(new Date())) {
+            throw new ValidationError("Tanggal tenggat perpanjangan tidak boleh di masa lalu");
+          }
           nextStatus = cur.status === "DRAFT" ? "DRAFT" : "MENUNGGU_TINDAK_LANJUT";
         } else if (body.aksi === "SELESAI") {
           if (!["MENUNGGU_TINDAK_LANJUT", "LEWAT_TENGGAT"].includes(cur.status)) {
@@ -167,6 +170,10 @@ export const DELETE = withParamApiHandler<{ id: string }>(
           throw new ValidationError("Rekomendasi berstatus SELESAI tidak dapat dihapus");
         }
 
+        await client.query(
+          "UPDATE tindak_lanjut SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1 WHERE rekomendasi_id = $2 AND deleted_at IS NULL",
+          [session.userId, params.id]
+        );
         await client.query(
           "UPDATE rekomendasi SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1 WHERE id = $2",
           [session.userId, params.id]

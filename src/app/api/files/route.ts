@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { withTx } from "@/db/pool";
 import { requireAdminOrVerifiedPublik } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { ValidationError } from "@/lib/errors";
 import { ok, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -38,39 +41,47 @@ export const POST = withApiHandler(async (req, { ip }) => {
   });
 
   const fileId = crypto.randomUUID();
-  const saved = await withTx(
-    {
-      role: session.role,
-      userId: session.userId,
-      pemohonId: session.pemohonId,
-    },
-    async (client) => {
-      await client.query(
-        `INSERT INTO file (
-           id, nama_asli, path, mime, ukuran, checksum, pemilik_id,
-           encrypted_at_rest, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          fileId,
-          stored.namaAsli,
-          stored.storageRelativePath,
-          stored.mime,
-          stored.ukuran,
-          stored.checksum,
-          session.userId,
-          stored.encryptedAtRest,
-          session.userId,
-        ]
-      );
-      return {
-        id: fileId,
-        nama_asli: stored.namaAsli,
-        mime: stored.mime,
-        ukuran: stored.ukuran,
-        checksum: stored.checksum,
-      };
-    }
-  );
+  let saved;
+  try {
+    saved = await withTx(
+      {
+        role: session.role,
+        userId: session.userId,
+        pemohonId: session.pemohonId,
+      },
+      async (client) => {
+        await client.query(
+          `INSERT INTO file (
+             id, nama_asli, path, mime, ukuran, checksum, pemilik_id,
+             encrypted_at_rest, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            fileId,
+            stored.namaAsli,
+            stored.storageRelativePath,
+            stored.mime,
+            stored.ukuran,
+            stored.checksum,
+            session.userId,
+            stored.encryptedAtRest,
+            session.userId,
+          ]
+        );
+        return {
+          id: fileId,
+          nama_asli: stored.namaAsli,
+          mime: stored.mime,
+          ukuran: stored.ukuran,
+          checksum: stored.checksum,
+        };
+      }
+    );
+  } catch (err) {
+    await fs
+      .unlink(path.resolve(env.uploadStorageDir, stored.storageRelativePath))
+      .catch(() => {});
+    throw err;
+  }
 
   return ok(saved, 201);
 });

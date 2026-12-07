@@ -161,7 +161,7 @@ export default function AdminDashboardPage() {
             }}
           >
             <MapPin size={14} strokeWidth={1.5} style={{ color: "var(--ink-muted)" }} />
-            <span>Ringkasan Pengawasan Jasa Konstruksi Kabupaten Pamekasan</span>
+            <span>Ringkasan Pengawasan Jasa Konstruksi {data?.wilayah.kabupaten ?? "Kabupaten Pamekasan"}</span>
             <span style={{ color: "var(--ink-muted)" }}>·</span>
             <span style={{ color: "var(--ink-muted)" }}>
               {data?.wilayah.provinsi ?? "Jawa Timur"}
@@ -198,6 +198,17 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {!loading && !data && (
+        <div className="card card-pad" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+          <span style={{ fontSize: "13.5px", color: "var(--ink-secondary)" }}>
+            Data dashboard belum dapat dimuat. Silakan coba muat ulang.
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => loadDashboard(tahun)}>
+            Muat Ulang
+          </button>
+        </div>
+      )}
 
       {data && (
         <>

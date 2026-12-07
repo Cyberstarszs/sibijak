@@ -26,7 +26,7 @@ export const GET = withParamApiHandler<{ id: string }>(
           `SELECT b.id, b.judul, b.slug, b.isi, b.status, b.dilihat, b.tgl_publish,
                 b.file_id, f.nama_asli AS file_nama, f.mime AS file_mime
          FROM berita b
-         LEFT JOIN file f ON f.id = b.file_id
+         LEFT JOIN file f ON f.id = b.file_id AND f.deleted_at IS NULL
          WHERE b.id = $1 AND b.deleted_at IS NULL`,
           [params.id]
         );
@@ -59,8 +59,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const cur = await client.query("SELECT id FROM berita WHERE id = $1 AND deleted_at IS NULL", [params.id]);
+        const cur = await client.query("SELECT id FROM berita WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [params.id]);
         if (cur.rowCount === 0) throw new NotFoundError("Berita tidak ditemukan");
+        if (body.file_id) {
+          const fCheck = await client.query<{ id: string }>(
+            "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+            [body.file_id]
+          );
+          if (fCheck.rowCount === 0) throw new NotFoundError("Berkas berita tidak ditemukan");
+        }
         const hasFileId = Object.prototype.hasOwnProperty.call(body, "file_id");
         await client.query(
           `UPDATE berita
@@ -101,7 +108,7 @@ export const DELETE = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const del = await client.query(
-          "UPDATE berita SET deleted_at = NOW(), updated_by = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
+          "UPDATE berita SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1, version = version + 1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
           [session.userId, params.id]
         );
         if (del.rowCount === 0) throw new NotFoundError("Berita tidak ditemukan");

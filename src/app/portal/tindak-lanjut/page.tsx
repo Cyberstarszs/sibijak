@@ -231,33 +231,38 @@ export default function PortalTindakLanjutPage() {
               </div>
             </div>
 
-            {["MENUNGGU_TINDAK_LANJUT", "LEWAT_TENGGAT"].includes(selected.status) && (
-              <form onSubmit={submitTindakLanjut} style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
-                <label className="label" htmlFor="portal-tl-uraian" style={{ marginBottom: 0 }}>
-                  Uraian Perbaikan *
-                </label>
-                <textarea
-                  id="portal-tl-uraian"
-                  className="textarea"
-                  placeholder="Uraian"
-                  required
-                  minLength={10}
-                  value={tlUraian}
-                  onChange={(e) => setTlUraian(e.target.value)}
-                />
-                <FileUploadInput
-                  label="Berkas Bukti (PDF, JPG, atau PNG)"
-                  uploadedFile={tlFile}
-                  onUploaded={setTlFile}
-                  onUploadFn={uploadFile}
-                />
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-                    {busy ? "Mengirim..." : "Kirim Bukti"}
-                  </button>
+            {["MENUNGGU_TINDAK_LANJUT", "LEWAT_TENGGAT"].includes(selected.status) &&
+              (selected.tindak_lanjut.some((tl) => tl.status_verifikasi === "MENUNGGU_VERIFIKASI") ? (
+                <div className="alert alert-info" style={{ fontSize: "13px" }}>
+                  Bukti tindak lanjut Anda sedang menunggu verifikasi dari Admin Dinas.
                 </div>
-              </form>
-            )}
+              ) : (
+                <form onSubmit={submitTindakLanjut} style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
+                  <label className="label" htmlFor="portal-tl-uraian" style={{ marginBottom: 0 }}>
+                    Uraian Perbaikan *
+                  </label>
+                  <textarea
+                    id="portal-tl-uraian"
+                    className="textarea"
+                    placeholder="Uraian"
+                    required
+                    minLength={10}
+                    value={tlUraian}
+                    onChange={(e) => setTlUraian(e.target.value)}
+                  />
+                  <FileUploadInput
+                    label="Berkas Bukti (PDF, JPG, atau PNG)"
+                    uploadedFile={tlFile}
+                    onUploaded={setTlFile}
+                    onUploadFn={uploadFile}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                      {busy ? "Mengirim..." : "Kirim Bukti"}
+                    </button>
+                  </div>
+                </form>
+              ))}
 
             <div>
               <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "8px" }}>

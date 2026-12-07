@@ -7,7 +7,19 @@ import { getPetugasIdFromReq, ok, withApiHandler } from "@/lib/http";
 
 function cellToString(raw: ExcelJS.CellValue): string {
   if (raw === null || raw === undefined) return "";
-  if (raw instanceof Date) return raw.toISOString();
+  if (raw instanceof Date) {
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(raw);
+    return `${parts.replace(" ", "T")}+07:00`;
+  }
   if (typeof raw === "object") {
     if ("result" in raw && raw.result !== undefined) return cellToString(raw.result as ExcelJS.CellValue);
     if ("richText" in raw && Array.isArray(raw.richText)) {
@@ -80,7 +92,11 @@ export const POST = withApiHandler(async (req, { ip }) => {
       }
 
       const pkt = await client.query<{ id: string }>(
-        "SELECT id FROM paket_pekerjaan WHERE (nomor_kontrak = $1 OR nama ILIKE $1) AND deleted_at IS NULL LIMIT 1",
+        `SELECT id FROM paket_pekerjaan
+         WHERE (nomor_kontrak = $1 OR LOWER(nama) = LOWER($1))
+           AND deleted_at IS NULL
+         ORDER BY tahun DESC, created_at DESC
+         LIMIT 1`,
         [noKontrak]
       );
       if (pkt.rowCount === 0) {
@@ -88,9 +104,12 @@ export const POST = withApiHandler(async (req, { ip }) => {
         continue;
       }
 
-      const normalizedWaktu = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(waktu.trim())
-        ? `${waktu.trim().replace(" ", "T")}+07:00`
-        : waktu.trim();
+      const trimmedWaktu = waktu.trim();
+      const normalizedWaktu = /^\d{4}-\d{2}-\d{2}$/.test(trimmedWaktu)
+        ? `${trimmedWaktu}T00:00:00+07:00`
+        : /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(trimmedWaktu)
+          ? `${trimmedWaktu.replace(" ", "T")}+07:00`
+          : trimmedWaktu;
       const parsedDate = new Date(normalizedWaktu);
       if (Number.isNaN(parsedDate.getTime())) {
         errors.push({ row: r, column: "waktu", reason: `Format waktu "${waktu}" tidak valid` });

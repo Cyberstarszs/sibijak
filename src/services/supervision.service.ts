@@ -190,6 +190,22 @@ export async function verifyObjek(params: {
         ]
       );
 
+      await client.query(
+        `UPDATE paket_pekerjaan
+         SET status_verifikasi = $1,
+             alasan_tolak = $2,
+             updated_at = NOW(),
+             updated_by = $3,
+             version = version + 1
+         WHERE objek_id = $4 AND deleted_at IS NULL`,
+        [
+          nextStatus,
+          params.keputusan === "DITOLAK" ? params.alasan!.trim() : null,
+          params.adminUserId,
+          params.objekId,
+        ]
+      );
+
       await writeAuditLog(client, {
         aktorTipe: "ADMIN_DINAS",
         userId: params.adminUserId,
@@ -233,6 +249,14 @@ export async function createPermintaanSimak(params: {
       let resolvedObjekId: string;
       let resolvedObjekNama: string;
 
+      const defRes = await client.query<{ kode: string; jenis_tertib: string }>(
+        "SELECT kode, jenis_tertib FROM simak_definisi WHERE id = $1",
+        [params.simakDefinisiId]
+      );
+      if (defRes.rowCount === 0) {
+        throw new NotFoundError("Definisi Simak tidak ditemukan");
+      }
+
       if (params.objekId) {
         const obj = await client.query<{
           id: string;
@@ -241,7 +265,7 @@ export async function createPermintaanSimak(params: {
           status_verifikasi: string;
           dalam_kewenangan: boolean;
         }>(
-          "SELECT id, nama, pemohon_id, status_verifikasi, dalam_kewenangan FROM objek WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, nama, pemohon_id, status_verifikasi, dalam_kewenangan FROM objek WHERE id = $1 AND deleted_at IS NULL FOR SHARE",
           [params.objekId]
         );
         if (obj.rowCount === 0) throw new NotFoundError("Objek tidak ditemukan");
@@ -254,13 +278,6 @@ export async function createPermintaanSimak(params: {
         resolvedObjekId = obj.rows[0].id;
         resolvedObjekNama = obj.rows[0].nama;
       } else {
-        const defRes = await client.query<{ kode: string; jenis_tertib: string }>(
-          "SELECT kode, jenis_tertib FROM simak_definisi WHERE id = $1 AND deleted_at IS NULL",
-          [params.simakDefinisiId]
-        );
-        if (defRes.rowCount === 0) {
-          throw new NotFoundError("Definisi Simak tidak ditemukan");
-        }
         const tipeObjek =
           defRes.rows[0].jenis_tertib === "PENYELENGGARAAN"
             ? "PAKET"
@@ -268,6 +285,9 @@ export async function createPermintaanSimak(params: {
               ? "BANGUNAN"
               : "USAHA";
         const namaBaru = params.namaObjek?.trim() || `Objek Simak ${defRes.rows[0].kode}`;
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          `auto_objek:${tipeObjek}:${namaBaru.toLowerCase()}`,
+        ]);
         const existingObj = await client.query<{ id: string; nama: string }>(
           `SELECT id, nama FROM objek
            WHERE deleted_at IS NULL AND tipe = $1 AND LOWER(nama) = LOWER($2) AND status_verifikasi = 'TERVERIFIKASI'
@@ -293,8 +313,8 @@ export async function createPermintaanSimak(params: {
       let resolvedInsidentalId: string | null = params.insidentalId ?? null;
 
       if (params.jenisPengawasan === "RUTIN" && params.rencanaId) {
-        const renCheck = await client.query<{ status: string }>(
-          "SELECT status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+        const renCheck = await client.query<{ status: string; jenis_tertib: string }>(
+          "SELECT status, jenis_tertib FROM rencana WHERE id = $1 AND deleted_at IS NULL",
           [params.rencanaId]
         );
         if (renCheck.rowCount === 0) {
@@ -304,6 +324,22 @@ export async function createPermintaanSimak(params: {
           throw new ConflictError(
             `Permintaan Simak rutin hanya dapat dibuat untuk rencana berstatus AKTIF_DISAHKAN (saat ini: ${renCheck.rows[0].status})`
           );
+        }
+        if (renCheck.rows[0].jenis_tertib !== defRes.rows[0].jenis_tertib) {
+          throw new ValidationError(
+            `Kode Simak (${defRes.rows[0].jenis_tertib}) tidak sesuai dengan jenis tertib rencana (${renCheck.rows[0].jenis_tertib})`
+          );
+        }
+        if (params.objekId) {
+          const mapped = await client.query<{ id: string }>(
+            "SELECT id FROM rencana_objek WHERE rencana_id = $1 AND objek_id = $2 AND deleted_at IS NULL LIMIT 1",
+            [params.rencanaId, resolvedObjekId]
+          );
+          if (mapped.rowCount === 0) {
+            throw new ValidationError(
+              "Objek belum dipetakan ke rencana pengawasan yang dipilih"
+            );
+          }
         }
       }
 
@@ -361,7 +397,7 @@ export async function createPermintaanSimak(params: {
          LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
          JOIN pemohon pem ON pem.id = CASE
            WHEN $2 = 'PPK' THEN COALESCE(pk.pengguna_jasa_pemohon_id, o.pemohon_id)
-           WHEN $2 = 'PENYEDIA_BUJK' THEN pk.penyedia_pemohon_id
+           WHEN $2 = 'PENYEDIA_BUJK' THEN COALESCE(pk.penyedia_pemohon_id, CASE WHEN o.tipe = 'USAHA' THEN o.pemohon_id ELSE NULL END)
            ELSE o.pemohon_id
          END AND pem.deleted_at IS NULL
          JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
@@ -425,12 +461,30 @@ export async function submitOrSaveSimakIsian(params: {
   });
 
   return withTx(params.ctx, async (client) => {
-    if (params.ctx.role === "PUBLIK" && params.ctx.userId && params.lampiran?.length) {
-      await assertFilesOwnedByUser(
-        client,
-        params.lampiran.map((l) => l.file_id),
-        params.ctx.userId
-      );
+    const tableFileIds: string[] = [];
+    for (const val of Object.values(params.jawaban ?? {})) {
+      if (!Array.isArray(val)) continue;
+      for (const row of val) {
+        if (!row || typeof row !== "object") continue;
+        for (const cell of Object.values(row as Record<string, unknown>)) {
+          if (cell && typeof cell === "object" && "file_id" in cell) {
+            const fid = String((cell as { file_id?: unknown }).file_id ?? "").trim();
+            if (fid) {
+              if (!uuidSchema.safeParse(fid).success) {
+                throw new ValidationError("ID file pada tabel tidak valid");
+              }
+              tableFileIds.push(fid);
+            }
+          }
+        }
+      }
+    }
+    const allFileIds = [
+      ...(params.lampiran?.map((l) => l.file_id) ?? []),
+      ...tableFileIds,
+    ];
+    if (params.ctx.role === "PUBLIK" && params.ctx.userId && allFileIds.length) {
+      await assertFilesOwnedByUser(client, allFileIds, params.ctx.userId);
     }
 
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
@@ -604,7 +658,7 @@ export async function submitOrSaveSimakIsian(params: {
          SET tanggal_pengawasan = $1,
              jawaban = $2,
              status_verifikasi = $3,
-             alasan_tolak = NULL,
+             alasan_tolak = CASE WHEN $7 THEN NULL ELSE alasan_tolak END,
              is_versi_aktif = CASE WHEN $4 THEN TRUE ELSE is_versi_aktif END,
              updated_at = NOW(),
              updated_by = $5,
@@ -617,6 +671,7 @@ export async function submitOrSaveSimakIsian(params: {
           promoteActive,
           params.ctx.userId ?? null,
           isianId,
+          params.submit,
         ]
       );
     } else if (latest && latest.status_verifikasi === "MENUNGGU_VERIFIKASI") {
@@ -663,6 +718,15 @@ export async function submitOrSaveSimakIsian(params: {
       await client.query("SELECT fn_mark_permintaan_disampaikan($1)", [
         params.permintaanId,
       ]);
+    } else if (
+      params.submit &&
+      params.createRevisionIfVerified &&
+      reqRes.rows[0].status !== "DIMINTA"
+    ) {
+      await client.query(
+        "UPDATE permintaan_simak SET status = 'DISAMPAIKAN', updated_at = NOW(), version = version + 1 WHERE id = $1 AND deleted_at IS NULL",
+        [params.permintaanId]
+      );
     }
 
     await writeAuditLog(client, {
@@ -700,6 +764,11 @@ export async function verifySimakIsian(params: {
   verifikasiAt?: Date;
   ip: string;
 }) {
+  if (!uuidSchema.safeParse(params.petugasId).success) {
+    throw new ValidationError(
+      "INV-16: Tindakan admin wajib memilih petugas yang menandatangani/memverifikasi"
+    );
+  }
   if (params.keputusan === "DITOLAK" || params.keputusan === "BATAL_VERIFIKASI") {
     rejectReasonSchema.parse(params.alasan ?? "");
   }
@@ -750,7 +819,7 @@ export async function verifySimakIsian(params: {
         await client.query(
           `UPDATE permintaan_simak
            SET status = 'DISAMPAIKAN', updated_at = NOW(), version = version + 1
-           WHERE id = $1 AND $2::boolean = TRUE`,
+           WHERE id = $1 AND deleted_at IS NULL AND $2::boolean = TRUE`,
           [row.permintaan_id, row.is_versi_aktif]
         );
         await writeAuditLog(client, {
@@ -775,9 +844,18 @@ export async function verifySimakIsian(params: {
 
       let skorTotal: number | null = null;
       if (params.penilaian?.length) {
-        skorTotal = 0;
+        const butirIds = Array.from(new Set(params.penilaian.map((p) => p.simak_butir_id)));
+        const validButir = await client.query<{ id: string }>(
+          `SELECT sb.id
+           FROM simak_butir sb
+           JOIN permintaan_simak ps ON ps.simak_definisi_id = sb.simak_definisi_id
+           WHERE ps.id = $1 AND sb.id = ANY($2::uuid[])`,
+          [row.permintaan_id, butirIds]
+        );
+        if ((validButir.rowCount ?? 0) !== butirIds.length) {
+          throw new ValidationError("Butir penilaian tidak sesuai dengan definisi Simak permintaan ini");
+        }
         for (const item of params.penilaian) {
-          skorTotal += item.skor;
           await client.query(
             `INSERT INTO simak_penilaian (simak_isian_id, simak_butir_id, hasil, temuan, skor)
              VALUES ($1, $2, $3, $4, $5)
@@ -786,6 +864,11 @@ export async function verifySimakIsian(params: {
             [params.isianId, item.simak_butir_id, item.hasil, item.temuan ?? null, item.skor]
           );
         }
+        const sumRes = await client.query<{ total: string }>(
+          "SELECT COALESCE(SUM(skor), 0)::text AS total FROM simak_penilaian WHERE simak_isian_id = $1",
+          [params.isianId]
+        );
+        skorTotal = Number(sumRes.rows[0]?.total ?? 0);
       }
 
       if (params.keputusan === "TERVERIFIKASI") {
@@ -815,7 +898,7 @@ export async function verifySimakIsian(params: {
         await client.query(
           `UPDATE permintaan_simak
            SET status = 'TERVERIFIKASI', updated_at = NOW(), version = version + 1
-           WHERE id = $1 AND $2::boolean = TRUE`,
+           WHERE id = $1 AND deleted_at IS NULL AND $2::boolean = TRUE`,
           [row.permintaan_id, row.is_versi_aktif]
         );
       } else {
@@ -884,8 +967,10 @@ export async function createRekomendasi(params: {
       }>(
         `SELECT si.status_verifikasi, ps.objek_id
          FROM simak_isian si
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
-         WHERE si.id = $1 AND si.deleted_at IS NULL`,
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
+         JOIN objek o ON o.id = ps.objek_id AND o.deleted_at IS NULL
+         WHERE si.id = $1 AND si.deleted_at IS NULL
+         FOR SHARE OF si`,
         [params.simakIsianId]
       );
       if (isian.rowCount === 0) {

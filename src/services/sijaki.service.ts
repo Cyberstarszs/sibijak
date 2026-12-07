@@ -36,9 +36,11 @@ export async function createPengaduan(rawInput: unknown, ip: string) {
   const suffix = crypto.randomBytes(5).toString("hex").toUpperCase();
   const tiket = `ADU-${year}-${suffix}`;
 
-  return withTx({ role: "ANONIM", ticket: tiket }, async (client) => {
-    await verifyAndConsumeCaptcha(client, input.captchaToken, env.captchaBypassDev);
+  await withTx({ role: "SYSTEM" }, async (sysClient) => {
+    await verifyAndConsumeCaptcha(sysClient, input.captchaToken, env.captchaBypassDev);
+  });
 
+  return withTx({ role: "ANONIM", ticket: tiket }, async (client) => {
     if (input.lampiran_file_ids?.length) {
       const checkRes = await client.query<{ ok: boolean }>(
         "SELECT fn_assert_anonymous_files_unowned($1::uuid[]) AS ok",
@@ -345,7 +347,8 @@ export async function importPaketExcel(params: {
       errors.push({ row: rowNumber, column: "mulai/selesai", reason: "Format tanggal wajib YYYY-MM-DD dan selesai >= mulai" });
       return;
     }
-    if (!penyediaNib || !penyediaNama) {
+    const normalizedNibCheck = normalizeDigitsId(penyediaNib);
+    if (!normalizedNibCheck || !penyediaNama) {
       errors.push({ row: rowNumber, column: "penyedia", reason: "NIB dan Nama Penyedia wajib" });
       return;
     }
@@ -388,6 +391,10 @@ export async function importPaketExcel(params: {
           });
           continue;
         }
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('paket_import:' || $1 || ':' || $2))", [
+          String(item.tahun),
+          item.nomorKontrak.toLowerCase(),
+        ]);
         const dup = await client.query(
           `SELECT id FROM paket_pekerjaan
            WHERE tahun = $1 AND LOWER(nomor_kontrak) = LOWER($2) AND deleted_at IS NULL`,
@@ -403,11 +410,11 @@ export async function importPaketExcel(params: {
         }
 
         const sd = await client.query<{ id: string; dalam_kewenangan_kabupaten: boolean }>(
-          "SELECT id, dalam_kewenangan_kabupaten FROM master_sumber_dana WHERE kode = $1",
+          "SELECT id, dalam_kewenangan_kabupaten FROM master_sumber_dana WHERE kode = $1 AND aktif = TRUE",
           [item.sumberDanaKode]
         );
         const jk = await client.query<{ id: string }>(
-          "SELECT id FROM master_jenis_kontrak WHERE kode = $1",
+          "SELECT id FROM master_jenis_kontrak WHERE kode = $1 AND aktif = TRUE",
           [item.jenisKontrakKode]
         );
         if (sd.rowCount === 0 || jk.rowCount === 0) {
@@ -458,8 +465,9 @@ export async function importPaketExcel(params: {
           `INSERT INTO paket_pekerjaan (
              objek_id, tahun, tahun_mulai, tahun_selesai, nama, nilai_kontrak,
              mulai, selesai, sumber_dana_id, penyedia_pemohon_id,
-             jenis_kontrak_id, karakteristik, nomor_kontrak, skpd, created_by
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+             jenis_kontrak_id, karakteristik, nomor_kontrak, skpd,
+             diverifikasi_oleh_petugas_id, diverifikasi_at, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), $16)`,
           [
             obj.rows[0].id,
             item.tahun,
@@ -475,6 +483,7 @@ export async function importPaketExcel(params: {
             item.karakteristik,
             item.nomorKontrak,
             item.skpd,
+            params.petugasId,
             params.adminUserId,
           ]
         );
@@ -575,6 +584,10 @@ export async function bulkSoftDeletePelatihan(params: {
   return withTx(
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
+      await client.query(
+        "SELECT id FROM pelatihan WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL FOR UPDATE",
+        [params.pelatihanIds]
+      );
       const verifiedCheck = await client.query<{ id: string; nama: string }>(
         `SELECT p.id, p.nama
          FROM pelatihan p
@@ -596,6 +609,14 @@ export async function bulkSoftDeletePelatihan(params: {
          WHERE id = ANY($2::uuid[]) AND deleted_at IS NULL
          RETURNING id`,
         [params.adminUserId, params.pelatihanIds]
+      );
+      await client.query(
+        "UPDATE laporan_pelatihan SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1 WHERE pelatihan_id = ANY($2::uuid[]) AND deleted_at IS NULL",
+        [params.adminUserId, params.pelatihanIds]
+      );
+      await client.query(
+        "UPDATE pelatihan_peserta SET deleted_at = NOW() WHERE pelatihan_id = ANY($1::uuid[]) AND deleted_at IS NULL",
+        [params.pelatihanIds]
       );
 
       await writeAuditLog(client, {

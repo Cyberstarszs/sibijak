@@ -17,15 +17,22 @@ export function encryptSensitive(plaintext: string): string {
 }
 
 export function decryptSensitive(payload: string): string {
-  const [ivHex, tagHex, dataHex] = payload.split(":");
-  if (!ivHex || !tagHex || !dataHex) {
+  const parts = payload.split(":");
+  if (parts.length !== 3) {
+    throw new Error("Format data terenkripsi tidak valid");
+  }
+  const [ivHex, tagHex, dataHex] = parts;
+  if (!ivHex || !tagHex || dataHex === undefined) {
     throw new Error("Format data terenkripsi tidak valid");
   }
   const key = Buffer.from(env.encryptionKeyHex, "hex");
   const iv = Buffer.from(ivHex, "hex");
   const tag = Buffer.from(tagHex, "hex");
   const encrypted = Buffer.from(dataHex, "hex");
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  if (iv.length !== IV_LENGTH || tag.length !== 16) {
+    throw new Error("Format data terenkripsi tidak valid");
+  }
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
   decipher.setAuthTag(tag);
   const decrypted = Buffer.concat([
     decipher.update(encrypted),
@@ -44,11 +51,14 @@ export function encryptBufferAtRest(data: Buffer): Buffer {
 }
 
 export function decryptBufferAtRest(payload: Buffer): Buffer {
+  if (payload.length < IV_LENGTH + 16) {
+    throw new Error("Format berkas terenkripsi tidak valid");
+  }
   const iv = payload.subarray(0, IV_LENGTH);
   const tag = payload.subarray(IV_LENGTH, IV_LENGTH + 16);
   const encrypted = payload.subarray(IV_LENGTH + 16);
   const key = Buffer.from(env.encryptionKeyHex, "hex");
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(encrypted), decipher.final()]);
 }

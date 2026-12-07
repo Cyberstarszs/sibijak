@@ -821,8 +821,11 @@ function AdminBellMenu({ notif }: { notif: AdminNotifData }) {
 
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", fontSize: "11.5px" }}>
             {[
-              { label: "Paket", count: notif.counts.paket, href: "/admin/sijaki?tab=paket" },
-              { label: "Simak", count: notif.counts.simak, href: notif.routes?.simak ?? "/admin/pengawasan/usaha?tab=simak" },
+              { label: "Akun", count: notif.counts.akun ?? 0, href: "/admin/administrasi?tab=akun" },
+              { label: "SDM", count: notif.counts.sdm ?? 0, href: "/admin/sijaki?tab=sdm" },
+              { label: "Paket", count: notif.counts.paket ?? 0, href: "/admin/sijaki?tab=paket" },
+              { label: "Objek", count: notif.counts.objek ?? 0, href: "/admin/sijaki?tab=objek" },
+              { label: "Simak", count: notif.counts.simak ?? 0, href: notif.routes?.simak ?? "/admin/pengawasan/usaha?tab=simak" },
               { label: "Tindak Lanjut", count: notif.counts.tindak_lanjut ?? 0, href: notif.routes?.tindak_lanjut ?? "/admin/pengawasan/usaha?tab=rekomendasi" },
             ].map((chip) => (
               <Link
@@ -975,9 +978,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         const petRes = await apiFetch<{
           items: Array<{ id: string; nama: string; jabatan: string; aktif: boolean }>;
-        }>("/api/admin/personalia");
+        }>("/api/admin/personalia").catch(() => null);
         if (!mounted) return;
-        const aktif = petRes.items.filter((p) => p.aktif);
+        const aktif = (petRes?.items ?? []).filter((p) => p.aktif);
         setPetugasList(aktif);
 
         const stored = getActivePetugasId();
@@ -1091,6 +1094,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             { tab: "opd", label: "Profil OPD", Icon: Landmark },
             { tab: "berita", label: "Berita", Icon: Newspaper },
             { tab: "peraturan", label: "Data Peraturan", Icon: Scale },
+            { tab: "halaman", label: "Halaman & SMAP", Icon: Newspaper },
           ],
         },
         {

@@ -26,7 +26,7 @@ export const POST = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query<{ status: string }>(
-          "SELECT status FROM laporan_pengawasan WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT status FROM laporan_pengawasan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Laporan pengawasan tidak ditemukan");
@@ -41,7 +41,7 @@ export const POST = withParamApiHandler<{ id: string }>(
                updated_at = NOW(),
                updated_by = $3,
                version = version + 1
-           WHERE id = $4`,
+           WHERE id = $4 AND deleted_at IS NULL AND status <> 'TERVERIFIKASI'`,
           [
             body.keputusan,
             body.keputusan === "DITOLAK" ? body.alasan!.trim() : null,

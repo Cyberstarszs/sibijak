@@ -45,10 +45,10 @@ export const GET = withApiHandler(async (req) => {
         `SELECT pk.*, o.dalam_kewenangan, sd.nama AS sumber_dana_nama,
                 jk.nama AS jenis_kontrak_nama, pem.nama AS penyedia_nama, pem.nib AS penyedia_nib
          FROM paket_pekerjaan pk
-         JOIN objek o ON o.id = pk.objek_id
+         JOIN objek o ON o.id = pk.objek_id AND o.deleted_at IS NULL
          JOIN master_sumber_dana sd ON sd.id = pk.sumber_dana_id
          JOIN master_jenis_kontrak jk ON jk.id = pk.jenis_kontrak_id
-         JOIN pemohon pem ON pem.id = pk.penyedia_pemohon_id
+         JOIN pemohon pem ON pem.id = pk.penyedia_pemohon_id AND pem.deleted_at IS NULL
          WHERE pk.deleted_at IS NULL
            AND ($1::int IS NULL OR pk.tahun = $1 OR ($1 BETWEEN pk.tahun_mulai AND pk.tahun_selesai))
            AND ($2::text IS NULL OR pk.nama ILIKE '%' || $2 || '%' OR pk.nomor_kontrak ILIKE '%' || $2 || '%')

@@ -79,22 +79,28 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
            (
              EXISTS (
                SELECT 1 FROM permintaan_simak ps
+               JOIN rencana r2 ON r2.id = ps.rencana_id AND r2.deleted_at IS NULL
                LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
                LEFT JOIN simak_definisi_sasaran sds
                  ON sds.simak_definisi_id = ps.simak_definisi_id
                 AND sds.jenis_pemohon = pem.jenis_pemohon
-               WHERE ps.rencana_id = r.id
+               WHERE r2.tahun = $1
+                 AND r2.jenis_tertib = $2
+                 AND r2.status IN ('AKTIF_DISAHKAN', 'SELESAI')
                  AND ps.objek_id = o.id
                  AND ps.deleted_at IS NULL
                  AND COALESCE(sds.wajib, TRUE) = TRUE
              )
              AND NOT EXISTS (
                SELECT 1 FROM permintaan_simak ps
+               JOIN rencana r2 ON r2.id = ps.rencana_id AND r2.deleted_at IS NULL
                LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
                LEFT JOIN simak_definisi_sasaran sds
                  ON sds.simak_definisi_id = ps.simak_definisi_id
                 AND sds.jenis_pemohon = pem.jenis_pemohon
-               WHERE ps.rencana_id = r.id
+               WHERE r2.tahun = $1
+                 AND r2.jenis_tertib = $2
+                 AND r2.status IN ('AKTIF_DISAHKAN', 'SELESAI')
                  AND ps.objek_id = o.id
                  AND ps.deleted_at IS NULL
                  AND COALESCE(sds.wajib, TRUE) = TRUE
@@ -260,7 +266,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
     const rekapRes = await client.query<{ modul: string; cnt: number }>(
       `SELECT modul, COUNT(*)::int AS cnt
        FROM perencanaan_rekap_tahunan
-       WHERE tahun = $1 AND deleted_at IS NULL
+       WHERE tahun = $1 AND deleted_at IS NULL AND status_verifikasi = 'TERVERIFIKASI'
        GROUP BY modul`,
       [tahun]
     );
@@ -360,6 +366,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
          FROM rekomendasi r
          JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
          JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
+         JOIN objek o ON o.id = r.objek_id AND o.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE r.deleted_at IS NULL
            AND sd.jenis_tertib = $2
@@ -377,7 +384,7 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
          FROM laporan_pengawasan
          WHERE deleted_at IS NULL
            AND tahun = $1
-           AND (jenis_tertib = $2 OR (jenis = 'TAHUNAN' AND jenis_tertib IS NULL))`,
+           AND (jenis_tertib IS NULL OR jenis_tertib = $2)`,
         [tahun, ind.kode]
       );
       const totalLap = lapRes.rows[0]?.total ?? 0;

@@ -56,7 +56,7 @@ export default function PortalPaketPage() {
   async function load() {
     try {
       const [pk, refs] = await Promise.all([
-        apiFetch<typeof data>("/api/paket?page=1&pageSize=100", { includePetugas: false }),
+        apiFetch<typeof data>("/api/paket?page=1&pageSize=500", { includePetugas: false }),
         apiFetch<{
           sumber_dana: Array<{ id: string; nama: string }>;
           jenis_kontrak: Array<{ id: string; nama: string }>;
@@ -107,6 +107,9 @@ export default function PortalPaketPage() {
     setKeu("0");
     setMulai("2026-03-01");
     setSelesai("2026-09-01");
+    setSumberId(sumberList[0]?.id ?? "");
+    setJenisId(jenisList[0]?.id ?? "");
+    setKarakteristik("TAHUN_TUNGGAL");
     setShowModal(true);
   }
 

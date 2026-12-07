@@ -14,7 +14,7 @@ export const GET = withApiHandler(async (req) => {
       const res = await client.query(
         `SELECT pp.*, f.nama_asli AS file_nama
          FROM perencanaan_pelatihan pp
-         LEFT JOIN file f ON f.id = pp.file_id
+         LEFT JOIN file f ON f.id = pp.file_id AND f.deleted_at IS NULL
          WHERE pp.deleted_at IS NULL
          ORDER BY pp.tahun DESC`
       );
@@ -51,6 +51,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
       );
       if (dup.rowCount && dup.rowCount > 0) {
         throw new ConflictError(`Perencanaan pelatihan untuk tahun ${body.tahun} sudah terdaftar`);
+      }
+
+      if (body.file_id) {
+        const fCheck = await client.query<{ id: string }>(
+          "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+          [body.file_id]
+        );
+        if (fCheck.rowCount === 0) throw new NotFoundError("Berkas perencanaan tidak ditemukan");
       }
 
       const res = await client.query<{ id: string }>(
@@ -146,6 +154,13 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
 
       if (cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
         throw new ConflictError("INV-13: Target perencanaan TERVERIFIKASI tidak dapat diubah");
+      }
+      if (body.file_id) {
+        const fCheck = await client.query<{ id: string }>(
+          "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+          [body.file_id]
+        );
+        if (fCheck.rowCount === 0) throw new NotFoundError("Berkas perencanaan tidak ditemukan");
       }
 
       await client.query(

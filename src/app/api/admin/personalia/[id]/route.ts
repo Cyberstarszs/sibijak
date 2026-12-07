@@ -23,7 +23,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const cur = await client.query(
-          "SELECT id, nama, jabatan, peran, aktif FROM petugas WHERE id = $1 AND deleted_at IS NULL",
+          "SELECT id, nama, jabatan, peran, aktif FROM petugas WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
           [params.id]
         );
         if (cur.rowCount === 0) throw new NotFoundError("Petugas tidak ditemukan");

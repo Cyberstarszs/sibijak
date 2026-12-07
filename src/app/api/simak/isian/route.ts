@@ -27,7 +27,7 @@ export const GET = withApiHandler(async (req) => {
                      ) ORDER BY sl.created_at ASC
                    )
                    FROM simak_lampiran sl
-                   JOIN file f ON f.id = sl.file_id
+                   JOIN file f ON f.id = sl.file_id AND f.deleted_at IS NULL
                    WHERE sl.simak_isian_id = si.id AND sl.deleted_at IS NULL),
                   '[]'::json
                 ) AS lampiran,
@@ -46,7 +46,7 @@ export const GET = withApiHandler(async (req) => {
                   '[]'::json
                 ) AS penilaian
          FROM simak_isian si
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE si.deleted_at IS NULL
            AND ($1::uuid IS NULL OR si.permintaan_id = $1)

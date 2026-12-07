@@ -114,25 +114,21 @@ export function detectGibberishReason(raw: string): string | null {
     return "mengandung pengulangan karakter tidak wajar";
   }
 
-  // Repeated 2-letter / 3-letter syllable mash (e.g. "jajajwja", "ababab", "kekkek")
-  if (/([a-z]{2,3})\1{2,}/i.test(clean.replace(/[^a-z]/gi, ""))) {
-    return "terdeteksi pola ketikan acak";
-  }
-
   const lettersOnly = clean.toLowerCase().replace(/[^a-z]/g, "");
   if (lettersOnly.length >= 6 && new Set(lettersOnly).size < 3) {
     return "variasi huruf tidak wajar";
   }
 
-  // Long consonant cluster (6+ consonants in a row inside a word)
-  if (/[bcdfghjklmnpqrstvwxyz]{6,}/i.test(lettersOnly)) {
-    return "kombinasi huruf tidak terbaca";
-  }
-
-  // Any single token >= 5 letters without vowels (unless roman numeral / abbr)
+  // Per-token checks (avoid false positives across word boundaries like "Jl. KH. M. Cholil" or "PT. Tata Tama")
   const tokens = clean.toLowerCase().split(/[\s.,/&()-]+/).filter(Boolean);
   for (const token of tokens) {
     const alpha = token.replace(/[^a-z]/g, "");
+    if (/([a-z]{2,3})\1{2,}/i.test(alpha)) {
+      return "terdeteksi pola ketikan acak";
+    }
+    if (/[bcdfghjklmnpqrstvwxz]{6,}/i.test(alpha)) {
+      return "kombinasi huruf tidak terbaca";
+    }
     if (alpha.length >= 5 && !SHORT_ALLOWED_ABBR.has(alpha) && !/[aiueo]/.test(alpha)) {
       return "kata tidak valid, gunakan nama sebenarnya";
     }
@@ -191,7 +187,7 @@ export function validateNib(raw: string): string | null {
   const digits = normalizeDigitsId(trimmed);
   if (!/^\d+$/.test(digits)) return "Format NIB tidak valid.";
   if (digits.length < 13 || digits.length > 20) {
-    return "NIB minimal 13 digit angka.";
+    return digits.length > 20 ? "NIB maksimal 20 digit angka." : "NIB minimal 13 digit angka.";
   }
   if (new Set(digits).size <= 2 || /(\d)\1{6,}/.test(digits)) {
     return "Nomor NIB tidak valid (pola angka berulang).";
@@ -263,7 +259,13 @@ export function validateBusinessEmail(raw: string): string | null {
   }
 
   const domainRoot = domain.split(".")[0] ?? "";
-  if (domain !== "example.com" && (detectGibberishReason(domainRoot) || BLOCKED_TERMS_RX.test(local))) {
+  if (
+    domain !== "example.com" &&
+    (BLOCKED_TERMS_RX.test(local) ||
+      BLOCKED_TERMS_RX.test(domainRoot) ||
+      /([a-z])\1{3,}/i.test(domainRoot) ||
+      /([a-z]{2,3})\1{2,}/i.test(domainRoot.replace(/[^a-z]/gi, "")))
+  ) {
     return "Alamat email terdeteksi tidak wajar.";
   }
   return null;

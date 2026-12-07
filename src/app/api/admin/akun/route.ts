@@ -17,7 +17,14 @@ export const GET = withApiHandler(async (req) => {
   const { page, pageSize, search } = paginationSchema.parse(
     Object.fromEntries(url.searchParams)
   );
-  const status = url.searchParams.get("status") || null;
+  const rawStatus = url.searchParams.get("status")?.trim().toUpperCase();
+  const status =
+    rawStatus && ["MENUNGGU_VERIFIKASI", "TERVERIFIKASI", "DITOLAK"].includes(rawStatus)
+      ? rawStatus
+      : null;
+  const escapedSearch = search
+    ? search.replace(/[\\%_]/g, (m) => `\\${m}`)
+    : null;
 
   const data = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
@@ -52,10 +59,10 @@ export const GET = withApiHandler(async (req) => {
          LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
          WHERE p.deleted_at IS NULL
            AND ($1::text IS NULL OR p.status_verifikasi = $1)
-           AND ($2::text IS NULL OR p.nama ILIKE '%' || $2 || '%' OR p.nib ILIKE '%' || $2 || '%' OR COALESCE(u.email, '') ILIKE '%' || $2 || '%')
+           AND ($2::text IS NULL OR p.nama ILIKE '%' || $2 || '%' ESCAPE '\\' OR p.nib ILIKE '%' || $2 || '%' ESCAPE '\\' OR COALESCE(u.email, '') ILIKE '%' || $2 || '%' ESCAPE '\\')
          ORDER BY CASE WHEN p.status_verifikasi = 'MENUNGGU_VERIFIKASI' THEN 0 ELSE 1 END, p.created_at DESC
          LIMIT $3 OFFSET $4`,
-        [status, search ?? null, pageSize, offset]
+        [status, escapedSearch, pageSize, offset]
       );
 
       const countRes = await client.query<{ total: number }>(
@@ -64,8 +71,8 @@ export const GET = withApiHandler(async (req) => {
          LEFT JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
          WHERE p.deleted_at IS NULL
            AND ($1::text IS NULL OR p.status_verifikasi = $1)
-           AND ($2::text IS NULL OR p.nama ILIKE '%' || $2 || '%' OR p.nib ILIKE '%' || $2 || '%' OR COALESCE(u.email, '') ILIKE '%' || $2 || '%')`,
-        [status, search ?? null]
+           AND ($2::text IS NULL OR p.nama ILIKE '%' || $2 || '%' ESCAPE '\\' OR p.nib ILIKE '%' || $2 || '%' ESCAPE '\\' OR COALESCE(u.email, '') ILIKE '%' || $2 || '%' ESCAPE '\\')`,
+        [status, escapedSearch]
       );
 
       const items = rows.rows.map((r) => {

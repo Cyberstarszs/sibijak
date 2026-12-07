@@ -26,8 +26,15 @@ export const PATCH = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const cur = await client.query("SELECT id FROM peraturan WHERE id = $1 AND deleted_at IS NULL", [params.id]);
+        const cur = await client.query("SELECT id FROM peraturan WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [params.id]);
         if (cur.rowCount === 0) throw new NotFoundError("Peraturan tidak ditemukan");
+        if (body.file_id) {
+          const fCheck = await client.query<{ id: string }>(
+            "SELECT id FROM file WHERE id = $1 AND deleted_at IS NULL",
+            [body.file_id]
+          );
+          if (fCheck.rowCount === 0) throw new NotFoundError("Berkas peraturan tidak ditemukan");
+        }
         await client.query(
           `UPDATE peraturan
            SET judul = COALESCE($1, judul),
@@ -81,7 +88,7 @@ export const DELETE = withParamApiHandler<{ id: string }>(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
         const del = await client.query<{ id: string }>(
-          "UPDATE peraturan SET deleted_at = NOW(), updated_by = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
+          "UPDATE peraturan SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1, version = version + 1 WHERE id = $2 AND deleted_at IS NULL RETURNING id",
           [session.userId, params.id]
         );
         if (del.rowCount === 0) throw new NotFoundError("Peraturan tidak ditemukan");

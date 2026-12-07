@@ -7,7 +7,11 @@ import { readStoredFileBuffer } from "@/lib/storage";
 
 export const GET = withParamApiHandler<{ id: string }>(
   async (req, { params }) => {
-    const session = await extractSessionFromRequest(req);
+    const rawSession = await extractSessionFromRequest(req);
+    const session =
+      rawSession && rawSession.statusAkun === "BELUM_VERIFIKASI_KONTAK"
+        ? null
+        : rawSession;
 
     const meta = await withTx(
       {

@@ -34,6 +34,7 @@ export function CaptchaField({
   const [imageUrl, setImageUrl] = useState("");
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const onAnswerRef = useRef(onAnswerChange);
   const onChallengeRef = useRef(onChallengeChange);
@@ -42,14 +43,19 @@ export function CaptchaField({
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await apiFetch<CaptchaApiResponse>("/api/auth/captcha?mode=image");
       setImageUrl(res.imageDataUrl ?? "");
       setQuestion(res.question);
       onChallengeRef.current(res.challengeToken);
       onAnswerRef.current("");
-    } catch {
-      // ignore offline load failure
+    } catch (err) {
+      setImageUrl("");
+      setQuestion("");
+      onChallengeRef.current("");
+      onAnswerRef.current("");
+      setLoadError((err as Error).message || "Gagal memuat CAPTCHA, silakan coba muat ulang.");
     } finally {
       setLoading(false);
     }
@@ -64,6 +70,11 @@ export function CaptchaField({
       <label className="label" htmlFor={id}>
         {label}
       </label>
+      {loadError && (
+        <div style={{ fontSize: "12px", color: "var(--danger-700, #b91c1c)", marginBottom: "6px" }}>
+          {loadError}
+        </div>
+      )}
       <div className="captcha-row">
         <div className="captcha-visual-group">
           {imageUrl ? (

@@ -684,20 +684,21 @@ export default function AdminPelatihanPage() {
           </div>
 
           <div className="table-wrap">
-            {perencanaan.length === 0 ? (
-              <EmptyState text="Belum ada target tahunan. Klik Tambah Data untuk memulai." />
-            ) : (
+            {(() => {
+              const filteredPerencanaan = perencanaan.filter((p) => {
+                if (planStatusFilter && p.status_verifikasi !== planStatusFilter) return false;
+                const q = planSearch.trim().toLowerCase();
+                if (!q) return true;
+                return String(p.tahun).includes(q) || p.status_verifikasi.toLowerCase().includes(q);
+              });
+              if (filteredPerencanaan.length === 0) {
+                return <EmptyState text="Belum ada target tahunan. Klik Tambah Data untuk memulai." />;
+              }
+              return (
               <table className="table">
                 <thead><tr><th>No</th><th>Target Pelaksanaan</th><th>Tahun</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
-                  {perencanaan
-                    .filter((p) => {
-                      if (planStatusFilter && p.status_verifikasi !== planStatusFilter) return false;
-                      const q = planSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      return String(p.tahun).includes(q) || p.status_verifikasi.toLowerCase().includes(q);
-                    })
-                    .map((p, pIdx) => (
+                  {filteredPerencanaan.map((p, pIdx) => (
                     <tr key={p.id}>
                       <td className="mono">{pIdx + 1}</td>
                       <td className="mono">{p.target}</td>
@@ -797,7 +798,8 @@ export default function AdminPelatihanPage() {
                   ))}
                 </tbody>
               </table>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}
@@ -904,7 +906,7 @@ export default function AdminPelatihanPage() {
                     tanggal_selesai: pelSelesai,
                   },
                 });
-                setPelTahun(2026);
+                setPelTahun(new Date().getFullYear());
                 setPelNama("");
                 setPelMetode("REGULER");
                 setPelKategori("UMUM");

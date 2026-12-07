@@ -108,6 +108,8 @@ export default function AdminPengawasanTertibPage() {
   const [renSumberDanaId, setRenSumberDanaId] = useState("");
   const [renCatatanTarget, setRenCatatanTarget] = useState("");
   const [selectedRencanaId, setSelectedRencanaId] = useState("");
+  const selectedRencanaIdRef = useRef("");
+  selectedRencanaIdRef.current = selectedRencanaId;
   const [rencanaDetail, setRencanaDetail] = useState<{
     rencana: {
       id: string;
@@ -193,7 +195,18 @@ export default function AdminPengawasanTertibPage() {
   const [sendObjekId, setSendObjekId] = useState("");
   const [sendSimakDefId, setSendSimakDefId] = useState("");
   const [sendSasaranPeran, setSendSasaranPeran] = useState<"PEMILIK" | "PPK" | "PENYEDIA_BUJK">("PEMILIK");
-  const [sendRencanaObjekList, setSendRencanaObjekList] = useState<Array<{ id: string; objek_id: string; nama: string; tipe: string; has_portal_akun?: boolean }>>([]);
+  const [sendRencanaObjekList, setSendRencanaObjekList] = useState<
+    Array<{
+      id: string;
+      objek_id: string;
+      nama: string;
+      tipe: string;
+      has_portal_akun?: boolean;
+      has_portal_pemilik?: boolean;
+      has_portal_ppk?: boolean;
+      has_portal_penyedia?: boolean;
+    }>
+  >([]);
   const [sendBusy, setSendBusy] = useState(false);
   const [showSimakDocsModal, setShowSimakDocsModal] = useState(false);
   const [reqRencanaId, setReqRencanaId] = useState("");
@@ -360,7 +373,7 @@ export default function AdminPengawasanTertibPage() {
       apiFetch<NonNullable<typeof rekData>>(`/api/rekomendasi?${qs.toString()}`),
       apiFetch<{
         items: Array<{ id: string; isian_id: string | null; kode_simak: string; objek_nama: string }>;
-      }>(`/api/simak/permintaan?jenis_tertib=${cfg.enumVal}&status=TERVERIFIKASI&page=1&pageSize=100`).catch(() => ({ items: [] })),
+      }>(`/api/simak/permintaan?jenis_tertib=${cfg.enumVal}&status=TERVERIFIKASI&page=1&pageSize=500`).catch(() => ({ items: [] })),
     ]);
     setRekData(res);
     const opts: Array<{ id: string; isian_id: string; kode_simak: string; objek_nama: string }> =
@@ -373,10 +386,12 @@ export default function AdminPengawasanTertibPage() {
           objek_nama: x.objek_nama,
         }));
     setVerifiedSimakList(opts);
-    if (opts[0] && !rekSimakIsianId) {
-      setRekSimakIsianId(opts[0].isian_id);
+    if (opts[0]) {
+      setRekSimakIsianId((prev) => (prev && opts.some((o) => o.isian_id === prev) ? prev : opts[0].isian_id));
+    } else {
+      setRekSimakIsianId("");
     }
-  }, [cfg.enumVal, rekSimakIsianId, rekStatusFilter, rekTahunFilter]);
+  }, [cfg.enumVal, rekStatusFilter, rekTahunFilter]);
 
   const loadSimak = useCallback(async () => {
     const qs = new URLSearchParams({
@@ -423,9 +438,15 @@ export default function AdminPengawasanTertibPage() {
       const lapQs = new URLSearchParams({ tab: lapTab, jenis_tertib: cfg.enumVal });
       if (lapTahunFilter) lapQs.set("tahun", lapTahunFilter);
 
+      const expectedTipe =
+        cfg.enumVal === "USAHA"
+          ? "USAHA"
+          : cfg.enumVal === "PENYELENGGARAAN"
+            ? "PAKET"
+            : "BANGUNAN";
       const [ren, obj, pet, defs, lap, master] = await Promise.all([
         apiFetch<{ items: typeof rencanaList }>(`/api/rencana?${renQs.toString()}`),
-        apiFetch<{ items: typeof objekVerified }>("/api/objek?page=1&pageSize=100"),
+        apiFetch<{ items: typeof objekVerified }>(`/api/objek?tipe=${expectedTipe}&page=1&pageSize=500`),
         apiFetch<{ items: typeof petugasList }>("/api/admin/personalia"),
         apiFetch<{ items: typeof simakDefs }>(`/api/simak/definisi?jenis_tertib=${cfg.enumVal}`),
         apiFetch<typeof lapData>(`/api/laporan-pengawasan?${lapQs.toString()}`),
@@ -433,27 +454,39 @@ export default function AdminPengawasanTertibPage() {
       ]);
       setRencanaList(ren.items);
       setObjekVerified(
-        obj.items.filter((o) => o.dalam_kewenangan && o.status_verifikasi === "TERVERIFIKASI")
+        obj.items.filter(
+          (o) => o.dalam_kewenangan && o.status_verifikasi === "TERVERIFIKASI" && o.tipe === expectedTipe
+        )
       );
       setPetugasList(pet.items);
       setSimakDefs(defs.items);
       setLapData(lap);
       setSumberDanaList(master.sumber_dana);
-      if (master.sumber_dana[0] && !renSumberDanaId) setRenSumberDanaId(master.sumber_dana[0].id);
-      if (defs.items[0] && !reqSimakDefId) setReqSimakDefId(defs.items[0].id);
-      const activeId = selectedRencanaId || ren.items[0]?.id || "";
-      if (ren.items[0] && !selectedRencanaId) {
-        setSelectedRencanaId(ren.items[0].id);
-        setReqRencanaId(ren.items[0].id);
+      if (master.sumber_dana[0]) {
+        setRenSumberDanaId((prev) => prev || master.sumber_dana[0].id);
       }
-      if (activeId) {
-        await loadRencanaDetail(activeId);
+      if (defs.items[0]) {
+        setReqSimakDefId((prev) => prev || defs.items[0].id);
+      }
+      const prevSelected = selectedRencanaIdRef.current;
+      const nextSelected =
+        prevSelected && ren.items.some((x) => x.id === prevSelected)
+          ? prevSelected
+          : ren.items[0]?.id || "";
+      if (nextSelected !== prevSelected) {
+        setSelectedRencanaId(nextSelected);
+      }
+      if (nextSelected) {
+        setReqRencanaId((prev) => (prev && ren.items.some((x) => x.id === prev) ? prev : nextSelected));
+        await loadRencanaDetail(nextSelected);
+      } else {
+        setRencanaDetail(null);
       }
       await Promise.all([loadSimak(), loadRekomendasi()]);
     } catch (e) {
       swalError((e as Error).message);
     }
-  }, [cfg.enumVal, lapTab, lapTahunFilter, loadRekomendasi, loadRencanaDetail, loadSimak, renSumberDanaId, renTahunFilter, reqSimakDefId, selectedRencanaId]);
+  }, [cfg.enumVal, lapTab, lapTahunFilter, loadRekomendasi, loadRencanaDetail, loadSimak, renTahunFilter]);
 
   useEffect(() => {
     loadAll();
@@ -540,7 +573,7 @@ export default function AdminPengawasanTertibPage() {
         body: {
           anggaran_pagu: Number(editPagu),
           anggaran_realisasi: Number(editRealisasi),
-          ...(editSumberDanaId ? { sumber_dana_id: editSumberDanaId } : {}),
+          sumber_dana_id: editSumberDanaId || null,
         },
       });
       setShowFinansialModal(false);
@@ -558,7 +591,7 @@ export default function AdminPengawasanTertibPage() {
       await apiFetch(`/api/rencana/${selectedRencanaId}`, {
         method: "PATCH",
         body: {
-          catatan_target: editCatatanTarget,
+          catatan_target: editCatatanTarget.trim() || null,
         },
       });
       setShowTargetModal(false);
@@ -698,6 +731,26 @@ export default function AdminPengawasanTertibPage() {
     }
   }
 
+  function syncSasaranForObjek(
+    obj?: {
+      has_portal_pemilik?: boolean;
+      has_portal_ppk?: boolean;
+      has_portal_penyedia?: boolean;
+    } | null
+  ) {
+    if (cfg.enumVal === "PENYELENGGARAAN") {
+      if (obj?.has_portal_penyedia) {
+        setSendSasaranPeran("PENYEDIA_BUJK");
+      } else if (obj?.has_portal_ppk) {
+        setSendSasaranPeran("PPK");
+      } else {
+        setSendSasaranPeran("PENYEDIA_BUJK");
+      }
+    } else {
+      setSendSasaranPeran("PEMILIK");
+    }
+  }
+
   async function loadSendRencanaObjek(rencanaId: string) {
     if (!rencanaId) {
       setSendRencanaObjekList([]);
@@ -706,11 +759,21 @@ export default function AdminPengawasanTertibPage() {
     }
     try {
       const res = await apiFetch<{
-        objek: Array<{ id: string; objek_id: string; nama: string; tipe: string; has_portal_akun?: boolean }>;
+        objek: Array<{
+          id: string;
+          objek_id: string;
+          nama: string;
+          tipe: string;
+          has_portal_akun?: boolean;
+          has_portal_pemilik?: boolean;
+          has_portal_ppk?: boolean;
+          has_portal_penyedia?: boolean;
+        }>;
       }>(`/api/rencana/${rencanaId}`);
       const portalEligible = res.objek.filter((o) => o.has_portal_akun);
       setSendRencanaObjekList(portalEligible);
       setSendObjekId(portalEligible[0]?.objek_id ?? "");
+      syncSasaranForObjek(portalEligible[0] ?? null);
     } catch {
       setSendRencanaObjekList([]);
       setSendObjekId("");
@@ -1125,6 +1188,7 @@ export default function AdminPengawasanTertibPage() {
                   ))}
                 </div>
                 <PerencanaanRekapPanel
+                  key={rekapModul}
                   modul={rekapModul}
                   defaultYear={activePlan?.tahun ?? renTahun}
                   suggestedSdmCount={rekapModul === "SDM" ? teamCount || petugasList.length : undefined}
@@ -2180,8 +2244,18 @@ export default function AdminPengawasanTertibPage() {
                 <RotateCcw size={13} strokeWidth={1.75} />
                 <span>Reset</span>
               </button>
-              <a href="/api/export?table=simak&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
-              <a href="/api/export?table=simak&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+              <a
+                href={`/api/export?table=simak&format=xlsx&jenis_tertib=${cfg.enumVal}${filterTahun ? `&tahun=${filterTahun}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                XLSX
+              </a>
+              <a
+                href={`/api/export?table=simak&format=csv&jenis_tertib=${cfg.enumVal}${filterTahun ? `&tahun=${filterTahun}` : ""}`}
+                className="btn btn-secondary btn-sm"
+              >
+                CSV
+              </a>
             </div>
           </div>
 
@@ -2667,7 +2741,12 @@ export default function AdminPengawasanTertibPage() {
                     id="sp-obj"
                     required
                     value={sendObjekId}
-                    onChange={(e) => setSendObjekId(e.target.value)}
+                    onChange={(e) => {
+                      const nextObjId = e.target.value;
+                      setSendObjekId(nextObjId);
+                      const chosen = sendRencanaObjekList.find((o) => o.objek_id === nextObjId);
+                      syncSasaranForObjek(chosen ?? null);
+                    }}
                   >
                     <option value="">Pilih</option>
                     {sendRencanaObjekList.map((o) => (
@@ -2710,12 +2789,17 @@ export default function AdminPengawasanTertibPage() {
                         setSendSasaranPeran(e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK")
                       }
                     >
-                      {cfg.enumVal === "PENYELENGGARAAN" ? (
-                        <>
-                          <option value="PENYEDIA_BUJK">Penyedia / BUJK</option>
-                          <option value="PPK">PPK / Pengguna Jasa</option>
-                        </>
-                      ) : (
+                      {cfg.enumVal === "PENYELENGGARAAN" ? (() => {
+                        const chosen = sendRencanaObjekList.find((o) => o.objek_id === sendObjekId);
+                        const allowPenyedia = !chosen || Boolean(chosen.has_portal_penyedia);
+                        const allowPpk = !chosen || Boolean(chosen.has_portal_ppk);
+                        return (
+                          <>
+                            {allowPenyedia && <option value="PENYEDIA_BUJK">Penyedia / BUJK</option>}
+                            {allowPpk && <option value="PPK">PPK / Pengguna Jasa</option>}
+                          </>
+                        );
+                      })() : (
                         <option value="PEMILIK">Pemilik / Perusahaan</option>
                       )}
                     </AppSelect>
@@ -3236,8 +3320,18 @@ export default function AdminPengawasanTertibPage() {
                 </span>
               </div>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <a href="/api/export?table=rekomendasi&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
-                <a href="/api/export?table=rekomendasi&format=csv" className="btn btn-secondary btn-sm">CSV</a>
+                <a
+                  href={`/api/export?table=rekomendasi&format=xlsx&jenis_tertib=${cfg.enumVal}${rekTahunFilter ? `&tahun=${rekTahunFilter}` : ""}`}
+                  className="btn btn-secondary btn-sm"
+                >
+                  XLSX
+                </a>
+                <a
+                  href={`/api/export?table=rekomendasi&format=csv&jenis_tertib=${cfg.enumVal}${rekTahunFilter ? `&tahun=${rekTahunFilter}` : ""}`}
+                  className="btn btn-secondary btn-sm"
+                >
+                  CSV
+                </a>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -3444,7 +3538,7 @@ export default function AdminPengawasanTertibPage() {
                     });
                     setRekUraian("");
                     setRekTindakan("");
-                    setRekTenggat("");
+                    setRekTenggat(new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10));
                     setRekKirimLangsung(true);
                     setShowCreateRekModal(false);
                     await loadRekomendasi();
@@ -3828,10 +3922,10 @@ export default function AdminPengawasanTertibPage() {
         const lapItems = lapData?.items.filter((l) => !l.jenis_tertib || l.jenis_tertib === cfg.enumVal) ?? [];
         const activeLapTahun = lapTahunFilter ? Number(lapTahunFilter) : lapTahun;
         const lapCounts = {
-          semua: lapItems.length,
-          rutin: lapItems.filter((l) => l.jenis === "RUTIN").length,
-          tahunan: lapItems.filter((l) => l.jenis === "TAHUNAN").length,
-          ujiPetik: lapItems.filter((l) => l.jenis === "INSIDENTAL").length,
+          semua: lapData?.kartu?.semua ?? lapItems.length,
+          rutin: lapData?.kartu?.rutin ?? lapItems.filter((l) => l.jenis === "RUTIN").length,
+          tahunan: lapData?.kartu?.tahunan ?? lapItems.filter((l) => l.jenis === "TAHUNAN").length,
+          ujiPetik: lapData?.kartu?.uji_petik ?? lapItems.filter((l) => l.jenis === "INSIDENTAL").length,
         };
         const ringkasanEntries =
           lapDetail?.ringkasan && typeof lapDetail.ringkasan === "object"
@@ -3924,7 +4018,7 @@ export default function AdminPengawasanTertibPage() {
                 Buat Tahunan ({activeLapTahun})
               </button>
               <a
-                href={`/api/laporan-pengawasan/export-lampiran-iv?tahun=${activeLapTahun}`}
+                href={`/api/laporan-pengawasan/export-lampiran-iv?tahun=${activeLapTahun}&jenis_tertib=${cfg.enumVal}`}
                 className="btn btn-secondary btn-sm"
               >
                 Ekspor Lampiran IV
@@ -4425,7 +4519,7 @@ export default function AdminPengawasanTertibPage() {
                   body: {
                     judul: editLapTarget.judul,
                     jenis: editLapTarget.jenis,
-                    ...(editLapTarget.catatan.trim() ? { ringkasan_json: { catatan: editLapTarget.catatan.trim() } } : {}),
+                    ringkasan_json: { catatan: editLapTarget.catatan.trim() },
                     file_id: editLapTarget.file ? editLapTarget.file.id : null,
                   },
                 });
