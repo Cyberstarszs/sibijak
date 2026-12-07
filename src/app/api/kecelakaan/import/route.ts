@@ -53,7 +53,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const errors: Array<{ row: number; column: string; reason: string }> = [];
   let importedCount = 0;
 
-  const maxRows = Math.min(ws.rowCount, 1000);
+  if (ws.rowCount > 1001) {
+    throw new ValidationError("Maksimal 1000 baris data per impor Excel");
+  }
+  const maxRows = ws.rowCount;
   await withTx({ role: "ADMIN_DINAS", userId: session.userId }, async (client) => {
     for (let r = 2; r <= maxRows; r++) {
       const row = ws.getRow(r);
@@ -85,7 +88,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
         continue;
       }
 
-      const parsedDate = new Date(waktu);
+      const normalizedWaktu = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(waktu.trim())
+        ? `${waktu.trim().replace(" ", "T")}+07:00`
+        : waktu.trim();
+      const parsedDate = new Date(normalizedWaktu);
       if (Number.isNaN(parsedDate.getTime())) {
         errors.push({ row: r, column: "waktu", reason: `Format waktu "${waktu}" tidak valid` });
         continue;

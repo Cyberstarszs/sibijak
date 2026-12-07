@@ -38,6 +38,7 @@ export default function PortalPaketPage() {
   const [statusFilter, setStatusFilter] = useState("");
 
   const [showModal, setShowModal] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [tahun, setTahun] = useState(2026);
   const [nama, setNama] = useState("");
@@ -68,6 +69,8 @@ export default function PortalPaketPage() {
       if (refs.jenis_kontrak[0] && !jenisId) setJenisId(refs.jenis_kontrak[0].id);
     } catch (err) {
       await swalError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -119,6 +122,12 @@ export default function PortalPaketPage() {
 
   async function submitPaket(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    if (!editId && selesai < mulai) {
+      await swalError("Tanggal selesai harus >= tanggal mulai");
+      return;
+    }
+    setBusy(true);
     try {
       if (editId) {
         await apiFetch(`/api/paket/${editId}`, {
@@ -163,6 +172,8 @@ export default function PortalPaketPage() {
       );
     } catch (err) {
       await swalError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -267,13 +278,15 @@ export default function PortalPaketPage() {
                   </td>
                   <td>
                     <div className="table-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openEdit(p)}
-                      >
-                        Ubah
-                      </button>
+                      {p.status_verifikasi !== "TERVERIFIKASI" && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openEdit(p)}
+                        >
+                          Ubah
+                        </button>
+                      )}
                       {p.status_verifikasi !== "TERVERIFIKASI" && (
                         <button
                           type="button"
@@ -387,8 +400,8 @@ export default function PortalPaketPage() {
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>
               Batal
             </button>
-            <button type="submit" className="btn btn-primary btn-sm">
-              Simpan
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {busy ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>

@@ -898,7 +898,7 @@ export async function verifyPemohonAccountByAdmin(params: {
       }
 
       if (params.keputusan === "TERVERIFIKASI" && row.user_id && row.status_akun === "NONAKTIF") {
-        temporaryPassword = `SjP!${crypto.randomBytes(4).toString("hex")}`;
+        temporaryPassword = `SjP!${crypto.randomBytes(12).toString("base64url")}`;
         const nextHash = await bcrypt.hash(temporaryPassword, 10);
         await client.query(
           `UPDATE users
@@ -1023,7 +1023,7 @@ export async function verifyPemohonAccountByAdmin(params: {
     ...(txResult.email ? { email: txResult.email } : {}),
     emailSent,
     ...(emailNote ? { emailNote } : {}),
-    ...(!emailSent && temporaryPassword ? { temporaryPassword } : {}),
+    ...(env.exposeDevTokens && !emailSent && temporaryPassword ? { temporaryPassword } : {}),
   };
 }
 
@@ -1033,7 +1033,7 @@ export async function resendPemohonAccessEmail(params: {
   pemohonId: string;
   ip: string;
 }) {
-  const temporaryPassword = `SjP!${crypto.randomBytes(4).toString("hex")}`;
+  const temporaryPassword = `SjP!${crypto.randomBytes(12).toString("base64url")}`;
   const nextHash = await bcrypt.hash(temporaryPassword, 10);
 
   const txResult = await withTx(
@@ -1159,7 +1159,7 @@ export async function resendPemohonAccessEmail(params: {
     email: txResult.email,
     emailSent,
     ...(emailNote ? { emailNote } : {}),
-    ...(!emailSent ? { temporaryPassword } : {}),
+    ...(env.exposeDevTokens && !emailSent ? { temporaryPassword } : {}),
   };
 }
 

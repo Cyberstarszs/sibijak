@@ -55,6 +55,8 @@ interface BeritaRow {
   status: string;
   dilihat: number;
   tgl_publish?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
   file_id?: string | null;
   file_nama?: string | null;
   file_mime?: string | null;
@@ -73,7 +75,7 @@ interface PeraturanRow {
 }
 
 export default function AdminPublikasiPage() {
-  const [tab, setTab] = useTabQueryState("opd", ["opd", "berita", "peraturan"] as const);
+  const [tab, setTab] = useTabQueryState("opd", ["opd", "berita", "peraturan", "halaman"] as const);
   const [selectedBerIds, setSelectedBerIds] = useState<string[]>([]);
   const [selectedPerIds, setSelectedPerIds] = useState<string[]>([]);
   const [perTahunFilter, setPerTahunFilter] = useState("");
@@ -452,6 +454,15 @@ export default function AdminPublikasiPage() {
           onClick={() => setTab("peraturan")}
         >
           Data Peraturan ({peraturanList.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "halaman"}
+          className={`tab-btn ${tab === "halaman" ? "active" : ""}`}
+          onClick={() => setTab("halaman")}
+        >
+          Halaman &amp; SMAP
         </button>
       </div>
 
@@ -1142,22 +1153,20 @@ export default function AdminPublikasiPage() {
                 value={berStatusFilter}
                 onChange={(e) => setBerStatusFilter(e.target.value)}
               >
-                <option value="">Semua status</option>
-                <option value="PUBLISHED">Terbit</option>
-                <option value="DRAFT">Draf</option>
+                <option value="">Semua Status</option>
+                <option value="PUBLISHED">Published</option>
+                <option value="DRAFT">Draft</option>
               </AppSelect>
-              {(berSearch || berStatusFilter) && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setBerSearch("");
-                    setBerStatusFilter("");
-                  }}
-                >
-                  Reset
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setBerSearch("");
+                  setBerStatusFilter("");
+                }}
+              >
+                Reset
+              </button>
             </div>
             <div className="filter-toolbar-actions">
               {selectedBerIds.length > 0 && (
@@ -1213,7 +1222,7 @@ export default function AdminPublikasiPage() {
                         onChange={(e) => setSelectedBerIds(e.target.checked ? filteredBerita.map((b) => b.id) : [])}
                       />
                     </th>
-                    <th>Judul</th><th>Lampiran</th><th>Dilihat</th><th>Tgl Publish</th><th>Status</th><th>Aksi</th>
+                    <th>Judul</th><th>Status</th><th>Dilihat</th><th>Tgl Publish</th><th>Created At</th><th>Updated At</th><th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1231,19 +1240,19 @@ export default function AdminPublikasiPage() {
                           }
                         />
                       </td>
-                      <td><CompactCell text={b.judul} bold title="Judul Berita" /></td>
                       <td>
-                        {b.file_id ? (
-                          <a href={`/api/files/${b.file_id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
-                            Lihat
-                          </a>
-                        ) : (
-                          <span style={{ color: "var(--ink-faint)", fontSize: "12px" }}>-</span>
-                        )}
+                        <CompactCell
+                          text={b.judul}
+                          bold
+                          title="Judul Berita"
+                          details={b.file_id ? [{ label: "Lampiran", value: "Lihat Berkas", href: `/api/files/${b.file_id}` }] : []}
+                        />
                       </td>
+                      <td><StatusBadge status={b.status} /></td>
                       <td className="mono">{b.dilihat}</td>
                       <td className="mono">{b.tgl_publish ? String(b.tgl_publish).slice(0, 10) : "-"}</td>
-                      <td><StatusBadge status={b.status} /></td>
+                      <td className="mono">{b.created_at ? String(b.created_at).slice(0, 10) : "-"}</td>
+                      <td className="mono">{b.updated_at ? String(b.updated_at).slice(0, 10) : "-"}</td>
                       <td>
                         <div className="table-actions">
                           <button
@@ -1479,11 +1488,11 @@ export default function AdminPublikasiPage() {
                         onChange={(e) => setSelectedPerIds(e.target.checked ? filteredPeraturan.map((p) => p.id) : [])}
                       />
                     </th>
-                    <th>Kategori</th><th>Nomor / Tahun</th><th>Judul</th><th>Berkas</th><th>Status</th><th>Aksi</th>
+                    <th>No</th><th>Jenis</th><th>Judul</th><th>Link</th><th>Nomor</th><th>Tahun</th><th>Status</th><th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredPeraturan.map((p) => (
+                  {filteredPeraturan.map((p, pIdx) => (
                     <tr key={p.id}>
                       <td>
                         <input
@@ -1497,8 +1506,8 @@ export default function AdminPublikasiPage() {
                           }
                         />
                       </td>
+                      <td className="mono">{pIdx + 1}</td>
                       <td className="mono">{p.kategori}</td>
-                      <td className="mono">{p.nomor} / {p.tahun}</td>
                       <td><CompactCell text={p.judul} title="Judul Peraturan" /></td>
                       <td>
                         <div className="table-actions">
@@ -1517,6 +1526,8 @@ export default function AdminPublikasiPage() {
                           )}
                         </div>
                       </td>
+                      <td className="mono">{p.nomor}</td>
+                      <td className="mono">{p.tahun}</td>
                       <td><StatusBadge status={p.status} /></td>
                       <td>
                         <div className="table-actions">

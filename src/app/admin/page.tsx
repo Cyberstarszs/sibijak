@@ -96,7 +96,7 @@ function progressFillColor(persen: number | null): string {
 }
 
 export default function AdminDashboardPage() {
-  const [tahunList, setTahunList] = useState<number[]>([2026, 2025, 2024]);
+  const [tahunList, setTahunList] = useState<number[]>([2026, 2025, 2024, 2023, 2022, 2021, 2020]);
   const [tahun, setTahun] = useState(2026);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [selectedInd, setSelectedInd] = useState<IndikatorItem | null>(null);
@@ -147,21 +147,26 @@ export default function AdminDashboardPage() {
           flexWrap: "wrap",
         }}
       >
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            fontSize: "13px",
-            color: "var(--ink-secondary)",
-          }}
-        >
-          <MapPin size={14} strokeWidth={1.5} style={{ color: "var(--ink-muted)" }} />
-          <span>{data?.wilayah.kabupaten ?? "Kabupaten Pamekasan"}</span>
-          <span style={{ color: "var(--ink-muted)" }}>·</span>
-          <span style={{ color: "var(--ink-muted)" }}>
-            {data?.wilayah.provinsi ?? "Jawa Timur"}
-          </span>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+          <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--ink)" }}>
+            Dashboard Wilayah
+          </h2>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "13px",
+              color: "var(--ink-secondary)",
+            }}
+          >
+            <MapPin size={14} strokeWidth={1.5} style={{ color: "var(--ink-muted)" }} />
+            <span>{data?.wilayah.kabupaten ?? "Kabupaten Pamekasan"}</span>
+            <span style={{ color: "var(--ink-muted)" }}>·</span>
+            <span style={{ color: "var(--ink-muted)" }}>
+              {data?.wilayah.provinsi ?? "Jawa Timur"}
+            </span>
+          </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -189,7 +194,7 @@ export default function AdminDashboardPage() {
             disabled={loading}
           >
             <RefreshCw size={14} strokeWidth={1.5} />
-            <span>{loading ? "Memuat..." : "Muat Ulang"}</span>
+            <span>{loading ? "Memuat..." : "Refresh"}</span>
           </button>
         </div>
       </div>

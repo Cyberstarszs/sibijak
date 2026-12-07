@@ -6,9 +6,9 @@ import { NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 
 const patchSchema = z.object({
-  nama: z.string().trim().min(2).optional(),
-  jabatan: z.string().trim().min(2).optional(),
-  peran: z.string().trim().min(2).optional(),
+  nama: z.string().trim().min(2).max(150).optional(),
+  jabatan: z.string().trim().min(2).max(150).optional(),
+  peran: z.string().trim().min(2).max(100).optional(),
   aktif: z.boolean().optional(),
   petugas_id: z.string().uuid().optional(),
 });

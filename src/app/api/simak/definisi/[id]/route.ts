@@ -4,6 +4,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { stripDangerousKeys } from "@/lib/validation";
 
 const updateSchema = z.object({
   judul: z.string().trim().min(3).optional(),
@@ -105,7 +106,7 @@ export const PUT = withParamApiHandler<{ id: string }>(
                 f.tipe,
                 f.wajib,
                 f.urutan,
-                f.opsi ? JSON.stringify(f.opsi) : null,
+                f.opsi ? JSON.stringify(stripDangerousKeys(f.opsi)) : null,
               ]
             );
           }

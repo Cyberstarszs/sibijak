@@ -95,7 +95,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
             `SELECT DISTINCT u.id AS user_id
              FROM objek o
              LEFT JOIN paket_pekerjaan pk ON pk.objek_id = o.id AND pk.deleted_at IS NULL
-             JOIN pemohon pem ON pem.id IN (o.pemohon_id, pk.pengguna_jasa_pemohon_id, pk.penyedia_pemohon_id)
+             JOIN pemohon pem ON pem.id IN (o.pemohon_id, pk.pengguna_jasa_pemohon_id, pk.penyedia_pemohon_id) AND pem.deleted_at IS NULL
              JOIN users u ON u.id = pem.user_id AND u.deleted_at IS NULL AND u.status_akun = 'AKTIF'
              WHERE o.id = $1 AND o.deleted_at IS NULL`,
             [cur.objek_id]

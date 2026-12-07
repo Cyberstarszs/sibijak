@@ -329,6 +329,21 @@ export async function generateLaporanTahunanOtomatis(params: {
   return withTx(
     { role: "ADMIN_DINAS", userId: params.adminUserId },
     async (client) => {
+      const existing = await client.query<{ id: string }>(
+        `SELECT id FROM laporan_pengawasan
+         WHERE deleted_at IS NULL
+           AND tahun = $1
+           AND jenis = 'TAHUNAN'
+           AND jenis_tertib IS NOT DISTINCT FROM $2
+         LIMIT 1`,
+        [params.tahun, params.jenisTertib ?? null]
+      );
+      if (existing.rowCount && existing.rowCount > 0) {
+        throw new ConflictError(
+          `Laporan tahunan untuk tahun ${params.tahun}${params.jenisTertib ? ` (${params.jenisTertib})` : ""} sudah pernah digenerate`
+        );
+      }
+
       const sumber = await client.query<{
         id: string;
         jenis: string;

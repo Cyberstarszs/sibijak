@@ -4,16 +4,17 @@ import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
+import { normalizeDigitsId } from "@/lib/registration-validation";
 import { deletePemohonAkunByAdmin } from "@/services/auth.service";
 
 const patchSchema = z.object({
-  nama: z.string().trim().min(2).optional(),
-  nib: z.string().trim().optional().nullable(),
-  kualifikasi_usaha: z.string().trim().optional().nullable(),
-  klasifikasi_usaha: z.string().trim().optional().nullable(),
-  asosiasi: z.string().trim().optional().nullable(),
-  kontak: z.string().trim().optional().nullable(),
-  alamat: z.string().trim().optional().nullable(),
+  nama: z.string().trim().min(2).max(200).optional(),
+  nib: z.string().trim().max(30).optional().nullable(),
+  kualifikasi_usaha: z.enum(["Kecil", "Menengah", "Besar"]).optional().nullable(),
+  klasifikasi_usaha: z.string().trim().max(200).optional().nullable(),
+  asosiasi: z.string().trim().max(150).optional().nullable(),
+  kontak: z.string().trim().max(30).optional().nullable(),
+  alamat: z.string().trim().max(500).optional().nullable(),
   petugas_id: z.string().uuid().optional(),
 });
 
@@ -43,7 +44,7 @@ export const PATCH = withParamApiHandler<{ id: string }>(
           [
             body.nama ?? null,
             body.nib !== undefined,
-            body.nib ?? null,
+            body.nib ? normalizeDigitsId(body.nib) : null,
             body.kualifikasi_usaha !== undefined,
             body.kualifikasi_usaha ?? null,
             body.klasifikasi_usaha !== undefined,

@@ -45,6 +45,7 @@ export default function PortalSdmPage() {
   const [statusFilter, setStatusFilter] = useState("");
 
   const [showSdmModal, setShowSdmModal] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [nama, setNama] = useState("");
   const [nik, setNik] = useState("");
@@ -70,6 +71,8 @@ export default function PortalSdmPage() {
       setItems(res.items);
     } catch (err) {
       await swalError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -115,6 +118,8 @@ export default function PortalSdmPage() {
 
   async function saveSdm(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     try {
       if (editId) {
         await apiFetch(`/api/sdm/${editId}`, {
@@ -153,12 +158,15 @@ export default function PortalSdmPage() {
       );
     } catch (err) {
       await swalError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
   async function saveCert(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedSdmId) return;
+    if (!selectedSdmId || busy) return;
+    setBusy(true);
     try {
       await apiFetch("/api/sdm/sertifikat", {
         method: "POST",
@@ -187,6 +195,8 @@ export default function PortalSdmPage() {
       await swalSuccess("Sertifikat ditambahkan dan menunggu verifikasi.");
     } catch (err) {
       await swalError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 

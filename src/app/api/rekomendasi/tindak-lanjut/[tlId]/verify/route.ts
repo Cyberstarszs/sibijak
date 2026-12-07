@@ -112,7 +112,7 @@ export const POST = withParamApiHandler<{ tlId: string }>(
           entitasId: params.tlId,
           nilaiLama: { status_verifikasi: cur.status_verifikasi },
           nilaiBaru: {
-            status_verifikasi: body.keputusan,
+            status_verifikasi: nextStatus,
             alasan: body.alasan ?? null,
             rekomendasiStatus,
           },
@@ -121,7 +121,7 @@ export const POST = withParamApiHandler<{ tlId: string }>(
 
         return {
           id: params.tlId,
-          status_verifikasi: body.keputusan,
+          status_verifikasi: nextStatus,
           rekomendasi_status: rekomendasiStatus,
         };
       }

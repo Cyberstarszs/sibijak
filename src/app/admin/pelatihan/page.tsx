@@ -322,7 +322,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "perencanaan" ? "active" : ""}`}
           onClick={() => setTab("perencanaan")}
         >
-          Perencanaan Target TKK
+          Perencanaan Pelatihan
         </button>
         <button
           type="button"
@@ -331,7 +331,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "kegiatan" ? "active" : ""}`}
           onClick={() => setTab("kegiatan")}
         >
-          Kegiatan &amp; Peserta Pelatihan ({kegiatan.length})
+          Dashboard Pelatihan ({kegiatan.length})
         </button>
         <button
           type="button"
@@ -340,7 +340,7 @@ export default function AdminPelatihanPage() {
           className={`tab-btn ${tab === "rekap" ? "active" : ""}`}
           onClick={() => setTab("rekap")}
         >
-          Rekapitulasi Capaian
+          Rekapitulasi TKK Pelatihan
         </button>
       </div>
 
@@ -365,7 +365,7 @@ export default function AdminPelatihanPage() {
                 value={tahunFilter}
                 onChange={(e) => setTahunFilter(e.target.value)}
               >
-                <option value="">Semua tahun</option>
+                <option value="">Semua Tahun</option>
                 {tahunOptions.map((th) => (
                   <option key={th} value={th}>{th}</option>
                 ))}
@@ -382,19 +382,17 @@ export default function AdminPelatihanPage() {
                   <option key={m.kode} value={m.kode}>{m.nama}</option>
                 ))}
               </AppSelect>
-              {(kegSearch || tahunFilter || metodeFilter) && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setKegSearch("");
-                    setTahunFilter("");
-                    setMetodeFilter("");
-                  }}
-                >
-                  Reset
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setKegSearch("");
+                  setTahunFilter("");
+                  setMetodeFilter("");
+                }}
+              >
+                Reset
+              </button>
             </div>
             <div className="filter-toolbar-actions">
               {selectedIds.length > 0 && (
@@ -402,6 +400,9 @@ export default function AdminPelatihanPage() {
                   Hapus Terpilih ({selectedIds.length})
                 </button>
               )}
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab("rekap")}>
+                Lihat Rekap Pelatihan
+              </button>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddPel(true)}>
                 <Plus size={14} strokeWidth={1.75} />
                 <span>Tambah Pelatihan</span>
@@ -457,18 +458,19 @@ export default function AdminPelatihanPage() {
                         }}
                       />
                     </th>
+                    <th>#</th>
                     <th>Tahun</th>
-                    <th>Nama Kegiatan</th>
+                    <th>Nama Kegiatan Pelatihan</th>
                     <th>Metode</th>
+                    <th>Lokasi</th>
                     <th>L</th>
                     <th>P</th>
-                    <th>Total</th>
                     <th>Laporan</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredKegiatan.map((k) => (
+                  {filteredKegiatan.map((k, kIdx) => (
                     <tr key={k.id}>
                       <td>
                         <input
@@ -483,6 +485,7 @@ export default function AdminPelatihanPage() {
                           }
                         />
                       </td>
+                      <td className="mono">{kIdx + 1}</td>
                       <td className="mono">{k.tahun}</td>
                       <td>
                         <CompactCell
@@ -508,9 +511,9 @@ export default function AdminPelatihanPage() {
                         />
                       </td>
                       <td className="mono">{k.metode}</td>
+                      <td><CompactCell text={k.lokasi} maxWidth="150px" title="Lokasi" /></td>
                       <td className="mono">{k.peserta_l}</td>
                       <td className="mono">{k.peserta_p}</td>
-                      <td className="mono">{k.jumlah_peserta}</td>
                       <td>
                         <div className="table-cell-row">
                           <StatusBadge status={k.status_verifikasi ?? "DRAFT"} />
@@ -630,8 +633,8 @@ export default function AdminPelatihanPage() {
                 value={planStatusFilter}
                 onChange={(e) => setPlanStatusFilter(e.target.value)}
               >
-                <option value="">Semua status</option>
-                <option value="DRAFT">Draf</option>
+                <option value="">Semua Status</option>
+                <option value="DRAFT">Menunggu Verifikasi</option>
                 <option value="TERVERIFIKASI">Terverifikasi</option>
                 <option value="DITOLAK">Ditolak</option>
               </AppSelect>
@@ -675,17 +678,17 @@ export default function AdminPelatihanPage() {
                 }}
               >
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Tambah Target</span>
+                <span>Tambah Data</span>
               </button>
             </div>
           </div>
 
           <div className="table-wrap">
             {perencanaan.length === 0 ? (
-              <EmptyState text="Belum ada target tahunan. Klik Tambah Target untuk memulai." />
+              <EmptyState text="Belum ada target tahunan. Klik Tambah Data untuk memulai." />
             ) : (
               <table className="table">
-                <thead><tr><th>Tahun</th><th>Target TKK</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>No</th><th>Target Pelaksanaan</th><th>Tahun</th><th>Dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                   {perencanaan
                     .filter((p) => {
@@ -694,10 +697,11 @@ export default function AdminPelatihanPage() {
                       if (!q) return true;
                       return String(p.tahun).includes(q) || p.status_verifikasi.toLowerCase().includes(q);
                     })
-                    .map((p) => (
+                    .map((p, pIdx) => (
                     <tr key={p.id}>
-                      <td className="mono">{p.tahun}</td>
+                      <td className="mono">{pIdx + 1}</td>
                       <td className="mono">{p.target}</td>
+                      <td className="mono">{p.tahun}</td>
                       <td>
                         <div className="table-actions">
                           {p.file_id && (
@@ -816,6 +820,9 @@ export default function AdminPelatihanPage() {
               </AppSelect>
             </div>
             <div className="filter-toolbar-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab("kegiatan")}>
+                Laporan Pelatihan
+              </button>
               <a
                 href={`/api/export?table=rekap_pelatihan&format=xlsx${tahunFilter ? `&tahun=${tahunFilter}` : ""}`}
                 className="btn btn-secondary btn-sm"
@@ -842,23 +849,25 @@ export default function AdminPelatihanPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Tahun</th>
-                    <th>Target TKK</th>
+                    <th>No</th>
+                    <th>Target</th>
                     <th>Terpenuhi</th>
                     <th>Total TKK</th>
                     <th>Capaian</th>
+                    <th>Tahun</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rekap.map((r) => (
+                  {rekap.map((r, rIdx) => (
                     <tr key={r.tahun}>
-                      <td className="mono">{r.tahun}</td>
+                      <td className="mono">{rIdx + 1}</td>
                       <td className="mono">{r.target ?? "Belum tersedia"}</td>
                       <td className="mono">{r.terpenuhi}</td>
                       <td className="mono">{r.total_tkk}</td>
                       <td className="mono" style={{ fontWeight: 600 }}>
                         {r.capaian_persen === null ? "Belum tersedia" : `${r.capaian_persen}%`}
                       </td>
+                      <td className="mono">{r.tahun}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1356,7 +1365,7 @@ export default function AdminPelatihanPage() {
         >
           <div className="grid-2">
             <div>
-              <label className="label" htmlFor="pp-thn">Tahun *</label>
+              <label className="label" htmlFor="pp-thn">Tahun Anggaran *</label>
               <YearSelect
                 id="pp-thn"
                 required
@@ -1366,7 +1375,7 @@ export default function AdminPelatihanPage() {
               />
             </div>
             <div>
-              <label className="label" htmlFor="pp-tgt">Target Peserta *</label>
+              <label className="label" htmlFor="pp-tgt">Jumlah Target Pelaksanaan Pelatihan dan/atau Sertifikasi *</label>
               <input id="pp-tgt" type="number" min={0} className="input mono" required value={planTarget} onChange={(e) => setPlanTarget(Number(e.target.value))} />
             </div>
           </div>

@@ -53,7 +53,7 @@ export const POST = withApiHandler(async (req, { ip }) => {
     const generated = generateTotpSecret(session.email);
     const pendingEncrypted = encryptSensitive(generated.secretBase32);
 
-    const nextSessionVersion = await withTx(
+    await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
       const cur = await client.query<{ mfa_secret: string | null }>(
@@ -173,8 +173,8 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const nextSessionVersion = await withTx(
     { role: "ADMIN_DINAS", userId: session.userId },
     async (client) => {
-    const cur = await client.query<{ password_hash: string; mfa_secret: string | null }>(
-      "SELECT password_hash, mfa_secret FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    const cur = await client.query<{ password_hash: string; mfa_secret: string | null; last_totp_step: string | null }>(
+      "SELECT password_hash, mfa_secret, last_totp_step FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
       [session.userId]
     );
     if (cur.rowCount === 0) {
@@ -186,9 +186,12 @@ export const POST = withApiHandler(async (req, { ip }) => {
     }
     if (cur.rows[0].mfa_secret) {
       const secretBase32 = decodeStoredMfaSecret(cur.rows[0].mfa_secret);
-      const totpCheck = body.code ? verifyTotpCodeWithStep(secretBase32, body.code) : { valid: false };
-      if (!totpCheck.valid) {
+      const totpCheck = body.code ? verifyTotpCodeWithStep(secretBase32, body.code) : { valid: false as const, step: 0 };
+      if (!totpCheck.valid || totpCheck.step === null) {
         throw new ValidationError("Kode TOTP aktif wajib diisi dengan benar untuk menonaktifkan MFA");
+      }
+      if (cur.rows[0].last_totp_step !== null && totpCheck.step <= Number(cur.rows[0].last_totp_step)) {
+        throw new ValidationError("Kode TOTP sudah pernah digunakan. Tunggu kode berikutnya.");
       }
     }
 

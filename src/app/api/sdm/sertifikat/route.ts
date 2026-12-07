@@ -119,13 +119,27 @@ export const PATCH = withApiHandler(async (req, { ip }) => {
   const res = await withTx(
     { role: session.role, userId: session.userId, pemohonId: session.pemohonId },
     async (client) => {
-      const cur = await client.query<{ id: string; status_verifikasi: string }>(
-        "SELECT id, status_verifikasi FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+      const cur = await client.query<{
+        id: string;
+        status_verifikasi: string;
+        tanggal_terbit: string | null;
+        tanggal_berlaku: string | null;
+      }>(
+        `SELECT id, status_verifikasi, tanggal_terbit::text, tanggal_berlaku::text
+         FROM pemohon_sdm_sertifikat WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [body.id]
       );
       if (cur.rowCount === 0) throw new NotFoundError("Sertifikat tidak ditemukan");
       if (!isAdmin && cur.rows[0].status_verifikasi === "TERVERIFIKASI") {
         throw new ForbiddenError("Sertifikat terverifikasi hanya dapat diubah Admin Dinas");
+      }
+
+      const effectiveTerbit =
+        body.tanggal_terbit !== undefined ? body.tanggal_terbit : cur.rows[0].tanggal_terbit;
+      const effectiveBerlaku =
+        body.tanggal_berlaku !== undefined ? body.tanggal_berlaku : cur.rows[0].tanggal_berlaku;
+      if (effectiveTerbit && effectiveBerlaku && effectiveBerlaku < effectiveTerbit) {
+        throw new ValidationError("Tanggal berlaku sertifikat tidak boleh lebih awal dari tanggal terbit");
       }
 
       if (!isAdmin && body.file_id) {

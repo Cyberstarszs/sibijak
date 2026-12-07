@@ -110,6 +110,17 @@ export function toErrorResponse(err: unknown): NextResponse {
       { status: 400 }
     );
   }
+  if (pgErr?.code === "22007" || pgErr?.code === "22008" || pgErr?.code === "22001" || pgErr?.code === "22P02") {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Format atau panjang nilai input tidak valid",
+        },
+      },
+      { status: 400 }
+    );
+  }
   if (pgErr?.code === "42501") {
     return NextResponse.json(
       {

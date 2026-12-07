@@ -23,16 +23,12 @@ export const env = {
   },
   get sessionSecret(): string {
     const val = process.env.SESSION_SECRET;
-    if (
-      !val ||
-      val.length < 32 ||
-      (process.env.NODE_ENV === "production" &&
-        val.startsWith("ganti_dengan_"))
-    ) {
-      if (process.env.NODE_ENV === "production") {
-        throw new Error("SESSION_SECRET minimal 32 karakter acak wajib diisi");
+    const isPlaceholder = Boolean(val && (val.startsWith("ganti_dengan_") || /^<.*>$/.test(val.trim())));
+    if (!val || val.length < 32 || (process.env.NODE_ENV === "production" && isPlaceholder)) {
+      if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+        return "sipjaki_pamekasan_dev_session_secret_key_2026_secure";
       }
-      return "sipjaki_pamekasan_dev_session_secret_key_2026_secure";
+      throw new Error("SESSION_SECRET minimal 32 karakter acak wajib diisi");
     }
     return val;
   },

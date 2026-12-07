@@ -19,10 +19,10 @@ export const GET = withApiHandler(async (req) => {
 });
 
 const createSchema = z.object({
-  nama: z.string().trim().min(2),
-  nip: z.string().trim().min(5),
-  jabatan: z.string().trim().min(2),
-  peran: z.string().trim().min(2),
+  nama: z.string().trim().min(2).max(150),
+  nip: z.string().trim().min(5).max(50),
+  jabatan: z.string().trim().min(2).max(150),
+  peran: z.string().trim().min(2).max(100),
   aktif: z.boolean().default(true),
   petugas_id: z.string().uuid().optional(),
 });

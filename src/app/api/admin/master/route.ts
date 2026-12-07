@@ -5,8 +5,8 @@ import { requireAdmin } from "@/lib/auth";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 
 export const GET = withApiHandler(async (req) => {
-  await requireAdmin(req);
-  const data = await withTx({ role: "ADMIN_DINAS" }, async (client) => {
+  const session = await requireAdmin(req);
+  const data = await withTx({ role: "ADMIN_DINAS", userId: session.userId }, async (client) => {
     const wilayah = await client.query("SELECT provinsi, kabupaten FROM konfigurasi_wilayah WHERE id = 1");
     const tahun = await client.query("SELECT * FROM konfigurasi_tahun ORDER BY tahun DESC");
     const sumberDana = await client.query("SELECT * FROM master_sumber_dana ORDER BY aktif DESC, nama");
@@ -34,13 +34,13 @@ export const GET = withApiHandler(async (req) => {
 const masterActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("ADD_HOLIDAY"),
-    tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    keterangan: z.string().trim().min(2),
+    tanggal: z.string().date("Format tanggal harus YYYY-MM-DD yang valid"),
+    keterangan: z.string().trim().min(2).max(200),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("DELETE_HOLIDAY"),
-    tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    tanggal: z.string().date("Format tanggal harus YYYY-MM-DD yang valid"),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
@@ -48,49 +48,49 @@ const masterActionSchema = z.discriminatedUnion("type", [
     tahun: z.coerce.number().int().min(2000).max(2100),
     aktif: z.boolean().default(true),
     kecelakaan_nihil: z.boolean().optional(),
-    kecelakaan_nihil_catatan: z.string().optional().nullable(),
+    kecelakaan_nihil_catatan: z.string().trim().max(500).optional().nullable(),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPDATE_WILAYAH"),
-    provinsi: z.string().trim().min(2),
-    kabupaten: z.string().trim().min(2),
+    provinsi: z.string().trim().min(2).max(100),
+    kabupaten: z.string().trim().min(2).max(100),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPSERT_SUMBER_DANA"),
-    kode: z.string().trim().min(1),
-    nama: z.string().trim().min(2),
+    kode: z.string().trim().min(1).max(50),
+    nama: z.string().trim().min(2).max(150),
     dalam_kewenangan_kabupaten: z.boolean().default(true),
     aktif: z.boolean().default(true),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPSERT_JENIS_KONTRAK"),
-    kode: z.string().trim().min(1),
-    nama: z.string().trim().min(2),
+    kode: z.string().trim().min(1).max(50),
+    nama: z.string().trim().min(2).max(150),
     aktif: z.boolean().default(true),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPSERT_KUALIFIKASI"),
-    kode: z.string().trim().min(1),
-    nama: z.string().trim().min(2),
+    kode: z.string().trim().min(1).max(50),
+    nama: z.string().trim().min(2).max(150),
     dalam_kewenangan_kabupaten: z.boolean().default(true),
     aktif: z.boolean().default(true),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPSERT_KATEGORI_PERATURAN"),
-    kode: z.string().trim().min(1),
-    nama: z.string().trim().min(2),
+    kode: z.string().trim().min(1).max(50),
+    nama: z.string().trim().min(2).max(150),
     aktif: z.boolean().default(true),
     petugas_id: z.string().uuid().optional(),
   }),
   z.object({
     type: z.literal("UPSERT_METODE_PELATIHAN"),
-    kode: z.string().trim().min(1),
-    nama: z.string().trim().min(2),
+    kode: z.string().trim().min(1).max(50),
+    nama: z.string().trim().min(2).max(150),
     aktif: z.boolean().default(true),
     petugas_id: z.string().uuid().optional(),
   }),

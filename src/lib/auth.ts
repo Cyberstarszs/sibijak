@@ -113,7 +113,13 @@ export function extractRawTokenFromRequest(req: Request): string | undefined {
   const match = cookieHeader.match(
     new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_NAME}=([^;]+)`)
   );
-  if (match) return decodeURIComponent(match[1]);
+  if (match) {
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return undefined;
+    }
+  }
   const auth = req.headers.get("authorization");
   if (auth?.startsWith("Bearer ")) {
     return auth.slice(7).trim();
@@ -223,12 +229,37 @@ export function assertCsrfIfCookieAuth(req: Request): void {
   ).test(cookieHeader);
   if (!hasSessionCookie) return;
 
+  const origin = req.headers.get("origin");
+  const expectedHost = req.headers.get("host") || new URL(req.url).host;
+  if (origin && origin !== "null") {
+    try {
+      if (new URL(origin).host !== expectedHost) {
+        throw new ForbiddenError("Origin permintaan tidak sesuai");
+      }
+    } catch (err) {
+      if (err instanceof ForbiddenError) throw err;
+      throw new ForbiddenError("Origin permintaan tidak valid");
+    }
+  }
+
   const csrfHeader = req.headers.get("x-csrf-token");
   const match = cookieHeader.match(
     new RegExp(`(?:^|;\\s*)${CSRF_COOKIE_NAME}=([^;]+)`)
   );
-  const csrfCookie = match ? decodeURIComponent(match[1]) : null;
-  if (!csrfCookie || !csrfHeader || csrfHeader !== csrfCookie) {
+  let csrfCookie: string | null = null;
+  if (match) {
+    try {
+      csrfCookie = decodeURIComponent(match[1]);
+    } catch {
+      throw new ForbiddenError("Token CSRF tidak valid");
+    }
+  }
+  if (!csrfCookie || !csrfHeader) {
+    throw new ForbiddenError("Token CSRF tidak valid atau tidak disertakan");
+  }
+  const bufA = Buffer.from(csrfHeader, "utf8");
+  const bufB = Buffer.from(csrfCookie, "utf8");
+  if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
     throw new ForbiddenError("Token CSRF tidak valid atau tidak disertakan");
   }
 }

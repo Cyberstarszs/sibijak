@@ -49,10 +49,16 @@ export const rejectReasonSchema = z
   .min(10, "INV-03: Alasan penolakan/pembatalan wajib minimal 10 karakter");
 
 export function assertNotFutureDateWib(dateInput: string | Date, label: string): void {
-  const dateStr =
-    typeof dateInput === "string"
-      ? dateInput.slice(0, 10)
-      : toWibDateString(dateInput);
+  let dateStr: string;
+  if (typeof dateInput === "string") {
+    const trimmed = dateInput.trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed) || Number.isNaN(Date.parse(`${trimmed}T00:00:00Z`))) {
+      throw new ValidationError(`Format ${label} harus YYYY-MM-DD yang valid`);
+    }
+    dateStr = trimmed;
+  } else {
+    dateStr = toWibDateString(dateInput);
+  }
   const todayWib = toWibDateString(new Date());
   if (dateStr > todayWib) {
     throw new ValidationError(

@@ -8,8 +8,12 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const formData = await req.formData();
   const file = formData.get("file");
   const partialImport = formData.get("partial") === "true";
-  const petugasId =
-    getPetugasIdFromReq(req) ?? (formData.get("petugas_id")?.toString() ?? "");
+  const petugasId = getPetugasIdFromReq(req, {
+    petugas_id: formData.get("petugas_id")?.toString() ?? null,
+  });
+  if (!petugasId) {
+    throw new ValidationError("Petugas penanggung jawab wajib dipilih (INV-16)");
+  }
 
   if (!(file instanceof File)) {
     throw new ValidationError("Berkas Excel wajib diunggah");

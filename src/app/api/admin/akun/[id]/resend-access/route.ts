@@ -12,7 +12,10 @@ const resendSchema = z
 export const POST = withParamApiHandler<{ id: string }>(
   async (req, { ip, params }) => {
     const session = await requireAdmin(req);
-    const raw = await parseJson(req).catch(() => ({}));
+    const hasBody =
+      req.headers.get("content-type") !== null ||
+      (req.headers.get("content-length") !== null && req.headers.get("content-length") !== "0");
+    const raw = hasBody ? await parseJson(req) : {};
     const body = resendSchema.parse(raw);
     const petugasId = getPetugasIdFromReq(req, body) ?? "";
 

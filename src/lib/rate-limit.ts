@@ -52,6 +52,8 @@ export function resetRateLimitsForTest(): void {
  * Mengambil IP klien secara aman. Header X-Forwarded-For / X-Real-IP hanya dipercaya
  * bila TRUST_PROXY=true (mencegah bypass rate-limit lewat rotasi header, hunt-brute-force).
  */
+import crypto from "node:crypto";
+
 export function getClientIp(req: Request): string {
   if (env.trustProxy) {
     const forwarded = req.headers.get("x-forwarded-for");
@@ -67,5 +69,7 @@ export function getClientIp(req: Request): string {
     const realIp = req.headers.get("x-real-ip");
     if (realIp) return realIp.trim();
   }
-  return "direct-client";
+  const ua = req.headers.get("user-agent")?.trim() ?? "unknown";
+  const uaHash = crypto.createHash("sha256").update(ua).digest("hex").slice(0, 16);
+  return `direct:${uaHash}`;
 }

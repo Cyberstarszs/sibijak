@@ -9,7 +9,12 @@ import { saveUploadedBuffer } from "@/lib/storage";
 export const POST = withApiHandler(async (req, { ip }) => {
   const session = await requireAdminOrVerifiedPublik(req);
   checkRateLimit(`upload:${session.userId}:${ip}`, 30, 15 * 60 * 1000);
-  const formData = await req.formData();
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch {
+    throw new ValidationError("Permintaan harus berupa multipart/form-data yang valid");
+  }
   const fileEntry = formData.get("file");
   const sensitiveKtp = formData.get("sensitive") === "true";
 

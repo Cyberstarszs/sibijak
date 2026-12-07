@@ -14,7 +14,7 @@ export const GET = withParamApiHandler<{ id: string }>(
         const res = await client.query(
           `SELECT o.*, pem.nama AS pemohon_nama, pem.jenis_pemohon
            FROM objek o
-           LEFT JOIN pemohon pem ON pem.id = o.pemohon_id
+           LEFT JOIN pemohon pem ON pem.id = o.pemohon_id AND pem.deleted_at IS NULL
            WHERE o.id = $1 AND o.deleted_at IS NULL`,
           [params.id]
         );

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError } from "@/lib/errors";
+import { ConflictError, NotFoundError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
 
@@ -70,6 +70,22 @@ export const DELETE = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
+        const locked = await client.query<{ id: string }>(
+          `SELECT si.id
+           FROM simak_isian si
+           LEFT JOIN rekomendasi r ON r.simak_isian_id = si.id AND r.deleted_at IS NULL
+           WHERE si.permintaan_id = $1
+             AND si.deleted_at IS NULL
+             AND (si.status_verifikasi = 'TERVERIFIKASI' OR r.id IS NOT NULL)
+           LIMIT 1`,
+          [params.id]
+        );
+        if (locked.rowCount && locked.rowCount > 0) {
+          throw new ConflictError(
+            "INV-13: Permintaan simak yang sudah terverifikasi atau memiliki rekomendasi tidak dapat dihapus"
+          );
+        }
+
         const del = await client.query<{ id: string }>(
           `UPDATE permintaan_simak
            SET deleted_at = NOW(), updated_at = NOW(), updated_by = $1

@@ -913,10 +913,10 @@ export default function AdminPengawasanTertibPage() {
     <>
       <div className="tabs" role="tablist" aria-label="Tahapan Pengawasan">
         {[
-          { key: "perencanaan" as const, label: "1. Perencanaan Pengawasan" },
-          { key: "simak" as const, label: "2. Pelaksanaan Pengawasan" },
-          { key: "rekomendasi" as const, label: "3. Rekomendasi & Tindak Lanjut" },
-          { key: "pelaporan" as const, label: "4. Pelaporan Pengawasan" },
+          { key: "perencanaan" as const, label: "Perencanaan Pengawasan" },
+          { key: "simak" as const, label: "Pelaksanaan Pengawasan" },
+          { key: "rekomendasi" as const, label: "Rekomendasi dan Tindak Lanjut" },
+          { key: "pelaporan" as const, label: "Pelaporan" },
         ].map((st) => (
           <button
             key={st.key}
@@ -2060,21 +2060,16 @@ export default function AdminPengawasanTertibPage() {
                 />
               </div>
               <AppSelect compact style={{ width: "178px" }} aria-label="Filter status simak" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}>
-                <option value="">Semua status</option>
+                <option value="">Semua Status</option>
+                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
+                <option value="TERVERIFIKASI">Verified</option>
+                <option value="DITOLAK">Rejected</option>
                 <option value="DRAFT">Draf</option>
                 <option value="DIMINTA">Diminta</option>
-                <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
-                <option value="TERVERIFIKASI">Terverifikasi</option>
-                <option value="DITOLAK">Ditolak</option>
                 <option value="TIDAK_MENYAMPAIKAN">Tidak Menyampaikan</option>
                 <option value="LEWAT_TENGGAT_PERBAIKAN">Lewat Tenggat Perbaikan</option>
               </AppSelect>
-              <AppSelect compact style={{ width: "126px" }} aria-label="Filter tahun simak" value={filterTahun} onChange={(e) => { setFilterTahun(e.target.value); setPage(1); }}>
-                <option value="">Semua tahun</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-              </AppSelect>
+              <YearSelect compact emptyLabel="Semua Tahun" style={{ width: "134px" }} aria-label="Filter tahun simak" value={filterTahun} onChangeYear={(y) => { setFilterTahun(y); setPage(1); }} />
               <AppSelect compact style={{ width: "106px" }} aria-label="Jumlah baris" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
                 <option value={10}>10 / hal</option>
                 <option value={25}>25 / hal</option>
@@ -2178,14 +2173,16 @@ export default function AdminPengawasanTertibPage() {
                   </p>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setShowSimakDocsModal(true)}
-                  >
-                    <FileCheck2 size={15} strokeWidth={1.75} />
-                    <span>Lihat Dokumen</span>
-                  </button>
+                  {cfg.enumVal === "USAHA" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setShowSimakDocsModal(true)}
+                    >
+                      <FileCheck2 size={15} strokeWidth={1.75} />
+                      <span>Lihat Dokumen</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -2252,9 +2249,9 @@ export default function AdminPengawasanTertibPage() {
           {(() => {
             const activeSimakDef = activeKode ? simakDefs.find((d) => d.kode === activeKode) : null;
             const dynamicScalarCols = activeSimakDef
-              ? activeSimakDef.fields.filter((f) => f.tipe !== "TABLE" && f.tipe !== "TEXTAREA").slice(0, 6)
+              ? activeSimakDef.fields.filter((f) => f.tipe !== "TABLE" && f.tipe !== "TEXTAREA")
               : [];
-            const colCount = dynamicScalarCols.length > 0 ? dynamicScalarCols.length + 4 : 6;
+            const colCount = dynamicScalarCols.length > 0 ? dynamicScalarCols.length + 5 : 6;
             return (
               <div className="table-wrap" style={{ overflowX: "auto" }}>
                 <table className="table">
@@ -2262,6 +2259,7 @@ export default function AdminPengawasanTertibPage() {
                     <tr>
                       {dynamicScalarCols.length > 0 ? (
                         <>
+                          <th>No</th>
                           <th>Objek</th>
                           {dynamicScalarCols.map((col) => (
                             <th key={col.kunci}>{col.label}</th>
@@ -2290,10 +2288,11 @@ export default function AdminPengawasanTertibPage() {
                         </td>
                       </tr>
                     ) : (
-                      simakData.items.map((r) => (
+                      simakData.items.map((r, rIdx) => (
                         <tr key={r.id}>
                           {dynamicScalarCols.length > 0 ? (
                             <>
+                              <td className="mono">{(page - 1) * pageSize + rIdx + 1}</td>
                               <td>
                                 <CompactCell
                                   text={r.objek_nama}
@@ -2997,33 +2996,30 @@ export default function AdminPengawasanTertibPage() {
                   value={rekStatusFilter}
                   onChange={(e) => setRekStatusFilter(e.target.value)}
                 >
-                  <option value="">Semua status rekomendasi</option>
+                  <option value="">Semua Status</option>
                   <option value="DRAFT">Draf</option>
                   <option value="MENUNGGU_TINDAK_LANJUT">Menunggu Tindak Lanjut</option>
                   <option value="LEWAT_TENGGAT">Lewat Tenggat</option>
                   <option value="SELESAI">Selesai</option>
                 </AppSelect>
-                <input
-                  type="number"
-                  className="input input-compact mono"
-                  style={{ width: "110px" }}
-                  placeholder="Tahun"
+                <YearSelect
+                  compact
+                  emptyLabel="Semua Tahun"
+                  style={{ width: "134px" }}
                   aria-label="Filter tahun rekomendasi"
                   value={rekTahunFilter}
-                  onChange={(e) => setRekTahunFilter(e.target.value)}
+                  onChangeYear={setRekTahunFilter}
                 />
-                {(rekStatusFilter || rekTahunFilter) && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      setRekStatusFilter("");
-                      setRekTahunFilter("");
-                    }}
-                  >
-                    Reset
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setRekStatusFilter("");
+                    setRekTahunFilter("");
+                  }}
+                >
+                  Reset
+                </button>
                 <span className="mono" style={{ fontSize: "12.5px", color: "var(--ink-muted)" }}>
                   {rekData?.items.length ?? 0} rekomendasi
                 </span>
@@ -3049,6 +3045,7 @@ export default function AdminPengawasanTertibPage() {
                 <table className="table">
                   <thead>
                     <tr>
+                      <th>No</th>
                       <th>Simak</th>
                       <th>Objek</th>
                       <th>Tindakan</th>
@@ -3059,11 +3056,12 @@ export default function AdminPengawasanTertibPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rekData.items.map((r) => {
+                    {rekData.items.map((r, rIdx) => {
                       const hasVerifiedTl = r.tindak_lanjut.some((t) => t.status_verifikasi === "TERVERIFIKASI");
                       const hasPendingTl = r.tindak_lanjut.some((t) => t.status_verifikasi === "MENUNGGU_VERIFIKASI");
                       return (
                         <tr key={r.id}>
+                          <td className="mono">{rIdx + 1}</td>
                           <td className="mono">{r.kode_simak}</td>
                           <td>
                             <CompactCell
@@ -3647,12 +3645,18 @@ export default function AdminPengawasanTertibPage() {
                   </button>
                 ))}
               </div>
-              <AppSelect compact style={{ width: "130px" }} aria-label="Filter tahun laporan" value={lapTahunFilter} onChange={(e) => setLapTahunFilter(e.target.value)}>
-                <option value="">Semua tahun</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-              </AppSelect>
+              <YearSelect compact emptyLabel="Semua Tahun" style={{ width: "134px" }} aria-label="Filter tahun laporan" value={lapTahunFilter} onChangeYear={setLapTahunFilter} />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setLapTab("SEMUA");
+                  setLapTahunFilter("");
+                  setSelectedLapIds([]);
+                }}
+              >
+                Reset
+              </button>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               {selectedLapIds.length > 0 && (
@@ -3736,15 +3740,17 @@ export default function AdminPengawasanTertibPage() {
                         onChange={(e) => setSelectedLapIds(e.target.checked ? lapItems.map((l) => l.id) : [])}
                       />
                     </th>
-                    <th>Jenis</th>
-                    <th>Periode</th>
-                    <th>Judul</th>
+                    <th>No</th>
+                    <th>Jenis Laporan</th>
+                    <th>Nama Laporan</th>
+                    <th>Tahun</th>
+                    <th>Dokumen</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {lapItems.map((l) => (
+                  {lapItems.map((l, lIdx) => (
                     <tr key={l.id}>
                       <td>
                         <input
@@ -3758,18 +3764,27 @@ export default function AdminPengawasanTertibPage() {
                           }
                         />
                       </td>
+                      <td className="mono">{lIdx + 1}</td>
                       <td className="mono">{l.jenis}</td>
-                      <td className="mono">{l.tahun} / {l.periode ?? "-"}</td>
                       <td>
                         <CompactCell
                           text={l.judul}
                           title="Detail Laporan"
                           details={[
                             { label: "Judul", value: l.judul },
+                            { label: "Periode", value: l.periode },
                             { label: "Sumber", value: l.dihasilkan_otomatis ? "Otomatis" : "Manual" },
                             { label: "Alasan Tolak", value: l.alasan_tolak },
                           ]}
                         />
+                      </td>
+                      <td className="mono">{l.tahun}</td>
+                      <td>
+                        {l.file_id ? (
+                          <a href={`/api/files/${l.file_id}`} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                            Lihat
+                          </a>
+                        ) : "-"}
                       </td>
                       <td><StatusBadge status={l.status} /></td>
                       <td>

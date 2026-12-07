@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withParamApiHandler } from "@/lib/http";
 import { uuidSchema } from "@/lib/validation";
 
@@ -25,11 +25,14 @@ export const POST = withParamApiHandler<{ id: string }>(
     const res = await withTx(
       { role: "ADMIN_DINAS", userId: session.userId },
       async (client) => {
-        const ren = await client.query<{ id: string }>(
-          "SELECT id FROM rencana WHERE id = $1 AND deleted_at IS NULL",
+        const ren = await client.query<{ id: string; status: string }>(
+          "SELECT id, status FROM rencana WHERE id = $1 AND deleted_at IS NULL",
           [params.id]
         );
         if (ren.rowCount === 0) throw new NotFoundError("Rencana tidak ditemukan");
+        if (ren.rows[0].status === "SELESAI") {
+          throw new ConflictError("Rencana berstatus SELESAI tidak dapat diubah");
+        }
 
         const obj = await client.query<{
           dalam_kewenangan: boolean;

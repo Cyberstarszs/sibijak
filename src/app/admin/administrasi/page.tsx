@@ -231,7 +231,7 @@ export default function AdminAdministrasiPage() {
               >
                 <option value="">Semua tipe</option>
                 <option value="TERDAFTAR">Terdaftar</option>
-                <option value="TAMU">Tamu</option>
+                <option value="TAMU_BELUM_TERDAFTAR">Tamu</option>
               </AppSelect>
             </div>
             <div className="filter-toolbar-actions">
@@ -288,12 +288,17 @@ export default function AdminAdministrasiPage() {
                 <thead>
                   <tr>
                     <th style={{ width: "36px" }}>
-                      <input
-                        type="checkbox"
-                        aria-label="Pilih semua rekanan"
-                        checked={akunList.length > 0 && akunList.every((a) => selectedAkunIds.includes(a.id))}
-                        onChange={(e) => setSelectedAkunIds(e.target.checked ? akunList.map((a) => a.id) : [])}
-                      />
+                      {(() => {
+                        const visibleAkun = akunList.filter((a) => !akunRegFilter || a.status_registrasi === akunRegFilter);
+                        return (
+                          <input
+                            type="checkbox"
+                            aria-label="Pilih semua rekanan"
+                            checked={visibleAkun.length > 0 && visibleAkun.every((a) => selectedAkunIds.includes(a.id))}
+                            onChange={(e) => setSelectedAkunIds(e.target.checked ? visibleAkun.map((a) => a.id) : [])}
+                          />
+                        );
+                      })()}
                     </th>
                     <th>Perusahaan</th>
                     <th>NIB &amp; Kualifikasi</th>
@@ -1293,7 +1298,7 @@ export default function AdminAdministrasiPage() {
             className="card card-pad"
             style={{ display: "flex", flexDirection: "column", gap: "12px" }}
           >
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Ganti Kredensial Admin</h2>
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>Edit Profile — Ubah Password</h2>
             <div>
               <label className="label" htmlFor="adm-cur-pass">Kata Sandi Saat Ini *</label>
               <input
@@ -1348,7 +1353,7 @@ export default function AdminAdministrasiPage() {
               </div>
             )}
             <div>
-              <button type="submit" className="btn btn-primary btn-sm">Perbarui Kredensial</button>
+              <button type="submit" className="btn btn-primary btn-sm">Perbarui Profil &amp; Password</button>
             </div>
           </form>
         </div>

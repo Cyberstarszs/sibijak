@@ -103,7 +103,7 @@ export default function AdminSijakiPage() {
   const router = useRouter();
   const [tab, setTab] = useTabQueryState(
     "paket",
-    ["paket", "kecelakaan"] as const
+    ["paket", "kecelakaan", "sdm", "objek"] as const
   );
 
   // Redirect old Publikasi tabs cleanly to /admin/publikasi
@@ -563,7 +563,7 @@ export default function AdminSijakiPage() {
           className={`tab-btn ${tab === "paket" ? "active" : ""}`}
           onClick={() => setTab("paket")}
         >
-          Paket Pekerjaan
+          Data Paket Pekerjaan
         </button>
         <button
           type="button"
@@ -572,7 +572,25 @@ export default function AdminSijakiPage() {
           className={`tab-btn ${tab === "kecelakaan" ? "active" : ""}`}
           onClick={() => setTab("kecelakaan")}
         >
-          Kecelakaan Konstruksi
+          Data Kecelakaan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "sdm"}
+          className={`tab-btn ${tab === "sdm" ? "active" : ""}`}
+          onClick={() => setTab("sdm")}
+        >
+          SDM &amp; Sertifikat
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "objek"}
+          className={`tab-btn ${tab === "objek" ? "active" : ""}`}
+          onClick={() => setTab("objek")}
+        >
+          Objek Pengawasan
         </button>
       </div>
 
@@ -620,8 +638,8 @@ export default function AdminSijakiPage() {
                   load(v, paketSearch, 1);
                 }}
               >
-                <option value="">Semua tahun</option>
-                {(tahunList.length > 0 ? tahunList.map((t) => String(t.tahun)) : ["2026", "2025", "2024"]).map((th) => (
+                <option value="">Semua Tahun</option>
+                {(tahunList.length > 0 ? tahunList.map((t) => String(t.tahun)) : ["2026", "2025", "2024", "2023", "2022", "2021", "2020"]).map((th) => (
                   <option key={th} value={th}>{th}</option>
                 ))}
               </AppSelect>
@@ -671,7 +689,7 @@ export default function AdminSijakiPage() {
                   load(paketTahunFilter, paketSearch, 1, paketStatusFilter, paketSumberFilter, v, paketKarakterFilter);
                 }}
               >
-                <option value="">Semua Jenis Kontrak</option>
+                <option value="">Semua Jenis</option>
                 {jenisKontrakList.map((jk) => (
                   <option key={jk.id} value={jk.id}>{jk.nama}</option>
                 ))}
@@ -692,24 +710,22 @@ export default function AdminSijakiPage() {
                 <option value="TAHUN_TUNGGAL">Tahun Tunggal</option>
                 <option value="TAHUN_JAMAK">Tahun Jamak</option>
               </AppSelect>
-              {(paketSearch || paketTahunFilter || paketStatusFilter || paketSumberFilter || paketJenisFilter || paketKarakterFilter) && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setPaketSearch("");
-                    setPaketTahunFilter("");
-                    setPaketStatusFilter("");
-                    setPaketSumberFilter("");
-                    setPaketJenisFilter("");
-                    setPaketKarakterFilter("");
-                    setPaketPage(1);
-                    load("", "", 1, "", "", "", "");
-                  }}
-                >
-                  Reset
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setPaketSearch("");
+                  setPaketTahunFilter("");
+                  setPaketStatusFilter("");
+                  setPaketSumberFilter("");
+                  setPaketJenisFilter("");
+                  setPaketKarakterFilter("");
+                  setPaketPage(1);
+                  load("", "", 1, "", "", "", "");
+                }}
+              >
+                Reset
+              </button>
             </div>
             <div className="filter-toolbar-actions">
               {selectedPaketIds.length > 0 && (
@@ -743,7 +759,7 @@ export default function AdminSijakiPage() {
               </button>
               <a href="/api/paket/template" className="btn btn-secondary btn-sm">Templat</a>
               <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-                <span>Impor Excel</span>
+                <span>Import Excel</span>
                 <input type="file" accept=".xlsx" onChange={handleImportPaket} style={{ display: "none" }} />
               </label>
               <label
@@ -810,10 +826,12 @@ export default function AdminSijakiPage() {
                       />
                     </th>
                     <th>Tahun</th>
-                    <th>Paket</th>
-                    <th>SKPD</th>
-                    <th>Penyedia</th>
+                    <th>Nama Pekerjaan</th>
                     <th>Nilai Kontrak</th>
+                    <th>Progress Fisik (%)</th>
+                    <th>Progress Keuangan (%)</th>
+                    <th>Pengguna Jasa</th>
+                    <th>Penyedia Nama</th>
                     <th>Status</th>
                     <th>Aksi</th>
                   </tr>
@@ -843,7 +861,7 @@ export default function AdminSijakiPage() {
                           details={[
                             { label: "Nama Paket", value: p.nama },
                             { label: "No. Kontrak", value: p.nomor_kontrak, mono: true },
-                            { label: "SKPD", value: p.skpd },
+                            { label: "Pengguna Jasa", value: p.skpd },
                             { label: "Penyedia", value: p.penyedia_nama },
                             { label: "Kewenangan", value: p.dalam_kewenangan ? "Dalam Kabupaten" : "Luar" },
                             { label: "Nilai Kontrak", value: `Rp ${Number(p.nilai_kontrak).toLocaleString("id-ID")}`, mono: true },
@@ -851,11 +869,13 @@ export default function AdminSijakiPage() {
                           ]}
                         />
                       </td>
-                      <td><CompactCell text={p.skpd} maxWidth="160px" title="SKPD" /></td>
-                      <td><CompactCell text={p.penyedia_nama} maxWidth="160px" title="Penyedia" /></td>
                       <td className="mono">
                         Rp {Number(p.nilai_kontrak).toLocaleString("id-ID")}
                       </td>
+                      <td className="mono">{p.progres_fisik ?? 0}%</td>
+                      <td className="mono">{p.progres_keuangan ?? 0}%</td>
+                      <td><CompactCell text={p.skpd} maxWidth="160px" title="Pengguna Jasa" /></td>
+                      <td><CompactCell text={p.penyedia_nama} maxWidth="160px" title="Penyedia Nama" /></td>
                       <td>
                         <div className="table-cell-row">
                           <StatusBadge status={p.status_verifikasi ?? "TERVERIFIKASI"} />
@@ -1626,23 +1646,21 @@ export default function AdminSijakiPage() {
                 value={kecTahunFilter}
                 onChange={(e) => setKecTahunFilter(e.target.value)}
               >
-                <option value="">Semua tahun</option>
-                {(tahunList.length > 0 ? tahunList.map((t) => String(t.tahun)) : ["2026", "2025", "2024"]).map((th) => (
+                <option value="">Semua Tahun</option>
+                {(tahunList.length > 0 ? tahunList.map((t) => String(t.tahun)) : ["2026", "2025", "2024", "2023", "2022", "2021", "2020"]).map((th) => (
                   <option key={th} value={th}>{th}</option>
                 ))}
               </AppSelect>
-              {(kecSearch || kecTahunFilter) && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setKecSearch("");
-                    setKecTahunFilter("");
-                  }}
-                >
-                  Reset
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setKecSearch("");
+                  setKecTahunFilter("");
+                }}
+              >
+                Reset
+              </button>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1660,7 +1678,7 @@ export default function AdminSijakiPage() {
                 }}
               >
                 <Plus size={14} strokeWidth={1.75} />
-                <span>Tambah Data Kecelakaan</span>
+                <span>Tambah Data</span>
               </button>
               <a href="/api/kecelakaan/template" className="btn btn-secondary btn-sm">Templat</a>
               <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
@@ -1679,10 +1697,12 @@ export default function AdminSijakiPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Waktu</th>
-                    <th>Paket Pekerjaan</th>
+                    <th>Pekerjaan</th>
                     <th>Lokasi</th>
-                    <th>Korban &amp; Kerugian</th>
+                    <th>Waktu</th>
+                    <th>Deskripsi</th>
+                    <th>Kerugian</th>
+                    <th>Masalah</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
@@ -1696,7 +1716,6 @@ export default function AdminSijakiPage() {
                     })
                     .map((k) => (
                     <tr key={k.id}>
-                      <td className="mono">{k.waktu.slice(0, 10)}</td>
                       <td>
                         <CompactCell
                           text={k.paket_nama}
@@ -1713,10 +1732,13 @@ export default function AdminSijakiPage() {
                           ]}
                         />
                       </td>
-                      <td><CompactCell text={k.lokasi} maxWidth="180px" title="Lokasi" /></td>
+                      <td><CompactCell text={k.lokasi} maxWidth="160px" title="Lokasi" /></td>
+                      <td className="mono">{k.waktu.slice(0, 10)}</td>
+                      <td><CompactCell text={k.deskripsi} maxWidth="180px" title="Deskripsi" /></td>
                       <td className="mono">
-                        M: {k.korban_meninggal} | L: {k.korban_luka} | Rp {Number(k.kerugian_rupiah).toLocaleString("id-ID")}
+                        Rp {Number(k.kerugian_rupiah).toLocaleString("id-ID")}
                       </td>
+                      <td><CompactCell text={k.masalah ?? "-"} maxWidth="150px" title="Masalah" /></td>
                       <td>
                         <div className="table-actions">
                           <button

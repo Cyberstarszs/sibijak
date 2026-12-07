@@ -354,8 +354,8 @@ export async function getDashboardWilayah(ctx: DbContext, tahun: number) {
            COUNT(*)::int AS total,
            COUNT(*) FILTER (WHERE r.status = 'SELESAI')::int AS selesai
          FROM rekomendasi r
-         JOIN simak_isian si ON si.id = r.simak_isian_id
-         JOIN permintaan_simak ps ON ps.id = si.permintaan_id
+         JOIN simak_isian si ON si.id = r.simak_isian_id AND si.deleted_at IS NULL
+         JOIN permintaan_simak ps ON ps.id = si.permintaan_id AND ps.deleted_at IS NULL
          JOIN simak_definisi sd ON sd.id = ps.simak_definisi_id
          WHERE r.deleted_at IS NULL
            AND sd.jenis_tertib = $2

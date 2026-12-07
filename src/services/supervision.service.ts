@@ -16,6 +16,7 @@ import {
   assertFilesOwnedByUser,
   assertNotFutureDateWib,
   computeAutomaticKewenangan,
+  httpUrlSchema,
   rejectReasonSchema,
   stripDangerousKeys,
   uuidSchema,
@@ -233,9 +234,9 @@ export async function createPermintaanSimak(params: {
           throw new NotFoundError("Definisi Simak tidak ditemukan");
         }
         const tipeObjek =
-          defRes.rows[0].jenis_tertib === "TERTIB_PENYELENGGARAAN"
+          defRes.rows[0].jenis_tertib === "PENYELENGGARAAN"
             ? "PAKET"
-            : defRes.rows[0].jenis_tertib === "TERTIB_PEMANFAATAN"
+            : defRes.rows[0].jenis_tertib === "PEMANFAATAN"
               ? "BANGUNAN"
               : "USAHA";
         const namaBaru = params.namaObjek?.trim() || `Objek Simak ${defRes.rows[0].kode}`;
@@ -412,7 +413,7 @@ export async function submitOrSaveSimakIsian(params: {
       );
     }
 
-    if (params.submit && params.enforceRequiredFields) {
+    if (params.enforceRequiredFields) {
       const fieldsRes = await client.query<{
         kunci: string;
         label: string;
@@ -430,7 +431,7 @@ export async function submitOrSaveSimakIsian(params: {
         const val = safeJawaban[f.kunci];
         if (f.tipe === "TABLE") {
           const rows = Array.isArray(val) ? (val as Array<Record<string, unknown>>) : [];
-          if (f.wajib && rows.length === 0) {
+          if (params.submit && f.wajib && rows.length === 0) {
             throw new ValidationError(`Tabel "${f.label}" minimal harus memiliki 1 baris`);
           }
           const cols =
@@ -451,19 +452,19 @@ export async function submitOrSaveSimakIsian(params: {
                     : typeof cellVal === "string"
                       ? cellVal.trim()
                       : "";
-                if (link && !/^https?:\/\//i.test(link)) {
+                if (link && !httpUrlSchema.safeParse(link).success) {
                   throw new ValidationError(
-                    `Tautan pada baris ${i + 1} (${col.label}) harus diawali http:// atau https://`
+                    `Tautan pada baris ${i + 1} (${col.label}) harus berupa URL http:// atau https:// yang valid`
                   );
                 }
-                if (col.wajib && !fileId && !link) {
+                if (params.submit && col.wajib && !fileId && !link) {
                   throw new ValidationError(
                     `Kolom "${col.label}" pada baris ${i + 1} (${f.label}) belum diisi`
                   );
                 }
                 continue;
               }
-              if (col.wajib && (cellVal === undefined || cellVal === null || String(cellVal).trim().length === 0)) {
+              if (params.submit && col.wajib && (cellVal === undefined || cellVal === null || String(cellVal).trim().length === 0)) {
                 throw new ValidationError(
                   `Kolom "${col.label}" pada baris ${i + 1} (${f.label}) belum diisi`
                 );
@@ -472,7 +473,7 @@ export async function submitOrSaveSimakIsian(params: {
           }
           continue;
         }
-        if (!f.wajib) continue;
+        if (!params.submit || !f.wajib) continue;
         const validVal =
           f.tipe === "BOOLEAN"
             ? typeof val === "boolean"

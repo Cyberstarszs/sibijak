@@ -40,9 +40,9 @@ const TABLE_QUERIES: Record<
   },
   sdm: {
     sheet: "Data SDM Konstruksi",
-    headers: ["Nama", "Jenis Kelamin", "Keahlian", "Jabatan Kerja", "Status Verifikasi"],
-    sql: "SELECT nama, jenis_kelamin, keahlian, jabatan_kerja, status_verifikasi FROM pemohon_sdm WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000",
-    mapRow: (r) => [r.nama, r.jenis_kelamin ?? "-", r.keahlian ?? "-", r.jabatan_kerja ?? "-", r.status_verifikasi],
+    headers: ["Nama", "Jenis Kelamin", "Pendidikan", "Jabatan Kerja", "Status Verifikasi"],
+    sql: "SELECT nama, jenis_kelamin, pendidikan, jabatan_kerja, status_verifikasi FROM pemohon_sdm WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 5000",
+    mapRow: (r) => [r.nama, r.jenis_kelamin ?? "-", r.pendidikan ?? "-", r.jabatan_kerja ?? "-", r.status_verifikasi],
   },
   perencanaan_pelatihan: {
     sheet: "Perencanaan Pelatihan",

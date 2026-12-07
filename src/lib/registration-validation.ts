@@ -109,8 +109,8 @@ export function detectGibberishReason(raw: string): string | null {
     return "mengandung kata tidak pantas atau isian acak";
   }
 
-  // 4+ identical characters in a row (e.g. "aaaa", "xxxx", "1111")
-  if (/([a-z0-9])\1{3,}/i.test(clean)) {
+  // 4+ identical letters in a row (e.g. "aaaa", "xxxx"); allow 4-digit numbers/years
+  if (/([a-z])\1{3,}/i.test(clean)) {
     return "mengandung pengulangan karakter tidak wajar";
   }
 

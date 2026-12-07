@@ -667,7 +667,7 @@ function HeaderProfileMenu({
                 }
               }}
             >
-              {isAdmin ? "Pengaturan Keamanan" : "Profil Perusahaan"}
+              {isAdmin ? "Edit Profile" : "Profil Perusahaan"}
             </Link>
             <button
               type="button"
@@ -1021,7 +1021,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pengawasanChildren: NavChild[] = [
     { tab: "perencanaan", label: "Perencanaan Pengawasan", Icon: CalendarRange },
     { tab: "simak", label: "Pelaksanaan Pengawasan", Icon: ClipboardList },
-    { tab: "rekomendasi", label: "Rekomendasi & Tindak Lanjut", Icon: ListChecks },
+    { tab: "rekomendasi", label: "Rekomendasi dan Tindak Lanjut", Icon: ListChecks },
     { tab: "pelaporan", label: "Pelaporan", Icon: FileCheck2 },
   ];
 
@@ -1073,13 +1073,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         },
         {
           href: "/admin/pelatihan",
-          label: "Pelatihan TKK",
+          label: "Dashboard Pelatihan",
           Icon: GraduationCap,
           defaultTab: "perencanaan",
           children: [
             { tab: "perencanaan", label: "Perencanaan Pelatihan", Icon: Target },
-            { tab: "kegiatan", label: "Pelatihan & Laporan", Icon: Users },
-            { tab: "rekap", label: "Rekapitulasi TKK", Icon: BarChart3 },
+            { tab: "kegiatan", label: "Laporan Pelatihan", Icon: Users },
+            { tab: "rekap", label: "Rekapitulasi TKK Pelatihan", Icon: BarChart3 },
           ],
         },
         {

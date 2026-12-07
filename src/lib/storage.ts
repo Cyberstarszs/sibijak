@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { env } from "./env";
-import { ValidationError } from "./errors";
+import { NotFoundError, ValidationError } from "./errors";
 import { decryptBufferAtRest, encryptBufferAtRest } from "./crypto";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB (8.3, A-07)
@@ -116,6 +116,13 @@ export async function readStoredFileBuffer(
   if (!fullPath.startsWith(baseDir)) {
     throw new ValidationError("Path berkas tidak valid");
   }
-  const raw = await fs.readFile(fullPath);
-  return encryptedAtRest ? decryptBufferAtRest(raw) : raw;
+  try {
+    const raw = await fs.readFile(fullPath);
+    return encryptedAtRest ? decryptBufferAtRest(raw) : raw;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+      throw new NotFoundError("Berkas fisik tidak ditemukan di penyimpanan");
+    }
+    throw err;
+  }
 }

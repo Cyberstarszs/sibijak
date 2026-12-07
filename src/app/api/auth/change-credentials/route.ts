@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { withTx } from "@/db/pool";
 import { writeAuditLog } from "@/lib/audit";
-import { decodeStoredMfaSecret, requireAdmin, verifyTotpCode } from "@/lib/auth";
+import { decodeStoredMfaSecret, requireAdmin, verifyTotpCodeWithStep } from "@/lib/auth";
 import { UnauthorizedError, ValidationError } from "@/lib/errors";
 import { getPetugasIdFromReq, ok, parseJson, withApiHandler } from "@/lib/http";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -35,8 +35,9 @@ export const POST = withApiHandler(async (req, { ip }) => {
         email: string;
         password_hash: string;
         mfa_secret: string | null;
+        last_totp_step: string | null;
       }>(
-        "SELECT email, password_hash, mfa_secret FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        "SELECT email, password_hash, mfa_secret, last_totp_step FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
         [session.userId]
       );
       if (cur.rowCount === 0) throw new UnauthorizedError("Akun tidak ditemukan");
@@ -49,10 +50,14 @@ export const POST = withApiHandler(async (req, { ip }) => {
 
       if (body.reset_mfa && cur.rows[0].mfa_secret) {
         const secretBase32 = decodeStoredMfaSecret(cur.rows[0].mfa_secret);
-        if (!body.totp_code || !verifyTotpCode(secretBase32, body.totp_code)) {
+        const totpCheck = body.totp_code ? verifyTotpCodeWithStep(secretBase32, body.totp_code) : { valid: false as const, step: 0 };
+        if (!totpCheck.valid || totpCheck.step === null) {
           throw new ValidationError(
             "Kode TOTP aktif wajib diisi dengan benar untuk mereset MFA"
           );
+        }
+        if (cur.rows[0].last_totp_step !== null && totpCheck.step <= Number(cur.rows[0].last_totp_step)) {
+          throw new ValidationError("Kode TOTP sudah pernah digunakan. Tunggu kode berikutnya.");
         }
       }
 

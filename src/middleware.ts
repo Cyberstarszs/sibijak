@@ -5,15 +5,12 @@ const SESSION_COOKIE_NAME = "sipjaki_session";
 
 function getMiddlewareSecret(): Uint8Array | null {
   const val = process.env.SESSION_SECRET;
-  if (
-    !val ||
-    val.length < 32 ||
-    (process.env.NODE_ENV === "production" && val.startsWith("ganti_dengan_"))
-  ) {
-    if (process.env.NODE_ENV === "production") {
-      return null;
+  const isPlaceholder = Boolean(val && (val.startsWith("ganti_dengan_") || /^<.*>$/.test(val.trim())));
+  if (!val || val.length < 32 || (process.env.NODE_ENV === "production" && isPlaceholder)) {
+    if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+      return new TextEncoder().encode("sipjaki_pamekasan_dev_session_secret_key_2026_secure");
     }
-    return new TextEncoder().encode("sipjaki_pamekasan_dev_session_secret_key_2026_secure");
+    return null;
   }
   return new TextEncoder().encode(val);
 }

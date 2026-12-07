@@ -52,7 +52,10 @@ export const POST = withApiHandler(async (req, { ip }) => {
   const errors: Array<{ row: number; column: string; reason: string }> = [];
   let importedCount = 0;
 
-  const maxRows = Math.min(ws.rowCount, 1000);
+  if (ws.rowCount > 1001) {
+    throw new ValidationError("Maksimal 1000 baris data per impor Excel");
+  }
+  const maxRows = ws.rowCount;
   for (let r = 2; r <= maxRows; r++) {
     const row = ws.getRow(r);
     const rec: Record<string, string> = {};

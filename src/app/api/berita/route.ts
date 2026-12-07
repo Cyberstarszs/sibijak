@@ -13,7 +13,7 @@ export const GET = withApiHandler(async (req) => {
     { role, userId: session?.userId ?? null },
     async (client) => {
       const res = await client.query(
-        `SELECT b.id, b.judul, b.slug, b.isi, b.status, b.dilihat, b.tgl_publish, b.created_at,
+        `SELECT b.id, b.judul, b.slug, b.isi, b.status, b.dilihat, b.tgl_publish, b.created_at, b.updated_at,
                 b.file_id, f.nama_asli AS file_nama, f.mime AS file_mime
          FROM berita b
          LEFT JOIN file f ON f.id = b.file_id
