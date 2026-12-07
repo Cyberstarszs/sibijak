@@ -225,8 +225,15 @@ a:hover {
   display: block;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.35;
   color: var(--ink);
   margin-bottom: 6px;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
 }
 
 /* Buttons */
@@ -475,7 +482,7 @@ a:hover {
 }
 
 .sidebar {
-  width: 264px;
+  width: 280px;
   flex-shrink: 0;
   position: sticky;
   top: 0;
@@ -2101,13 +2108,13 @@ a:hover {
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 14px 18px;
 }
 
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px 16px;
 }
 
 @media (max-width: 680px) {
@@ -2120,24 +2127,31 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 7px 10px;
   border-radius: 10px;
   color: #a6b7ce;
-  font-size: 13.5px;
-  font-weight: 400;
-  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.35;
+  white-space: normal;
   transition:
     background-color var(--dur-ui) var(--ease),
     color var(--dur-ui) var(--ease),
     transform var(--dur-tap) var(--ease);
 }
 
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.32;
+}
+
 .nav-icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  background: rgba(148, 179, 219, 0.08);
+  background: rgba(148, 179, 219, 0.1);
   color: #9bb7db;
   display: inline-flex;
   align-items: center;
@@ -2184,16 +2198,17 @@ a:hover {
   justify-content: space-between;
   gap: 8px;
   min-height: 40px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
   color: #a6b7ce;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.35;
   text-align: left;
-  white-space: nowrap;
+  white-space: normal;
   cursor: pointer;
   transition:
     background-color var(--dur-ui) var(--ease),
@@ -2261,20 +2276,22 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin: 4px 0 8px 6px;
+  margin: 4px 0 8px 14px;
   padding-left: 10px;
+  border-left: 1px solid rgba(148, 179, 219, 0.16);
 }
 
 .nav-child-link {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-height: 34px;
-  padding: 5px 12px;
+  padding: 6px 10px;
   border-radius: 9px;
   color: #9cb0c9;
-  font-size: 13px;
-  line-height: 1.3;
+  font-size: 12.75px;
+  line-height: 1.32;
+  white-space: normal;
   transition:
     background-color var(--dur-ui) var(--ease),
     color var(--dur-ui) var(--ease),

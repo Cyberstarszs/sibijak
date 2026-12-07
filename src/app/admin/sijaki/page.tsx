@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
+import { CurrencyInput } from "@/components/CurrencyInput";
 import { HeroModal } from "@/components/HeroModal";
+import { YearSelect } from "@/components/YearSelect";
 import { CompactCell, DetailIconButton } from "@/components/TableDetail";
 import {
   EmptyState,
@@ -36,7 +38,8 @@ interface PaketDetail {
   mulai: string;
   selesai: string;
   karakteristik: string;
-  penyedia?: string | null;
+  sumber_dana_id?: string | null;
+  jenis_kontrak_id?: string | null;
   sumber_dana_nama: string;
   jenis_kontrak_nama: string;
 }
@@ -201,8 +204,9 @@ export default function AdminSijakiPage() {
   const [epTahun, setEpTahun] = useState("2026");
   const [epMulai, setEpMulai] = useState("");
   const [epSelesai, setEpSelesai] = useState("");
-  const [epKarakter, setEpKarakter] = useState("");
-  const [epPenyedia, setEpPenyedia] = useState("");
+  const [epKarakter, setEpKarakter] = useState<"TAHUN_TUNGGAL" | "TAHUN_JAMAK">("TAHUN_TUNGGAL");
+  const [epSumberId, setEpSumberId] = useState("");
+  const [epJenisId, setEpJenisId] = useState("");
   const [epNilai, setEpNilai] = useState("0");
   const [epFisik, setEpFisik] = useState("0");
   const [epKeu, setEpKeu] = useState("0");
@@ -361,8 +365,14 @@ export default function AdminSijakiPage() {
             : { penyedia_tamu: { nama: pkPenyediaNama, nib: pkPenyediaNib } }),
         },
       });
+      setPkTahun(2026);
       setPkNama("");
       setPkNoKontrak("");
+      setPkSkpd("DPRKP Kab. Pamekasan");
+      setPkNilai(150000000);
+      setPkMulai(new Date().toISOString().slice(0, 10));
+      setPkSelesai(`${new Date().getFullYear()}-12-31`);
+      setPkKarakter("TAHUN_TUNGGAL");
       setPkFisik("0");
       setPkKeu("0");
       setPkPenyediaId("");
@@ -386,8 +396,9 @@ export default function AdminSijakiPage() {
       setEpTahun(String(det.tahun ?? 2026));
       setEpMulai(det.mulai ? String(det.mulai).slice(0, 10) : "");
       setEpSelesai(det.selesai ? String(det.selesai).slice(0, 10) : "");
-      setEpKarakter(det.karakteristik ?? "");
-      setEpPenyedia(det.penyedia ?? "");
+      setEpKarakter(det.karakteristik === "TAHUN_JAMAK" ? "TAHUN_JAMAK" : "TAHUN_TUNGGAL");
+      setEpSumberId(det.sumber_dana_id ?? "");
+      setEpJenisId(det.jenis_kontrak_id ?? "");
       setEpNilai(String(Number(det.nilai_kontrak)));
       setEpFisik(String(Number(det.progres_fisik ?? 0)));
       setEpKeu(String(Number(det.progres_keuangan ?? 0)));
@@ -412,8 +423,9 @@ export default function AdminSijakiPage() {
           tahun: epTahun ? Number(epTahun) : undefined,
           mulai: epMulai || undefined,
           selesai: epSelesai || undefined,
-          karakteristik: epKarakter.trim() || null,
-          penyedia: epPenyedia.trim() || null,
+          karakteristik: epKarakter,
+          sumber_dana_id: epSumberId || null,
+          jenis_kontrak_id: epJenisId || null,
           nilai_kontrak: Number(epNilai),
           progres_fisik: Number(epFisik),
           progres_keuangan: Number(epKeu),
@@ -1559,14 +1571,12 @@ export default function AdminSijakiPage() {
 
           <div className="card card-pad" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "12px" }}>
             <div style={{ display: "flex", alignItems: "flex-end", gap: "10px", flexWrap: "wrap", flex: 1 }}>
-              <div style={{ width: "100px" }}>
+              <div style={{ width: "110px" }}>
                 <label className="label" htmlFor="nihil-thn">Tahun</label>
-                <input
+                <YearSelect
                   id="nihil-thn"
-                  type="number"
-                  className="input mono"
                   value={nihilTahun}
-                  onChange={(e) => setNihilTahun(Number(e.target.value))}
+                  onChangeYear={(y) => setNihilTahun(Number(y))}
                 />
               </div>
               <div style={{ flex: 1, minWidth: "200px" }}>
@@ -1574,7 +1584,7 @@ export default function AdminSijakiPage() {
                 <input
                   id="nihil-cat"
                   className="input"
-                  placeholder="Catatan deklarasi..."
+                  placeholder="Catatan"
                   value={nihilCatatan}
                   onChange={(e) => setNihilCatatan(e.target.value)}
                 />
@@ -1716,7 +1726,19 @@ export default function AdminSijakiPage() {
                               setEditKecId(k.id);
                               setKecPaketId(k.paket_id);
                               setKecLokasi(k.lokasi);
-                              setKecWaktu(k.waktu.slice(0, 16));
+                              setKecWaktu(
+                                new Intl.DateTimeFormat("sv-SE", {
+                                  timeZone: "Asia/Jakarta",
+                                  year: "numeric",
+                                  month: "2-digit",
+                                  day: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  hour12: false,
+                                })
+                                  .format(new Date(k.waktu))
+                                  .replace(" ", "T")
+                              );
                               setKecDesk(k.deskripsi);
                               setKecMasalah(k.masalah ?? "");
                               setKecMeninggal(k.korban_meninggal);
@@ -1784,16 +1806,16 @@ export default function AdminSijakiPage() {
             <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: "10px" }}>
               <div>
                 <label className="label" htmlFor="pk-thn">Tahun *</label>
-                <input id="pk-thn" type="number" className="input mono" required value={pkTahun} onChange={(e) => setPkTahun(Number(e.target.value))} />
+                <YearSelect id="pk-thn" required value={pkTahun} onChangeYear={(y) => setPkTahun(Number(y))} />
               </div>
               <div>
                 <label className="label" htmlFor="pk-nil">Nilai Kontrak (Rp) *</label>
-                <input id="pk-nil" type="number" min={1} className="input mono" required value={pkNilai} onChange={(e) => setPkNilai(Number(e.target.value))} />
+                <CurrencyInput id="pk-nil" minValue={1} required value={pkNilai} onValueChange={(d) => setPkNilai(d ? Number(d) : 0)} />
               </div>
             </div>
             <div>
-              <label className="label" htmlFor="pk-kar">Karakteristik</label>
-              <AppSelect id="pk-kar" value={pkKarakter} onChange={(e) => setPkKarakter(e.target.value as "TAHUN_TUNGGAL" | "TAHUN_JAMAK")}>
+              <label className="label" htmlFor="pk-kar">Karakteristik *</label>
+              <AppSelect id="pk-kar" required value={pkKarakter} onChange={(e) => setPkKarakter(e.target.value as "TAHUN_TUNGGAL" | "TAHUN_JAMAK")}>
                 <option value="TAHUN_TUNGGAL">Tahun Tunggal</option>
                 <option value="TAHUN_JAMAK">Tahun Jamak</option>
               </AppSelect>
@@ -1811,6 +1833,7 @@ export default function AdminSijakiPage() {
             <div>
               <label className="label" htmlFor="pk-sumber">Sumber Dana *</label>
               <AppSelect id="pk-sumber" required value={pkSumberId} onChange={(e) => setPkSumberId(e.target.value)}>
+                <option value="">Pilih sumber dana</option>
                 {sumberDanaList.map((s) => (
                   <option key={s.id} value={s.id}>{s.nama}</option>
                 ))}
@@ -1819,6 +1842,7 @@ export default function AdminSijakiPage() {
             <div>
               <label className="label" htmlFor="pk-jenis">Jenis Kontrak *</label>
               <AppSelect id="pk-jenis" required value={pkJenisId} onChange={(e) => setPkJenisId(e.target.value)}>
+                <option value="">Pilih jenis kontrak</option>
                 {jenisKontrakList.map((j) => (
                   <option key={j.id} value={j.id}>{j.nama}</option>
                 ))}
@@ -1879,39 +1903,56 @@ export default function AdminSijakiPage() {
             <div className="grid-2">
               <div>
                 <label className="label" htmlFor="ep-nm">Nama Paket *</label>
-                <input id="ep-nm" className="input" required value={epNama} onChange={(e) => setEpNama(e.target.value)} />
+                <input id="ep-nm" className="input" required minLength={3} value={epNama} onChange={(e) => setEpNama(e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="ep-no">Nomor Kontrak *</label>
-                <input id="ep-no" className="input mono" required value={epNoKontrak} onChange={(e) => setEpNoKontrak(e.target.value)} />
+                <input id="ep-no" className="input mono" required minLength={3} value={epNoKontrak} onChange={(e) => setEpNoKontrak(e.target.value)} />
               </div>
               <div>
                 <label className="label" htmlFor="ep-thn">Tahun Anggaran *</label>
-                <input id="ep-thn" type="number" min={2000} max={2100} className="input mono" required value={epTahun} onChange={(e) => setEpTahun(e.target.value)} />
+                <YearSelect id="ep-thn" required value={epTahun} onChangeYear={setEpTahun} />
               </div>
               <div>
                 <label className="label" htmlFor="ep-skpd">SKPD *</label>
                 <input id="ep-skpd" className="input" required value={epSkpd} onChange={(e) => setEpSkpd(e.target.value)} />
               </div>
               <div>
-                <label className="label" htmlFor="ep-mul">Tanggal Mulai</label>
-                <input id="ep-mul" type="date" className="input mono" value={epMulai} onChange={(e) => setEpMulai(e.target.value)} />
+                <label className="label" htmlFor="ep-mul">Tanggal Mulai *</label>
+                <input id="ep-mul" type="date" className="input mono" required value={epMulai} onChange={(e) => setEpMulai(e.target.value)} />
               </div>
               <div>
-                <label className="label" htmlFor="ep-sel">Tanggal Selesai</label>
-                <input id="ep-sel" type="date" className="input mono" value={epSelesai} onChange={(e) => setEpSelesai(e.target.value)} />
+                <label className="label" htmlFor="ep-sel">Tanggal Selesai *</label>
+                <input id="ep-sel" type="date" className="input mono" required value={epSelesai} onChange={(e) => setEpSelesai(e.target.value)} />
               </div>
               <div>
-                <label className="label" htmlFor="ep-kar">Karakteristik</label>
-                <input id="ep-kar" className="input" value={epKarakter} onChange={(e) => setEpKarakter(e.target.value)} />
+                <label className="label" htmlFor="ep-kar">Karakteristik *</label>
+                <AppSelect id="ep-kar" required value={epKarakter} onChange={(e) => setEpKarakter(e.target.value as "TAHUN_TUNGGAL" | "TAHUN_JAMAK")}>
+                  <option value="TAHUN_TUNGGAL">Tahun Tunggal</option>
+                  <option value="TAHUN_JAMAK">Tahun Jamak</option>
+                </AppSelect>
               </div>
               <div>
-                <label className="label" htmlFor="ep-pen">Penyedia</label>
-                <input id="ep-pen" className="input" value={epPenyedia} onChange={(e) => setEpPenyedia(e.target.value)} />
+                <label className="label" htmlFor="ep-sumber">Sumber Dana</label>
+                <AppSelect id="ep-sumber" value={epSumberId} onChange={(e) => setEpSumberId(e.target.value)}>
+                  <option value="">Pilih sumber dana</option>
+                  {sumberDanaList.map((s) => (
+                    <option key={s.id} value={s.id}>{s.nama}</option>
+                  ))}
+                </AppSelect>
+              </div>
+              <div>
+                <label className="label" htmlFor="ep-jenis">Jenis Kontrak</label>
+                <AppSelect id="ep-jenis" value={epJenisId} onChange={(e) => setEpJenisId(e.target.value)}>
+                  <option value="">Pilih jenis kontrak</option>
+                  {jenisKontrakList.map((j) => (
+                    <option key={j.id} value={j.id}>{j.nama}</option>
+                  ))}
+                </AppSelect>
               </div>
               <div>
                 <label className="label" htmlFor="ep-nil">Nilai Kontrak (Rp) *</label>
-                <input id="ep-nil" type="number" min={0} className="input mono" required value={epNilai} onChange={(e) => setEpNilai(e.target.value)} />
+                <CurrencyInput id="ep-nil" minValue={1} required value={epNilai} onValueChange={setEpNilai} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
                 <div>
@@ -2534,6 +2575,8 @@ export default function AdminSijakiPage() {
                 },
               });
               setEditKecId(null);
+              setKecPaketId("");
+              setKecWaktu("");
               setKecLokasi("");
               setKecDesk("");
               setKecMasalah("");
@@ -2590,12 +2633,12 @@ export default function AdminSijakiPage() {
             </div>
             <div>
               <label className="label" htmlFor="kec-rugi">Taksiran Kerugian (Rp)</label>
-              <input id="kec-rugi" type="number" min={0} className="input mono" value={kecRugi} onChange={(e) => setKecRugi(e.target.value)} />
+              <CurrencyInput id="kec-rugi" value={kecRugi} onValueChange={(d) => setKecRugi(d || "0")} />
             </div>
           </div>
           <div>
             <label className="label" htmlFor="kec-desk">Kronologi / Deskripsi Kejadian *</label>
-            <textarea id="kec-desk" className="textarea" placeholder="Jelaskan kronologi kejadian..." required minLength={5} value={kecDesk} onChange={(e) => setKecDesk(e.target.value)} />
+            <textarea id="kec-desk" className="textarea" placeholder="Kronologi kejadian" required minLength={5} value={kecDesk} onChange={(e) => setKecDesk(e.target.value)} />
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", paddingTop: "6px" }}>
             <button type="button" className="btn btn-secondary" onClick={() => setShowAddKec(false)}>Batal</button>

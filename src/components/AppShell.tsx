@@ -1222,7 +1222,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                           );
                         }}
                       >
-                        <span style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                        <span style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
                           <span className="nav-icon" aria-hidden="true">
                             <Icon size={16} strokeWidth={1.5} />
                           </span>

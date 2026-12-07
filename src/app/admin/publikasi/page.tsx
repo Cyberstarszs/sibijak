@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ExternalLink, Plus, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
 import { HeroModal } from "@/components/HeroModal";
+import { YearSelect } from "@/components/YearSelect";
 import { CompactCell } from "@/components/TableDetail";
 import { EmptyState, FileUploadInput, StatusBadge } from "@/components/ui";
 import { apiFetch, safeExternalHref, uploadFile, useTabQueryState } from "@/lib/api-client";
@@ -503,7 +504,11 @@ export default function AdminPublikasiPage() {
             <div className="grid-2">
               <div>
                 <label className="label" htmlFor="opd-thn">Tahun Anggaran</label>
-                <input id="opd-thn" type="number" className="input mono" value={opdTahun} onChange={(e) => { setOpdTahun(Number(e.target.value)); setIsOpdDirty(true); }} />
+                <YearSelect
+                  id="opd-thn"
+                  value={opdTahun}
+                  onChangeYear={(y) => { setOpdTahun(Number(y)); setIsOpdDirty(true); }}
+                />
               </div>
               <div>
                 <label className="label" htmlFor="opd-tipe">Tipe OPD</label>
@@ -602,7 +607,7 @@ export default function AdminPublikasiPage() {
                 <textarea
                   id="opd-tentang-bidang"
                   className="textarea"
-                  placeholder="Uraikan tugas dan fungsi bidang pembinaan jasa konstruksi yang ditampilkan untuk publik..."
+                  placeholder="Tugas dan fungsi bidang"
                   value={opdTentangBidang}
                   onChange={(e) => { setOpdTentangBidang(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -651,7 +656,7 @@ export default function AdminPublikasiPage() {
                     id="opd-renstra"
                     className="textarea"
                     rows={2}
-                    placeholder="Tuliskan poin atau narasi Rencana Strategis suburusan jasa konstruksi..."
+                    placeholder="Rencana strategis"
                     value={opdRenstra}
                     onChange={(e) => { setOpdRenstra(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -680,7 +685,7 @@ export default function AdminPublikasiPage() {
                     id="opd-tupoksi"
                     className="textarea"
                     rows={2}
-                    placeholder="Tuliskan tugas pokok dan fungsi DUKJK..."
+                    placeholder="Tugas pokok dan fungsi"
                     value={opdTupoksi}
                     onChange={(e) => { setOpdTupoksi(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -709,7 +714,7 @@ export default function AdminPublikasiPage() {
                     id="opd-struktur-teks"
                     className="textarea"
                     rows={2}
-                    placeholder="Keterangan singkat bagan struktur organisasi..."
+                    placeholder="Keterangan bagan"
                     value={opdStrukturTeks}
                     onChange={(e) => { setOpdStrukturTeks(e.target.value); setIsOpdDirty(true); }}
                   />
@@ -853,7 +858,7 @@ export default function AdminPublikasiPage() {
                   id="hal-sekilas"
                   className="textarea"
                   rows={4}
-                  placeholder="Penjelasan ringkas layanan SIBIJAK Kabupaten Pamekasan..."
+                  placeholder="Ringkasan layanan SIBIJAK"
                   value={opdSekilas}
                   onChange={(e) => { setOpdSekilas(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -881,7 +886,7 @@ export default function AdminPublikasiPage() {
                   id="hal-faq"
                   className="textarea"
                   rows={4}
-                  placeholder={"T: Bagaimana cara mendaftar rekanan?\nJ: Buka menu Registrasi lalu lengkapi NIB dan email."}
+                  placeholder={"T: ...\nJ: ..."}
                   value={opdFaq}
                   onChange={(e) => { setOpdFaq(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -976,7 +981,7 @@ export default function AdminPublikasiPage() {
                   id="hal-data-jakon"
                   className="textarea"
                   rows={2}
-                  placeholder="Keterangan singkat pada halaman Data Jakon..."
+                  placeholder="Ringkasan Data Jakon"
                   value={opdDataJakonTeks}
                   onChange={(e) => { setOpdDataJakonTeks(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -987,7 +992,7 @@ export default function AdminPublikasiPage() {
                   id="hal-pelatihan"
                   className="textarea"
                   rows={2}
-                  placeholder="Keterangan singkat pada halaman Pelatihan..."
+                  placeholder="Ringkasan Pelatihan"
                   value={opdPelatihanTeks}
                   onChange={(e) => { setOpdPelatihanTeks(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -998,7 +1003,7 @@ export default function AdminPublikasiPage() {
                   id="hal-pengawasan"
                   className="textarea"
                   rows={2}
-                  placeholder="Keterangan singkat pada halaman Data Kecelakaan..."
+                  placeholder="Ringkasan Kecelakaan"
                   value={opdPengawasanTeks}
                   onChange={(e) => { setOpdPengawasanTeks(e.target.value); setIsOpdDirty(true); }}
                 />
@@ -1383,7 +1388,15 @@ export default function AdminPublikasiPage() {
                   ? kategoriPeraturanList.map((k) => (
                       <option key={k.kode} value={k.kode}>{k.nama}</option>
                     ))
-                  : ["UU", "PP", "PERPRES", "PERMEN", "SE", "PERDA", "PERBUP"].map((k) => (
+                  : [
+                      "KEPUTUSAN BUPATI/WALIKOTA",
+                      "KEPUTUSAN GUBERNUR",
+                      "KEPUTUSAN MENTRI",
+                      "PERATURAN BUPATI/WALIKOTA",
+                      "PERATURAN DAERAH",
+                      "PERATURAN GUBERNUR",
+                      "PERATURAN MENTERI",
+                    ].map((k) => (
                       <option key={k} value={k}>{k}</option>
                     ))}
               </AppSelect>
@@ -1398,14 +1411,13 @@ export default function AdminPublikasiPage() {
                 <option value="PUBLISHED">Terbit</option>
                 <option value="DRAFT">Draf</option>
               </AppSelect>
-              <input
-                type="number"
-                className="input input-compact mono"
-                style={{ width: "105px" }}
-                placeholder="Tahun"
+              <YearSelect
+                compact
+                emptyLabel="Semua tahun"
+                style={{ width: "130px" }}
                 aria-label="Filter tahun peraturan"
                 value={perTahunFilter}
-                onChange={(e) => setPerTahunFilter(e.target.value)}
+                onChangeYear={setPerTahunFilter}
               />
               {(perSearch || perKatFilter || perStatusFilter || perTahunFilter) && (
                 <button
@@ -1650,6 +1662,7 @@ export default function AdminPublikasiPage() {
               setEditBerId(null);
               setBerJudul("");
               setBerIsi("");
+              setBerStatus("PUBLISHED");
               setBerFile(null);
               await load();
               await swalSuccess(wasEdit ? "Berita diperbarui." : "Berita disimpan.");
@@ -1759,6 +1772,9 @@ export default function AdminPublikasiPage() {
               const wasEdit = Boolean(editPerId);
               setShowPerModal(false);
               setEditPerId(null);
+              setPerKat("PERATURAN MENTERI");
+              setPerTahun(2026);
+              setPerStatus("PUBLISHED");
               setPerJudul("");
               setPerNomor("");
               setPerTautan("");
@@ -1775,20 +1791,20 @@ export default function AdminPublikasiPage() {
           <div className="grid-2">
             <div>
               <label className="label" htmlFor="per-kat">Kategori *</label>
-              <AppSelect id="per-kat" value={perKat} onChange={(e) => setPerKat(e.target.value)}>
+              <AppSelect id="per-kat" required value={perKat} onChange={(e) => setPerKat(e.target.value)}>
                 {kategoriPeraturanList.length > 0 ? (
                   kategoriPeraturanList.map((k) => (
                     <option key={k.kode} value={k.kode}>{k.nama}</option>
                   ))
                 ) : (
                   <>
-                    <option value="UU">UU</option>
-                    <option value="PP">PP</option>
-                    <option value="PERPRES">PERPRES</option>
-                    <option value="PERMEN">PERMEN</option>
-                    <option value="SE">SE</option>
-                    <option value="PERDA">PERDA</option>
-                    <option value="PERBUP">PERBUP</option>
+                    <option value="KEPUTUSAN BUPATI/WALIKOTA">KEPUTUSAN BUPATI/WALIKOTA</option>
+                    <option value="KEPUTUSAN GUBERNUR">KEPUTUSAN GUBERNUR</option>
+                    <option value="KEPUTUSAN MENTRI">KEPUTUSAN MENTRI</option>
+                    <option value="PERATURAN BUPATI/WALIKOTA">PERATURAN BUPATI/WALIKOTA</option>
+                    <option value="PERATURAN DAERAH">PERATURAN DAERAH</option>
+                    <option value="PERATURAN GUBERNUR">PERATURAN GUBERNUR</option>
+                    <option value="PERATURAN MENTERI">PERATURAN MENTERI</option>
                   </>
                 )}
               </AppSelect>
@@ -1806,12 +1822,12 @@ export default function AdminPublikasiPage() {
             </div>
             <div>
               <label className="label" htmlFor="per-thn">Tahun *</label>
-              <input id="per-thn" type="number" className="input mono" required value={perTahun} onChange={(e) => setPerTahun(Number(e.target.value))} />
+              <YearSelect id="per-thn" required value={perTahun} onChangeYear={(y) => setPerTahun(Number(y))} />
             </div>
           </div>
           <div>
             <label className="label" htmlFor="per-jdl">Judul Peraturan *</label>
-            <input id="per-jdl" className="input" placeholder="Judul lengkap peraturan..." required value={perJudul} onChange={(e) => setPerJudul(e.target.value)} />
+            <input id="per-jdl" className="input" placeholder="Judul peraturan" required value={perJudul} onChange={(e) => setPerJudul(e.target.value)} />
           </div>
           <div className="grid-2" style={{ alignItems: "flex-end" }}>
             <div>
@@ -1834,6 +1850,8 @@ export default function AdminPublikasiPage() {
                       setPerFileName(up.nama_asli);
                     } catch (e2) {
                       await swalError((e2 as Error).message);
+                    } finally {
+                      e.target.value = "";
                     }
                   }}
                 />

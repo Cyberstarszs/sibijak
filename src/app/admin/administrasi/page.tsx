@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import QRCode from "qrcode";
 import { AppSelect } from "@/components/AppSelect";
 import { HeroModal } from "@/components/HeroModal";
+import { YearSelect } from "@/components/YearSelect";
 import { CompactCell } from "@/components/TableDetail";
 import { EmptyState, StatusBadge } from "@/components/ui";
 import { apiFetch, useTabQueryState } from "@/lib/api-client";
@@ -792,7 +793,7 @@ export default function AdminAdministrasiPage() {
           >
             <div style={{ width: "120px" }}>
               <label className="label" htmlFor="m-thn">Tahun Anggaran</label>
-              <input id="m-thn" type="number" min={2020} max={2100} className="input mono" value={tahunInput} onChange={(e) => setTahunInput(Number(e.target.value))} required />
+              <YearSelect id="m-thn" value={tahunInput} onChangeYear={(y) => setTahunInput(Number(y))} required />
             </div>
             <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", height: "38px" }}>
               <input type="checkbox" checked={tahunAktif} onChange={(e) => setTahunAktif(e.target.checked)} />
@@ -1306,7 +1307,7 @@ export default function AdminAdministrasiPage() {
                 id="adm-cur-pass"
                 type="password"
                 className="input"
-                placeholder="Masukkan kata sandi saat ini"
+                placeholder="Kata sandi saat ini"
                 required
                 value={curPass}
                 onChange={(e) => setCurPass(e.target.value)}
@@ -1329,7 +1330,7 @@ export default function AdminAdministrasiPage() {
                 id="adm-new-pass"
                 type="password"
                 className="input"
-                placeholder="Kosongkan jika tidak mengubah kata sandi"
+                placeholder="Opsional"
                 minLength={10}
                 value={newPass}
                 onChange={(e) => setNewPass(e.target.value)}

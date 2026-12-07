@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
+import { CurrencyInput } from "@/components/CurrencyInput";
 import { AlertBanner } from "@/components/ui";
 import { uploadFile } from "@/lib/api-client";
 import { swalError } from "@/lib/swal";
@@ -226,9 +227,25 @@ export function SimakDynamicFields({
                       id={inputId}
                       className="textarea"
                       rows={2}
-                      placeholder={`Masukkan ${f.label.toLowerCase()}...`}
+                      placeholder={f.label}
                       value={String(cur ?? "")}
                       onChange={(e) => onChange((prev) => ({ ...prev, [f.kunci]: e.target.value }))}
+                    />
+                  </div>
+                );
+              }
+
+              if (f.kunci === "nilai_proyek") {
+                return (
+                  <div key={f.id}>
+                    <label className="label" htmlFor={inputId}>
+                      {f.label}{reqMark(f.wajib)}
+                    </label>
+                    <CurrencyInput
+                      id={inputId}
+                      placeholder="0"
+                      value={String(cur ?? "")}
+                      onValueChange={(d) => onChange((prev) => ({ ...prev, [f.kunci]: d }))}
                     />
                   </div>
                 );
@@ -243,7 +260,7 @@ export function SimakDynamicFields({
                     id={inputId}
                     type={f.tipe === "NUMBER" ? "number" : f.tipe === "DATE" ? "date" : "text"}
                     className={`input${f.tipe === "NUMBER" || f.tipe === "DATE" ? " mono" : ""}`}
-                    placeholder={f.tipe === "TEXT" ? `Masukkan ${f.label.toLowerCase()}...` : undefined}
+                    placeholder={f.tipe === "TEXT" ? f.label : undefined}
                     value={String(cur ?? "")}
                     onChange={(e) => onChange((prev) => ({ ...prev, [f.kunci]: e.target.value }))}
                   />

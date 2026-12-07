@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Plus, Printer, Search } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
 import { HeroModal } from "@/components/HeroModal";
+import { YearSelect } from "@/components/YearSelect";
 import { CompactCell, DetailIconButton } from "@/components/TableDetail";
 import {
   EmptyState,
@@ -877,27 +878,35 @@ export default function AdminPelatihanPage() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            try {
-              await apiFetch("/api/pelatihan", {
-                method: "POST",
-                body: {
-                  tahun: pelTahun,
-                  nama: pelNama,
-                  metode: pelMetode,
-                  kategori_peserta: pelKategori,
-                  lokasi: pelLokasi,
-                  tanggal_mulai: pelMulai,
-                  tanggal_selesai: pelSelesai,
-                },
-              });
-              setPelNama("");
-              setShowAddPel(false);
-              await load();
-              await swalSuccess("Kegiatan tersimpan.");
-            } catch (e2) {
-              await swalError((e2 as Error).message);
+            if (pelSelesai < pelMulai) {
+              await swalError("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.");
+              return;
             }
-          }}
+              try {
+                await apiFetch("/api/pelatihan", {
+                  method: "POST",
+                  body: {
+                    tahun: pelTahun,
+                    nama: pelNama,
+                    metode: pelMetode,
+                    kategori_peserta: pelKategori,
+                    lokasi: pelLokasi,
+                    tanggal_mulai: pelMulai,
+                    tanggal_selesai: pelSelesai,
+                  },
+                });
+                setPelTahun(2026);
+                setPelNama("");
+                setPelMetode("REGULER");
+                setPelKategori("UMUM");
+                setPelLokasi("");
+                setShowAddPel(false);
+                await load();
+                await swalSuccess("Kegiatan tersimpan.");
+              } catch (e2) {
+                await swalError((e2 as Error).message);
+              }
+            }}
           style={{ display: "flex", flexDirection: "column", gap: "12px" }}
         >
           <div className="grid-2">
@@ -907,7 +916,7 @@ export default function AdminPelatihanPage() {
             </div>
             <div>
               <label className="label" htmlFor="pl-thn">Tahun *</label>
-              <input id="pl-thn" type="number" className="input mono" required value={pelTahun} onChange={(e) => setPelTahun(Number(e.target.value))} />
+              <YearSelect id="pl-thn" required value={pelTahun} onChangeYear={(y) => setPelTahun(Number(y))} />
             </div>
             <div>
               <label className="label" htmlFor="pl-mtd">Metode</label>
@@ -919,12 +928,12 @@ export default function AdminPelatihanPage() {
                 ) : (
                   <>
                     <option value="REGULER">Reguler</option>
-                    <option value="DISTANCE_LEARNING">Pembelajaran Jarak Jauh</option>
-                    <option value="HYBRID">Campuran (Hibrida)</option>
-                    <option value="IBM">IBM</option>
+                    <option value="DISTANCE_LEARNING">Distance Learning</option>
+                    <option value="HYBRID">Hybrid</option>
+                    <option value="IBM">Infrastruktur Berbasis Masyarakat (IBM)</option>
                     <option value="LEMBAGA_PEMASYARAKATAN">Lembaga Pemasyarakatan</option>
-                    <option value="MTU">MTU</option>
-                    <option value="ON_THE_JOB_TRAINING">Praktik Kerja Lapangan</option>
+                    <option value="MTU">Mobile Training Unit (MTU)</option>
+                    <option value="ON_THE_JOB_TRAINING">On The Job Training</option>
                   </>
                 )}
               </AppSelect>
@@ -972,6 +981,10 @@ export default function AdminPelatihanPage() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (editPelSelesai < editPelMulai) {
+                await swalError("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.");
+                return;
+              }
               try {
                 await apiFetch(`/api/pelatihan/${editPelId}`, {
                   method: "PATCH",
@@ -1011,12 +1024,12 @@ export default function AdminPelatihanPage() {
                   ) : (
                     <>
                       <option value="REGULER">Reguler</option>
-                      <option value="DISTANCE_LEARNING">Pembelajaran Jarak Jauh</option>
-                      <option value="HYBRID">Campuran (Hibrida)</option>
-                      <option value="IBM">IBM</option>
+                      <option value="DISTANCE_LEARNING">Distance Learning</option>
+                      <option value="HYBRID">Hybrid</option>
+                      <option value="IBM">Infrastruktur Berbasis Masyarakat (IBM)</option>
                       <option value="LEMBAGA_PEMASYARAKATAN">Lembaga Pemasyarakatan</option>
-                      <option value="MTU">MTU</option>
-                      <option value="ON_THE_JOB_TRAINING">Praktik Kerja Lapangan</option>
+                      <option value="MTU">Mobile Training Unit (MTU)</option>
+                      <option value="ON_THE_JOB_TRAINING">On The Job Training</option>
                     </>
                   )}
                 </AppSelect>
@@ -1087,6 +1100,9 @@ export default function AdminPelatihanPage() {
           if (!open) {
             setDetailPel(null);
             setEditPesId(null);
+            setPesNama("");
+            setPesJk("L");
+            setPesNik("");
           }
         }}
         title={detailPel ? `Peserta: ${detailPel.pelatihan.nama}` : "Daftar Peserta"}
@@ -1153,6 +1169,7 @@ export default function AdminPelatihanPage() {
                           {editPesId === p.id ? (
                             <input
                               className="input"
+                              required
                               aria-label="Ubah nama peserta"
                               value={editPesNama}
                               onChange={(e) => setEditPesNama(e.target.value)}
@@ -1181,6 +1198,8 @@ export default function AdminPelatihanPage() {
                             <input
                               className="input mono"
                               style={{ minWidth: "145px" }}
+                              minLength={16}
+                              maxLength={16}
                               placeholder="NIK baru (opsional)"
                               aria-label="Ubah NIK peserta"
                               value={editPesNik}
@@ -1315,6 +1334,9 @@ export default function AdminPelatihanPage() {
                 });
               }
               setEditPlanId(null);
+              setPlanTahun(2026);
+              setPlanTarget(100);
+              setPlanDirect(true);
               setPlanTautan("");
               setPlanFile(null);
               setShowAddPlan(false);
@@ -1335,14 +1357,12 @@ export default function AdminPelatihanPage() {
           <div className="grid-2">
             <div>
               <label className="label" htmlFor="pp-thn">Tahun *</label>
-              <input
+              <YearSelect
                 id="pp-thn"
-                type="number"
-                className="input mono"
                 required
                 disabled={Boolean(editPlanId)}
                 value={planTahun}
-                onChange={(e) => setPlanTahun(Number(e.target.value))}
+                onChangeYear={(y) => setPlanTahun(Number(y))}
               />
             </div>
             <div>

@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, FileCheck2, FolderKanban, ListChecks, MapPin, Pencil, Plus, RotateCcw, Search, Target, Users, Wallet } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
+import { CurrencyInput } from "@/components/CurrencyInput";
 import { HeroModal } from "@/components/HeroModal";
+import { YearSelect } from "@/components/YearSelect";
 import { PerencanaanRekapPanel } from "@/components/PerencanaanRekapPanel";
 import { SimakDynamicFields, SimakFieldDef, validateRequiredSimakFields } from "@/components/SimakDynamicFields";
 import { CompactCell } from "@/components/TableDetail";
@@ -654,7 +656,9 @@ export default function AdminPengawasanTertibPage() {
     const candidateKeys = [
       "nama_produsen",
       "nama_distributor",
+      "nama_pemilik_alat",
       "nama_pemilik_peralatan",
+      "nama_usaha_sewa",
       "nama_usaha",
       "nama_badan_usaha",
       "nama_proyek",
@@ -820,13 +824,14 @@ export default function AdminPengawasanTertibPage() {
         body: {
           keputusan: verifyDecision,
           alasan: verifyReason,
-          kesimpulan: verifyKesimpulan,
+          ...(verifyDecision === "TERVERIFIKASI" ? { kesimpulan: verifyKesimpulan } : {}),
           penilaian,
         },
       });
       setVerifyTarget(null);
       setVerifyDetail(null);
       setVerifyReason("");
+      setVerifyPenilaian({});
       await loadAll();
       await swalSuccess(`Simak ${kodeSimak} diproses (${verifyDecision}).`);
     } catch (e) {
@@ -1603,12 +1608,10 @@ export default function AdminPengawasanTertibPage() {
                 <div className="grid-2">
                   <div>
                     <label className="label" htmlFor="r-tahun">Tahun *</label>
-                    <input
+                    <YearSelect
                       id="r-tahun"
-                      type="number"
-                      className="input mono"
                       value={renTahun}
-                      onChange={(e) => setRenTahun(Number(e.target.value))}
+                      onChangeYear={(y) => setRenTahun(Number(y))}
                       required
                     />
                   </div>
@@ -1625,13 +1628,10 @@ export default function AdminPengawasanTertibPage() {
                 <div className="grid-2">
                   <div>
                     <label className="label" htmlFor="r-pagu">Pagu (Rp) *</label>
-                    <input
+                    <CurrencyInput
                       id="r-pagu"
-                      type="number"
-                      className="input mono"
-                      min={0}
                       value={renPagu}
-                      onChange={(e) => setRenPagu(e.target.value)}
+                      onValueChange={setRenPagu}
                       required
                     />
                   </div>
@@ -1932,11 +1932,11 @@ export default function AdminPengawasanTertibPage() {
                 <div className="grid-2">
                   <div>
                     <label className="label" htmlFor="fin-pagu">Pagu (Rp) *</label>
-                    <input id="fin-pagu" type="number" min={0} className="input mono" value={editPagu} onChange={(e) => setEditPagu(e.target.value)} required />
+                    <CurrencyInput id="fin-pagu" value={editPagu} onValueChange={setEditPagu} required />
                   </div>
                   <div>
                     <label className="label" htmlFor="fin-real">Realisasi (Rp) *</label>
-                    <input id="fin-real" type="number" min={0} className="input mono" value={editRealisasi} onChange={(e) => setEditRealisasi(e.target.value)} required />
+                    <CurrencyInput id="fin-real" value={editRealisasi} onValueChange={setEditRealisasi} required />
                   </div>
                 </div>
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
@@ -2845,7 +2845,13 @@ export default function AdminPengawasanTertibPage() {
           <HeroModal
             isOpen={Boolean(luringTarget)}
             onOpenChange={(open) => {
-              if (!open) setLuringTarget(null);
+              if (!open) {
+                setLuringTarget(null);
+                setLuringJawaban({});
+                setLuringSurat(null);
+                setLuringBukti(null);
+                setLuringRevisi(false);
+              }
             }}
             title={luringTarget ? `Input Luring: ${luringTarget.kode}` : "Input Luring"}
             subtitle={luringTarget?.objekNama}
@@ -2885,6 +2891,10 @@ export default function AdminPengawasanTertibPage() {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
+                      if (!luringTgl) {
+                        await swalError("Tanggal pengawasan wajib diisi.");
+                        return;
+                      }
                       const kodeLuring = luringTarget.kode;
                       try {
                         const lampiran: Array<{ file_id: string; jenis: "SURAT_PERNYATAAN" | "BUKTI" }> = [];
@@ -2902,6 +2912,10 @@ export default function AdminPengawasanTertibPage() {
                           },
                         });
                         setLuringTarget(null);
+                        setLuringJawaban({});
+                        setLuringSurat(null);
+                        setLuringBukti(null);
+                        setLuringRevisi(false);
                         await loadAll();
                         await swalSuccess(`Draf luring ${kodeLuring} tersimpan.`);
                       } catch (e2) {
@@ -2915,6 +2929,10 @@ export default function AdminPengawasanTertibPage() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={async () => {
+                      if (!luringTgl) {
+                        await swalError("Tanggal pengawasan wajib diisi.");
+                        return;
+                      }
                       const errMsg = validateRequiredSimakFields(luringDef?.fields ?? [], luringJawaban);
                       if (errMsg) {
                         await swalError(errMsg, "Isian Belum Lengkap");
@@ -3217,6 +3235,8 @@ export default function AdminPengawasanTertibPage() {
                     });
                     setRekUraian("");
                     setRekTindakan("");
+                    setRekTenggat("");
+                    setRekKirimLangsung(true);
                     setShowCreateRekModal(false);
                     await loadRekomendasi();
                     await swalSuccess("Rekomendasi perbaikan diterbitkan.");
@@ -3268,7 +3288,7 @@ export default function AdminPengawasanTertibPage() {
                     <textarea
                       id="rek-tindakan"
                       className="textarea"
-                      placeholder="Perbaikan yang wajib dilengkapi"
+                      placeholder="Tindakan perbaikan"
                       required
                       minLength={10}
                       value={rekTindakan}
@@ -3844,7 +3864,15 @@ export default function AdminPengawasanTertibPage() {
 
           <HeroModal
             isOpen={showCreateLapModal}
-            onOpenChange={setShowCreateLapModal}
+            onOpenChange={(open) => {
+              setShowCreateLapModal(open);
+              if (!open) {
+                setLapJenis("RUTIN");
+                setLapJudul("");
+                setLapCatatan("");
+                setLapFile(null);
+              }
+            }}
             title="Buat Draf Laporan"
             icon={<FileCheck2 size={18} strokeWidth={1.75} />}
             size="lg"
@@ -3853,16 +3881,15 @@ export default function AdminPengawasanTertibPage() {
             <form onSubmit={createLap} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
                 <label className="label" htmlFor="lp-jns">Jenis Laporan *</label>
-                <AppSelect id="lp-jns" value={lapJenis} onChange={(e) => setLapJenis(e.target.value as "RUTIN" | "INSIDENTAL" | "TAHUNAN")}>
+                <AppSelect id="lp-jns" value={lapJenis} onChange={(e) => setLapJenis(e.target.value as "RUTIN" | "INSIDENTAL")}>
                   <option value="RUTIN">Rutin</option>
                   <option value="INSIDENTAL">Insidental / Uji Petik</option>
-                  <option value="TAHUNAN">Tahunan</option>
                 </AppSelect>
               </div>
               <div className="grid-2">
                 <div>
                   <label className="label" htmlFor="lp-thn">Tahun *</label>
-                  <input id="lp-thn" type="number" className="input mono" required value={lapTahun} onChange={(e) => setLapTahun(Number(e.target.value))} />
+                  <YearSelect id="lp-thn" required value={lapTahun} onChangeYear={(y) => setLapTahun(Number(y))} />
                 </div>
                 <div>
                   <label className="label" htmlFor="lp-per2">Periode *</label>
@@ -4136,11 +4163,11 @@ export default function AdminPengawasanTertibPage() {
           >
             <div>
               <label className="label">Uraian Temuan *</label>
-              <textarea className="textarea" rows={3} required value={editRekTarget.uraian} onChange={(e) => setEditRekTarget({ ...editRekTarget, uraian: e.target.value })} />
+              <textarea className="textarea" rows={3} required minLength={10} value={editRekTarget.uraian} onChange={(e) => setEditRekTarget({ ...editRekTarget, uraian: e.target.value })} />
             </div>
             <div>
               <label className="label">Tindakan Perbaikan *</label>
-              <textarea className="textarea" rows={3} required value={editRekTarget.tindakan} onChange={(e) => setEditRekTarget({ ...editRekTarget, tindakan: e.target.value })} />
+              <textarea className="textarea" rows={3} required minLength={10} value={editRekTarget.tindakan} onChange={(e) => setEditRekTarget({ ...editRekTarget, tindakan: e.target.value })} />
             </div>
             <div>
               <label className="label">Tenggat *</label>
@@ -4195,7 +4222,7 @@ export default function AdminPengawasanTertibPage() {
             </div>
             <div>
               <label className="label">Judul *</label>
-              <input className="input" required value={editLapTarget.judul} onChange={(e) => setEditLapTarget({ ...editLapTarget, judul: e.target.value })} />
+              <input className="input" required minLength={5} value={editLapTarget.judul} onChange={(e) => setEditLapTarget({ ...editLapTarget, judul: e.target.value })} />
             </div>
             <div>
               <label className="label">Catatan Tambahan</label>
