@@ -8,7 +8,7 @@ import { uuidSchema } from "@/lib/validation";
 
 const patchSchema = z.object({
   tenggat: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  sasaran_peran: z.enum(["PENYEDIA", "PENGGUNA", "MASYARAKAT"]).optional(),
+  sasaran_peran: z.enum(["PEMILIK", "PPK", "PENYEDIA_BUJK"]).optional(),
   jenis_pengawasan: z.enum(["RUTIN", "INSIDENTAL"]).optional(),
   petugas_id: uuidSchema.optional(),
 });

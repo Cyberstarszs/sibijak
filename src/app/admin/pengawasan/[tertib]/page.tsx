@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, FileCheck2, FolderKanban, ListChecks, MapPin, Pencil, Plus, RotateCcw, Search, Target, Users, Wallet } from "lucide-react";
 import { AppSelect } from "@/components/AppSelect";
@@ -244,11 +244,15 @@ export default function AdminPengawasanTertibPage() {
     no_sk: string;
     tanggal_sk: string;
   } | null>(null);
+  const simakStripRef = useRef<HTMLDivElement | null>(null);
+  const [reqFillNow, setReqFillNow] = useState(true);
+  const [reqTglPengawasan, setReqTglPengawasan] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reqJawaban, setReqJawaban] = useState<Record<string, unknown>>({});
   const [editSimakTarget, setEditSimakTarget] = useState<{
     id: string;
     objek_nama: string;
     tenggat: string;
-    sasaran_peran: "PENYEDIA" | "PENGGUNA" | "MASYARAKAT";
+    sasaran_peran: "PEMILIK" | "PPK" | "PENYEDIA_BUJK";
     jenis_pengawasan: "RUTIN" | "INSIDENTAL";
   } | null>(null);
   const [simakHistoryTarget, setSimakHistoryTarget] = useState<{
@@ -630,10 +634,49 @@ export default function AdminPengawasanTertibPage() {
     }
   }
 
-  async function createPermintaan(e: React.FormEvent) {
+  function openTambahSimakModal(kode?: string) {
+    if (!reqRencanaId && selectedRencanaId) setReqRencanaId(selectedRencanaId);
+    const targetKode = kode || activeKode;
+    if (targetKode) {
+      const found = simakDefs.find((d) => d.kode === targetKode);
+      if (found) setReqSimakDefId(found.id);
+    } else if (simakDefs[0] && !reqSimakDefId) {
+      setReqSimakDefId(simakDefs[0].id);
+    }
+    setReqJawaban({});
+    setReqTglPengawasan(new Date().toISOString().slice(0, 10));
+    setReqFillNow(true);
+    setShowCreateSimakModal(true);
+  }
+
+  async function createPermintaan(e: React.FormEvent, submitIsian = true) {
     e.preventDefault();
+    if (reqJenisPengawasan === "RUTIN" && !reqRencanaId) {
+      await swalError("Rencana pengawasan wajib dipilih.");
+      return;
+    }
+    if (!reqObjekId) {
+      await swalError("Objek pengawasan wajib dipilih.");
+      return;
+    }
+    if (!reqSimakDefId) {
+      await swalError("Kode Simak wajib dipilih.");
+      return;
+    }
+    if (reqFillNow && !reqTglPengawasan) {
+      await swalError("Tanggal pengawasan wajib diisi.");
+      return;
+    }
+    const def = simakDefs.find((d) => d.id === reqSimakDefId);
+    if (reqFillNow && submitIsian && def) {
+      const errMsg = validateRequiredSimakFields(def.fields, reqJawaban);
+      if (errMsg) {
+        await swalError(errMsg);
+        return;
+      }
+    }
     try {
-      await apiFetch("/api/simak/permintaan", {
+      const created = await apiFetch<{ id: string }>("/api/simak/permintaan", {
         method: "POST",
         body: {
           rencana_id: reqJenisPengawasan === "RUTIN" ? (reqRencanaId || null) : null,
@@ -649,10 +692,28 @@ export default function AdminPengawasanTertibPage() {
           sasaran_peran: reqSasaranPeran,
         },
       });
+      if (reqFillNow && created?.id) {
+        await apiFetch("/api/simak/isian", {
+          method: "POST",
+          body: {
+            permintaan_id: created.id,
+            tanggal_pengawasan: reqTglPengawasan,
+            jawaban: reqJawaban,
+            submit: submitIsian,
+          },
+        });
+      }
       setShowCreateSimakModal(false);
       setReqJudulInsidental("");
-      await loadSimak();
-      await swalSuccess("Permintaan simak terkirim.");
+      setReqJawaban({});
+      await loadAll();
+      await swalSuccess(
+        reqFillNow
+          ? submitIsian
+            ? `Simak ${def?.kode ?? ""} berhasil disimpan dan dikirim.`
+            : `Draf simak ${def?.kode ?? ""} berhasil disimpan.`
+          : "Permintaan simak terkirim."
+      );
     } catch (e) {
       await swalError((e as Error).message);
     }
@@ -1989,12 +2050,6 @@ export default function AdminPengawasanTertibPage() {
                   onChange={(e) => { setSearchText(e.target.value); setPage(1); }}
                 />
               </div>
-              <AppSelect compact style={{ width: "145px" }} aria-label="Filter kode simak" value={activeKode} onChange={(e) => { setActiveKode(e.target.value); setPage(1); }}>
-                <option value="">Semua Kode</option>
-                {cfg.codes.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </AppSelect>
               <AppSelect compact style={{ width: "178px" }} aria-label="Filter status simak" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}>
                 <option value="">Semua status</option>
                 <option value="DIMINTA">Diminta</option>
@@ -2034,19 +2089,95 @@ export default function AdminPengawasanTertibPage() {
               </button>
               <a href="/api/export?table=simak&format=xlsx" className="btn btn-secondary btn-sm">XLSX</a>
               <a href="/api/export?table=simak&format=csv" className="btn btn-secondary btn-sm">CSV</a>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  if (!reqRencanaId && selectedRencanaId) setReqRencanaId(selectedRencanaId);
-                  setShowCreateSimakModal(true);
-                }}
-              >
-                <Plus size={15} strokeWidth={1.75} />
-                <span>Buat Permintaan</span>
-              </button>
             </div>
           </div>
+
+          {/* Strip Tab Horizontal Kode Simak (menyamping seperti referensi SIPJAKI) */}
+          <div className="card" style={{ padding: "10px 12px", display: "flex", alignItems: "center", gap: "8px" }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Geser tab simak ke kiri"
+              onClick={() => simakStripRef.current?.scrollBy({ left: -240, behavior: "smooth" })}
+              style={{ flexShrink: 0, paddingInline: "8px" }}
+            >
+              <ChevronLeft size={15} strokeWidth={1.75} />
+            </button>
+            <div
+              ref={simakStripRef}
+              role="tablist"
+              aria-label="Pilih Daftar Simak"
+              style={{
+                display: "flex",
+                gap: "6px",
+                overflowX: "auto",
+                flex: 1,
+                scrollbarWidth: "none",
+                paddingBottom: "2px",
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeKode === ""}
+                className={`btn btn-sm ${activeKode === "" ? "btn-primary" : "btn-secondary"}`}
+                style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+                onClick={() => { setActiveKode(""); setPage(1); }}
+              >
+                Semua Simak
+              </button>
+              {cfg.codes.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeKode === c}
+                  className={`btn btn-sm ${activeKode === c ? "btn-primary" : "btn-secondary"}`}
+                  style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+                  onClick={() => { setActiveKode(c); setPage(1); }}
+                >
+                  Daftar Simak {c}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-label="Geser tab simak ke kanan"
+              onClick={() => simakStripRef.current?.scrollBy({ left: 240, behavior: "smooth" })}
+              style={{ flexShrink: 0, paddingInline: "8px" }}
+            >
+              <ChevronRight size={15} strokeWidth={1.75} />
+            </button>
+          </div>
+
+          {/* Header Daftar Simak Aktif + Tombol + Tambah Simak */}
+          {(() => {
+            const curDef = activeKode ? simakDefs.find((d) => d.kode === activeKode) : null;
+            return (
+              <div
+                className="card card-pad"
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}
+              >
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+                    {curDef ? `Daftar Simak ${curDef.kode}` : `Semua Daftar Simak (${cfg.title})`}
+                  </h3>
+                  <p style={{ margin: "2px 0 0", fontSize: "13px", color: "var(--ink-muted)" }}>
+                    {curDef ? curDef.judul : "Pilih tab Daftar Simak di atas atau klik Tambah Simak untuk mengisi formulir pengawasan."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => openTambahSimakModal(activeKode || cfg.codes[0])}
+                >
+                  <Plus size={15} strokeWidth={1.75} />
+                  <span>{activeKode ? `Tambah Simak ${activeKode.toUpperCase()}` : "Tambah Simak"}</span>
+                </button>
+              </div>
+            );
+          })()}
 
           <div className="table-wrap">
             {!simakData || simakData.items.length === 0 ? (
@@ -2202,7 +2333,7 @@ export default function AdminPengawasanTertibPage() {
                               id: r.id,
                               objek_nama: r.objek_nama,
                               tenggat: r.tenggat.slice(0, 10),
-                              sasaran_peran: (r.sasaran_peran as "PENYEDIA" | "PENGGUNA" | "MASYARAKAT") || "PENYEDIA",
+                              sasaran_peran: (r.sasaran_peran as "PEMILIK" | "PPK" | "PENYEDIA_BUJK") || "PEMILIK",
                               jenis_pengawasan: (r.jenis_pengawasan as "RUTIN" | "INSIDENTAL") || "RUTIN",
                             })
                           }
@@ -2267,104 +2398,163 @@ export default function AdminPengawasanTertibPage() {
             </div>
           )}
 
-          <HeroModal
-            isOpen={showCreateSimakModal}
-            onOpenChange={setShowCreateSimakModal}
-            title="Buat Permintaan Daftar Simak"
-            icon={<ClipboardList size={18} strokeWidth={1.75} />}
-            size="lg"
-            maxWidth="620px"
-          >
-            <form onSubmit={createPermintaan} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div className="grid-2">
-                <div>
-                  <label className="label" htmlFor="ps-jns">Jenis Pengawasan</label>
-                  <AppSelect
-                    id="ps-jns"
-                    value={reqJenisPengawasan}
-                    onChange={(e) => {
-                      setReqJenisPengawasan(e.target.value as "RUTIN" | "INSIDENTAL");
-                      setReqObjekId("");
-                    }}
-                  >
-                    <option value="RUTIN">Rutin</option>
-                    <option value="INSIDENTAL">Insidental</option>
-                  </AppSelect>
-                </div>
-                {reqJenisPengawasan === "RUTIN" ? (
-                  <div>
-                    <label className="label" htmlFor="ps-ren">Rencana *</label>
-                    <AppSelect id="ps-ren" required value={reqRencanaId} onChange={(e) => { setReqRencanaId(e.target.value); setReqObjekId(""); }}>
-                      <option value="">Pilih rencana</option>
-                      {rencanaList.map((r) => (
-                        <option key={r.id} value={r.id}>[{r.tahun}] {r.judul}</option>
-                      ))}
-                    </AppSelect>
+          {(() => {
+            const createDef = simakDefs.find((d) => d.id === reqSimakDefId);
+            return (
+              <HeroModal
+                isOpen={showCreateSimakModal}
+                onOpenChange={setShowCreateSimakModal}
+                title={createDef ? `TAMBAH SIMAK ${createDef.kode.toUpperCase()}` : "TAMBAH SIMAK"}
+                subtitle={createDef?.judul}
+                icon={<ClipboardList size={18} strokeWidth={1.75} />}
+                size="lg"
+                maxWidth="960px"
+              >
+                <form onSubmit={(e) => createPermintaan(e, true)} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                  <div className="grid-3">
+                    <div>
+                      <label className="label" htmlFor="ps-obj">Objek Pengawasan *</label>
+                      <AppSelect id="ps-obj" required value={reqObjekId} onChange={(e) => setReqObjekId(e.target.value)}>
+                        <option value="">Pilih objek</option>
+                        {(reqJenisPengawasan === "INSIDENTAL" ? objekVerified : mappedPlanObjek).map((o) => (
+                          <option key={o.id} value={o.id}>{o.nama}</option>
+                        ))}
+                      </AppSelect>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="ps-tgl">Tanggal Pengawasan *</label>
+                      <input
+                        id="ps-tgl"
+                        type="date"
+                        className="input mono"
+                        required={reqFillNow}
+                        value={reqTglPengawasan}
+                        onChange={(e) => setReqTglPengawasan(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="ps-def">Kode Simak *</label>
+                      <AppSelect
+                        id="ps-def"
+                        required
+                        value={reqSimakDefId}
+                        onChange={(e) => {
+                          setReqSimakDefId(e.target.value);
+                          setReqJawaban({});
+                        }}
+                      >
+                        {simakDefs.map((d) => (
+                          <option key={d.id} value={d.id}>{d.kode} — {d.judul.slice(0, 36)}</option>
+                        ))}
+                      </AppSelect>
+                    </div>
                   </div>
-                ) : (
-                  <div>
-                    <label className="label" htmlFor="ps-pem">Pemicu Insidental</label>
-                    <AppSelect
-                      id="ps-pem"
-                      value={reqPemicuInsidental}
-                      onChange={(e) => setReqPemicuInsidental(e.target.value as typeof reqPemicuInsidental)}
-                    >
-                      <option value="REKOMENDASI_RUTIN">Rekomendasi Rutin</option>
-                      <option value="KECELAKAAN">Kecelakaan</option>
-                      <option value="KEGAGALAN_BANGUNAN">Kegagalan Bangunan</option>
-                      <option value="SOSIAL_LINGKUNGAN">Sosial / Lingkungan</option>
-                      <option value="PENGADUAN">Pengaduan</option>
-                    </AppSelect>
+                  <div className="grid-3">
+                    <div>
+                      <label className="label" htmlFor="ps-jns">Jenis Pengawasan</label>
+                      <AppSelect
+                        id="ps-jns"
+                        value={reqJenisPengawasan}
+                        onChange={(e) => {
+                          setReqJenisPengawasan(e.target.value as "RUTIN" | "INSIDENTAL");
+                          setReqObjekId("");
+                        }}
+                      >
+                        <option value="RUTIN">Rutin</option>
+                        <option value="INSIDENTAL">Insidental</option>
+                      </AppSelect>
+                    </div>
+                    {reqJenisPengawasan === "RUTIN" ? (
+                      <div>
+                        <label className="label" htmlFor="ps-ren">Rencana *</label>
+                        <AppSelect id="ps-ren" required value={reqRencanaId} onChange={(e) => { setReqRencanaId(e.target.value); setReqObjekId(""); }}>
+                          <option value="">Pilih rencana</option>
+                          {rencanaList.map((r) => (
+                            <option key={r.id} value={r.id}>[{r.tahun}] {r.judul}</option>
+                          ))}
+                        </AppSelect>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="label" htmlFor="ps-pem">Pemicu Insidental</label>
+                        <AppSelect
+                          id="ps-pem"
+                          value={reqPemicuInsidental}
+                          onChange={(e) => setReqPemicuInsidental(e.target.value as typeof reqPemicuInsidental)}
+                        >
+                          <option value="REKOMENDASI_RUTIN">Rekomendasi Rutin</option>
+                          <option value="KECELAKAAN">Kecelakaan</option>
+                          <option value="KEGAGALAN_BANGUNAN">Kegagalan Bangunan</option>
+                          <option value="SOSIAL_LINGKUNGAN">Sosial / Lingkungan</option>
+                          <option value="PENGADUAN">Pengaduan</option>
+                        </AppSelect>
+                      </div>
+                    )}
+                    <div>
+                      <label className="label" htmlFor="ps-sas">Sasaran *</label>
+                      <AppSelect id="ps-sas" value={reqSasaranPeran} onChange={(e) => setReqSasaranPeran(e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK")}>
+                        <option value="PEMILIK">Pemilik</option>
+                        <option value="PPK">PPK</option>
+                        <option value="PENYEDIA_BUJK">Penyedia BUJK</option>
+                      </AppSelect>
+                    </div>
                   </div>
-                )}
-              </div>
-              {reqJenisPengawasan === "INSIDENTAL" && (
-                <div>
-                  <label className="label" htmlFor="ps-jdl-ins">Judul Kasus Insidental</label>
-                  <input
-                    id="ps-jdl-ins"
-                    className="input"
-                    placeholder="Opsional, misal: Tindak lanjut laporan lapangan"
-                    value={reqJudulInsidental}
-                    onChange={(e) => setReqJudulInsidental(e.target.value)}
-                  />
-                </div>
-              )}
-              <div>
-                <label className="label" htmlFor="ps-obj">Objek Pengawasan *</label>
-                <AppSelect id="ps-obj" required value={reqObjekId} onChange={(e) => setReqObjekId(e.target.value)}>
-                  <option value="">Pilih objek</option>
-                  {(reqJenisPengawasan === "INSIDENTAL" ? objekVerified : mappedPlanObjek).map((o) => (
-                    <option key={o.id} value={o.id}>{o.nama}</option>
-                  ))}
-                </AppSelect>
-              </div>
-              <div className="grid-2">
-                <div>
-                  <label className="label" htmlFor="ps-def">Kode Simak *</label>
-                  <AppSelect id="ps-def" required value={reqSimakDefId} onChange={(e) => setReqSimakDefId(e.target.value)}>
-                    {simakDefs.map((d) => (
-                      <option key={d.id} value={d.id}>{d.kode} — {d.judul.slice(0, 36)}</option>
-                    ))}
-                  </AppSelect>
-                </div>
-                <div>
-                  <label className="label" htmlFor="ps-sas">Sasaran *</label>
-                  <AppSelect id="ps-sas" value={reqSasaranPeran} onChange={(e) => setReqSasaranPeran(e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK")}>
-                    <option value="PEMILIK">Pemilik</option>
-                    <option value="PPK">PPK</option>
-                    <option value="PENYEDIA_BUJK">Penyedia BUJK</option>
-                  </AppSelect>
-                </div>
-              </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateSimakModal(false)}>
-                  Batal
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm">Kirim Permintaan</button>
-              </div>
-            </form>
-          </HeroModal>
+                  {reqJenisPengawasan === "INSIDENTAL" && (
+                    <div>
+                      <label className="label" htmlFor="ps-jdl-ins">Judul Kasus Insidental</label>
+                      <input
+                        id="ps-jdl-ins"
+                        className="input"
+                        placeholder="Opsional, misal: Tindak lanjut laporan lapangan"
+                        value={reqJudulInsidental}
+                        onChange={(e) => setReqJudulInsidental(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, cursor: "pointer", padding: "6px 10px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                    <input
+                      type="checkbox"
+                      checked={reqFillNow}
+                      onChange={(e) => setReqFillNow(e.target.checked)}
+                    />
+                    <span>Langsung isi formulir Daftar Simak sekarang (jika tidak dicentang, hanya kirim permintaan ke Pelaku Usaha)</span>
+                  </label>
+
+                  {reqFillNow && createDef && (
+                    <div style={{ borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
+                      <SimakDynamicFields
+                        fields={createDef.fields}
+                        value={reqJawaban}
+                        onChange={setReqJawaban}
+                        idPrefix="add-simak"
+                      />
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border)" }}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateSimakModal(false)}>
+                      Batal
+                    </button>
+                    {reqFillNow ? (
+                      <>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={(e) => createPermintaan(e, false)}>
+                          Simpan Draf
+                        </button>
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          Simpan
+                        </button>
+                      </>
+                    ) : (
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        Kirim Permintaan
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </HeroModal>
+            );
+          })()}
 
           <HeroModal
             isOpen={Boolean(verifyTarget)}
@@ -3712,10 +3902,10 @@ export default function AdminPengawasanTertibPage() {
             </div>
             <div>
               <label className="label">Sasaran *</label>
-              <AppSelect value={editSimakTarget.sasaran_peran} onChange={(e) => setEditSimakTarget({ ...editSimakTarget, sasaran_peran: e.target.value as "PENYEDIA" | "PENGGUNA" | "MASYARAKAT" })}>
-                <option value="PENYEDIA">Penyedia Jasa</option>
-                <option value="PENGGUNA">Pengguna Jasa</option>
-                <option value="MASYARAKAT">Masyarakat</option>
+              <AppSelect value={editSimakTarget.sasaran_peran} onChange={(e) => setEditSimakTarget({ ...editSimakTarget, sasaran_peran: e.target.value as "PEMILIK" | "PPK" | "PENYEDIA_BUJK" })}>
+                <option value="PEMILIK">Pemilik</option>
+                <option value="PPK">PPK</option>
+                <option value="PENYEDIA_BUJK">Penyedia BUJK</option>
               </AppSelect>
             </div>
             <div>
