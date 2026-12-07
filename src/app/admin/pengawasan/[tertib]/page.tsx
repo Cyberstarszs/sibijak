@@ -408,7 +408,7 @@ export default function AdminPengawasanTertibPage() {
 
       const [ren, obj, pet, defs, lap, master] = await Promise.all([
         apiFetch<{ items: typeof rencanaList }>(`/api/rencana?${renQs.toString()}`),
-        apiFetch<{ items: typeof objekVerified }>("/api/objek?page=1&pageSize=200"),
+        apiFetch<{ items: typeof objekVerified }>("/api/objek?page=1&pageSize=100"),
         apiFetch<{ items: typeof petugasList }>("/api/admin/personalia"),
         apiFetch<{ items: typeof simakDefs }>(`/api/simak/definisi?jenis_tertib=${cfg.enumVal}`),
         apiFetch<typeof lapData>(`/api/laporan-pengawasan?${lapQs.toString()}`),

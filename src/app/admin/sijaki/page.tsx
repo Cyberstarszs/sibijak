@@ -290,7 +290,7 @@ export default function AdminSijakiPage() {
 
       const [pk, pkAll, kec, ms, sdmRes, rekRes] = await Promise.all([
         apiFetch<typeof paketData>(`/api/paket?${qs.toString()}`),
-        apiFetch<{ items: Array<{ id: string; nama: string }> }>("/api/paket?page=1&pageSize=200").catch(() => ({ items: [] })),
+        apiFetch<{ items: Array<{ id: string; nama: string }> }>("/api/paket?page=1&pageSize=100").catch(() => ({ items: [] })),
         apiFetch<typeof kecData>("/api/kecelakaan"),
         apiFetch<{
           tahun: typeof tahunList;
